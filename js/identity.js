@@ -1,0 +1,186 @@
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  // Page, surface, elevated surface, ink, secondary ink, action, highlight, edge.
+  const themes = {
+    shadow: ["Shadow", "#161225","#241e39","#2e2746","#faf7ff","#cfc4e7","#ccb1ff","#73e9ce","#53486e"],
+    pink: ["Pink Bloom","#fff0f6","#fffafd","#ffe5f0","#412137","#784364","#972453","#763c82","#dfbbcf"],
+    royal: ["Royal","#0e0d0b","#1c1914","#2a251b","#fff7dd","#ddceaa","#f9cd68","#ffaf82","#594a32"],
+    zen: ["Zen","#edf5ec","#fcfffa","#e3efe0","#143828","#40634b","#186344","#365e75","#b2cbb8"],
+    cyber: ["Cyber","#06122a","#0c203d","#102e50","#effcff","#accdeb","#46edff","#95ffbc","#29557a"],
+    pure: ["Pure","#f3f6fb","#ffffff","#e9eff8","#132339","#475975","#194fb4","#006966","#c5d1e3"]
+  };
+  const light = id => ["pink","zen","pure"].includes(id);
+  const selected = s => Object.hasOwn(themes,s.visualTheme) ? s.visualTheme :
+    new Map([["female","pink"],["male","cyber"],["sunset","royal"]]).get(s.styleProfile) || (s.theme==="light"?"pure":"shadow");
+  let preview;
+  function apply(s) {
+    const id = preview || selected(s);
+    const [title,bg,card,elev,text,muted,accent,alt,edge]=themes[id];
+    const root=document.documentElement;
+    root.dataset.skin=id;
+    root.dataset.theme=light(id)?"light":"dark";
+    root.dataset.motion=s.reduceMotion?"reduced":"system";
+    root.style.colorScheme=root.dataset.theme;
+    const tokens={bg,card,"bg-elev":elev,text,muted,"card-border":edge,line:edge,
+      primary:accent,"primary-hover":accent,cyan:alt,blue:alt,purple:accent,
+      rose:light(id)?"#992444":"#ffa6bc",amber:light(id)?"#864706":"#ffd580",
+      "game-accent":accent,"game-ink":light(id)?"#ffffff":bg,"game-edge":edge};
+    for(const [key,value] of Object.entries(tokens)) root.style.setProperty("--"+key,value);
+    document.querySelector('meta[name="theme-color"]').content=bg;
+    $("topbar-style-label").textContent=title;
+    $("style-profile-select").value=id;
+    $("sound-toggle").textContent=s.soundEnabled?"🔊":"🔇";
+    $("open-profile").title=(s.personalProfile?.avatar || "🌱")+" Mi perfil";
+    for(const b of $("style-cards-grid").children) b.setAttribute("aria-pressed",String(b.dataset.id===id));
+  }
+  function access(view) {
+    if(document.documentElement.dataset.localPilot) return;
+    const otp=view==="otp", signup=view==="signup";
+    if(!otp) $("cloud-mode").value=view;
+    $("access-title").textContent=otp?"Verifica tu correo":signup?"Crea tu cuenta":"Inicia sesión";
+    $("access-copy").textContent=otp?"Código enviado a "+$("cloud-email").value:
+      signup?"Crea una aventura independiente. El perfil de invitado se conserva aparte.":
+      "Recupera el progreso de tu cuenta con un código de un solo uso.";
+    $("cloud-login-form").hidden=otp;
+    $("cloud-code-form").hidden=!otp;
+    $("access-switch").hidden=true;
+    $("access-resume").hidden=otp;
+    $("access-switch").textContent=signup?"Ya tengo cuenta":"Crear cuenta";
+    $("cloud-code").value="";
+    $("access-status").textContent=$("cloud-status").textContent;
+    if(!$("access-dialog").open) $("access-dialog").showModal();
+    $(otp?"cloud-code":"cloud-email").focus();
+  }
+  function bind(read,save) {
+    const profile=$("identity-profile"), appearance=$("appearance-dialog");
+    for(const mode of ["login","signup"]) $("enter-"+mode).onclick=()=>access(mode);
+    $("access-resume").onclick=()=>{
+      if($("cloud-email").reportValidity()){
+        access("otp");
+        $("access-status").textContent="Usa el código más reciente para este correo.";
+      }
+    };
+    $("access-switch").onclick=()=>access($("cloud-mode").value==="login"?"signup":"login");
+    $("access-dialog").onclose=()=>{ $("cloud-code").value=""; };
+    $("access-back").onclick=()=>$("cloud-code-form").hidden ? $("access-dialog").close():access($("cloud-mode").value);
+    $("profile-access").onclick=$("backup-access").onclick=()=>access("login");
+    const commit=id=>{
+      preview=null;
+      read().visualTheme=id;
+      read().theme=light(id)?"light":"dark";
+      save();
+    };
+    const select=$("style-profile-select");
+    select.replaceChildren();
+    for(const [id,[title,bg,card,,text,,accent]] of Object.entries(themes)){
+      select.add(new Option(title,id));
+      const button=document.createElement("button");
+      button.className="world";
+      button.type="button";
+      button.dataset.id=id;
+      button.style.cssText="background:linear-gradient(125deg,"+card+","+bg+");color:"+text+";--sample:"+accent;
+      button.textContent=title;
+      button.onclick=()=>{preview=id;apply(read());};
+      $("style-cards-grid").append(button);
+    }
+    select.onchange=()=>commit(select.value);
+    $("profile-theme").onclick=$("open-appearance-btn").onclick=()=>appearance.showModal();
+    $("close-appearance-dialog").onclick=()=>appearance.close();
+    appearance.onclose=()=>{preview=null;apply(read());};
+    $("use-theme").onclick=()=>{commit(preview || selected(read()));appearance.close();};
+    $("theme-toggle").onclick=()=>commit(light(selected(read()))?"shadow":"pure");
+    $("modal-theme-toggle").onclick=()=>{preview=light(preview||selected(read()))?"shadow":"pure";apply(read());};
+    $("sound-toggle").onclick=$("modal-sound-toggle").onclick=()=>{
+      read().soundEnabled=!read().soundEnabled;
+      $("identity-sound").checked=read().soundEnabled;
+      save();
+    };
+    $("profile-backup").onclick=$("modal-open-backup").onclick=()=>{
+      appearance.close();
+      $("backup-dialog").showModal();
+    };
+    for(const swatch of document.querySelectorAll("#companion-palettes [data-palette]"))
+      $("lumi-color").add(new Option(swatch.title,swatch.dataset.palette));
+    const shell=document.querySelector(".app-shell");
+    const compact=on=>{
+      document.documentElement.dataset.density=on?"compact":"normal";
+      $("density").checked=on;
+    };
+    try{compact(localStorage.getItem("vq.display.compact")==="1")}catch{compact(false)}
+    $("density").onchange=()=>{
+      compact($("density").checked);
+      try{
+        localStorage.setItem("vq.display.compact",$("density").checked?"1":"0");
+        $("density-status").textContent="";
+      }catch{$("density-status").textContent="Cambio temporal. No se pudo guardar la vista."}
+    };
+    let previous;
+    $("close-profile").onclick=()=>{
+      profile.hidden=true;
+      shell.inert=false;
+      previous?.focus({preventScroll:true});
+    };
+    profile.onkeydown=e=>{
+      if(e.key==="Escape"&&!e.defaultPrevented){
+        e.preventDefault();
+        $("close-profile").click();
+      }
+    };
+    $("profile-logout").onclick=()=>window.VitaCloud.logout();
+    $("profile-notify").onclick=()=>$("request-notif-btn").click();
+    $("open-profile").onclick=()=>{
+      const s=read(), p=s.personalProfile||{}, user=window.VitaCloud.getUser();
+      $("profile-access").hidden=!!user || !!document.documentElement.dataset.localPilot;
+      $("profile-logout").hidden=!user;
+      $("identity-account").textContent=user?.email || "Invitado · solo en este dispositivo";
+      $("profile-status").textContent=$("cloud-status").textContent;
+      $("identity-name").value=p.name||"";
+      $("identity-avatar").value=p.avatar||"🌱";
+      $("identity-goal").value=p.goal||"";
+      $("identity-sound").checked=s.soundEnabled;
+      $("identity-haptic").checked=s.haptic===true;
+      $("identity-motion").checked=!s.reduceMotion;
+      $("identity-reminders").checked=s.water.reminderEnabled;
+      $("lumi-name").value=s.companion.name||"";
+      $("lumi-color").value=s.companion.palette||"emerald";
+      const log=$("reward-log");
+      log.replaceChildren();
+      for(const event of s.companion.progressHistory||[]){
+        if(!event || !(event.xp>0 || ["mission","award"].includes(event.type)))continue;
+        const li=document.createElement("li");
+        li.textContent=String(event.at||"").slice(0,10)+" · "+event.title+" · +"+event.xp+" XP";
+        log.append(li);
+      }
+      if(!log.children.length)log.textContent="Aquí aparecerán tus próximas recompensas.";
+      $("profile-name").textContent=p.name||"Mi aventura";
+      $("profile-goal").textContent=p.goal||"Define tu objetivo";
+      $("profile-face").textContent=p.avatar||"🌱";
+      $("profile-level").textContent="Lumi · "+$("asc-level").textContent+" · Constancia "+$("rank-name").textContent;
+      $("edit-personal").open=false;
+      previous=document.activeElement;
+      shell.inert=true;
+      profile.hidden=false;
+      profile.scrollTop=0;
+      $("close-profile").focus({preventScroll:true});
+    };
+    $("identity-form").onsubmit=e=>{
+      e.preventDefault();
+      const s=read();
+      s.personalProfile={...s.personalProfile,name:$("identity-name").value.trim(),goal:$("identity-goal").value.trim(),avatar:$("identity-avatar").value};
+      s.companion.name=$("lumi-name").value.trim() || "Lumi";
+      s.companion.petNames={...s.companion.petNames,[s.companion.species || "sprout"]:s.companion.name};
+      s.companion.palette=$("lumi-color").value;
+      s.soundEnabled=$("identity-sound").checked;
+      s.haptic=$("identity-haptic").checked;
+      s.reduceMotion=!$("identity-motion").checked;
+      const reminders=$("identity-reminders").checked;
+      if(reminders!==s.water.reminderEnabled){
+        $("water-reminder-enabled").checked=reminders;
+        $("water-reminder-enabled").dispatchEvent(new Event("change"));
+      } else save();
+      $("close-profile").click();
+    };
+  }
+  window.VitaIdentity={apply,bind,access};
+})();

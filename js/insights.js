@@ -1,0 +1,322 @@
+(function(global){
+  "use strict";
+  const groups = [
+    [/sentadilla|zancada|prensa de pierna/i,"Cuádriceps"],
+    [/peso muerto|curl femoral/i,"Cadena posterior"],
+    [/hip thrust|puente de glúteo/i,"Glúteos"],
+    [/press (de )?(banca|pecho)|flexiones/i,"Pecho"],
+    [/dominada|remo|jalón/i,"Espalda"],
+    [/press militar|elevaciones laterales/i,"Hombros"],
+    [/curl de bíceps/i,"Bíceps"]
+  ];
+  function completed(sessions,now=new Date()){
+    const seen=new Set();
+    return sessions.filter(s=>{
+      if(!s?.completedAt || !(new Date(s.completedAt)<=now) || (s.id && seen.has(s.id)))return false;
+      seen.add(s.id);
+      return true;
+    });
+  }
+  const timed=value=>/\d\s*(?:s|seg(?:undos?)?|min(?:utos?)?)\b/i.test(value||"");
+  const loaded=x=>Number.isInteger(x.reps)&&x.reps>0&&x.reps<=9999&&Number.isFinite(x.loadKg)&&x.loadKg>0&&x.loadKg<=1000;
+  function training(sessions,now=new Date()) {
+    const monday=new Date(now);
+    monday.setHours(0,0,0,0);
+    monday.setDate(monday.getDate()-(monday.getDay()+6)%7);
+    const weeks=Array.from({length:6},(_,i)=>{
+      const start=new Date(monday);
+      start.setDate(start.getDate()-7*(5-i));
+      return {start,sessions:0,load:0};
+    });
+    const history=new Map(), volume=new Map();
+    for(const session of completed(sessions,now).sort((a,b)=>Date.parse(a.completedAt)-Date.parse(b.completedAt))) {
+      const date=new Date(session.completedAt);
+      let week;
+      for(const w of weeks)if(date>=w.start)week=w;
+      if(week)week.sessions++;
+      for(const log of session.exerciseLogs||[]) {
+        if (!log.exerciseName || timed(log.targetReps)) continue;
+        const name=String(log.exerciseName).trim();
+        const group=muscle(name);
+        const sets=(log.sets||[]).filter(loaded);
+        if(!sets.length) continue;
+        if(week){
+          const load=sets.reduce((n,x)=>n+x.reps*x.loadKg,0);
+          week.load+=load;
+          if(date>=monday) volume.set(group,(volume.get(group)||0)+load);
+        }
+        const top=sets.reduce((a,b)=>a.loadKg>b.loadKg || (a.loadKg===b.loadKg && a.reps>=b.reps)?a:b);
+        const estimate=top.reps<=10 && top.rir===0 ? Math.round(top.loadKg*36/(37-top.reps)*10)/10 : null;
+        const reserves=sets.map(x=>x.rir).filter(Number.isFinite);
+        const rir=reserves.length===sets.length&&reserves.every(x=>Number.isInteger(x)&&x>=0&&x<=10)?Math.min(...reserves):null;
+        if(!history.has(name)) history.set(name,[]);
+        history.get(name).push({...top,date,estimate,rir,ok:log.techniqueOk===true});
+      }
+    }
+    return {history,volume,weeks};
+  }
+  function advice(rows) {
+    const [a,b,c]=rows.slice(-3).reverse();
+    if (!a) return "Registra una serie con carga.";
+    if (a.rir===0 || (b && c && a.loadKg===b.loadKg && b.loadKg===c.loadKg && a.reps<b.reps && b.reps<c.reps))
+      return "Prioriza recuperación. Si persiste la fatiga, considera una sesión más ligera.";
+    if (!b || a.rir===null || !a.ok) return "Registra técnica y reserva antes de progresar.";
+    if (c && [b,c].every(x=>x.loadKg===a.loadKg && x.reps===a.reps && x.rir===a.rir))
+      return "Tres marcas iguales. Revisa descanso y técnica antes de cambiar el plan.";
+    if (Number.isFinite(a.rir) && Number.isFinite(b.rir) && a.rir>=2 && b.rir>=2 && b.ok && a.loadKg===b.loadKg && a.reps>=b.reps)
+      return "Si la técnica sigue estable, prueba una repetición más con la misma carga dentro de tu rango.";
+    return "Mantén la carga y compara sesiones equivalentes.";
+  }
+  function timeline(rows,today,span,key){
+    const byDate=new Map(rows.map(r=>[r.date,r[key]]));
+    return Array.from({length:span},(_,i)=>{
+      const date=new Date(Date.parse(today)-(span-i)*86400000).toISOString().slice(0,10);
+      const value=byDate.get(date);
+      return {date,value:Number.isFinite(value)&&value>=0?value:null};
+    });
+  }
+  function compare(days,today,span) {
+    const anchor=Date.parse(today);
+    return [0,1].map(i=>{
+      const rows=days.filter(row=>{
+        const age=(anchor-Date.parse(row.date))/86400000;
+        return age>i*span && age<=(i+1)*span;
+      });
+      const sum=k=>rows.reduce((n,r)=>n+(Number(r[k])||0),0);
+      const logged=rows.filter(r=>r.caloriesKcal>0);
+      return [rows.length,sum('workouts'),sum('habitsDone'),logged.length?Math.round(logged.reduce((n,r)=>n+Number(r.caloriesKcal),0)/logged.length):null];
+    });
+  }
+  const muscle=name=>groups.find(([pattern])=>pattern.test(name))?.[1]||"Sin clasificar";
+  const equipment={none:"Sin equipo",mat:"Esterilla",chair:"Silla",weights:"Pesas",gym:"Gimnasio",dumbbells:"Mancuernas"};
+  function library(routines){
+    const result=new Map();
+    for(const routine of routines){
+      for(const ex of routine.exercises||[]){
+        const name=String(ex.name||"").trim();
+        if(!name)continue;
+        const gear=routine.equipmentLabel||equipment[routine.equipment]||routine.equipment||"Sin especificar";
+        const key=name.toLowerCase()+"|"+gear;
+        if(!result.has(key))result.set(key,{name,group:muscle(name),gear,routine:routine.id,title:routine.name,cue:ex.cue});
+      }
+    }
+    return [...result.values()].sort((a,b)=>a.name.localeCompare(b.name,"es"));
+  }
+  function prescription(rows,goal){
+    const last=rows.at(-1);
+    const record=rows.reduce((best,x)=>!best||x.loadKg>best.loadKg||x.loadKg===best.loadKg&&x.reps>best.reps?x:best,null);
+    const rpe=last && Number.isInteger(last.rir)&&last.rir>=0&&last.rir<=4?10-last.rir:null;
+    const focus={strength:"Compara cargas con el mismo recorrido y repeticiones.",size:"Prioriza repeticiones controladas antes de subir la carga.",endurance:"Mantén la técnica al alargar la serie."};
+    const falling=rows.length>=3&&rows.slice(-3).every(x=>x.loadKg===last.loadKg)&&rows.at(-3).reps>rows.at(-2).reps&&rows.at(-2).reps>last.reps;
+    const note=falling?"Dos descensos con la misma carga. Considera una semana más ligera si notas fatiga.":advice(rows);
+    return {record,rpe,note:note+" "+focus[goal]};
+  }
+  function coach(state,history,volume,weeks){
+    const $=id=>document.getElementById(id), pick=$("coach-lift"),goal=$("coach-goal");
+    function options(el,values,all){
+      const before=el.value;
+      el.replaceChildren(...(all?[new Option(all,"")]:[]),...values.map(v=>new Option(v,v)));
+      if(values.includes(before))el.value=before;
+    }
+    goal.value=state.coachGoal||"strength";
+    options(pick,[...history.keys()]);
+    pick.hidden=!history.size;
+    pick.onchange=()=>{
+      const rows=history.get(pick.value)||[];
+      const {record,note,rpe}=prescription(rows,goal.value);
+      $("coach-record").textContent=record?"Récord de carga · "+record.loadKg+" kg × "+record.reps:"Aún no hay series con carga";
+      $("coach-advice").textContent=note;
+      $("coach-reason").textContent=rows.length?"Última sesión · "+rows.at(-1).loadKg+" kg × "+rows.at(-1).reps+(rpe!==null?" · RPE ≈ "+rpe+"/10":" · sin RPE estimable"):"Al terminar una rutina, guarda las repeticiones, kg y RIR para comparar sesiones.";
+    };
+    pick.onchange();
+    const host=$("coach-volume");
+    const total=[...volume.values()].reduce((a,b)=>a+b,0);
+    host.replaceChildren();
+    if(!total)host.textContent="Esta semana aún no hay series con carga externa.";
+    for(const [key,n] of [...volume].sort((a,b)=>b[1]-a[1])){
+      const item=document.createElement("details"),title=document.createElement("summary"),bar=document.createElement("progress");
+      title.textContent=key+" · "+Math.round(n)+" kg·rep";
+      bar.max=total;bar.value=n;bar.setAttribute("aria-label",key);
+      item.append(title,bar,document.createTextNode(" "+Math.round(100*n/total)+" % del volumen registrado"));
+      host.append(item);
+    }
+    const panel=$("coach-weeks"),metric=$("coach-metric"),bars=$("coach-bars"),output=$("coach-detail");
+    panel.hidden=!weeks.some(w=>w.sessions);
+    metric.onchange=()=>{
+      const peak=Math.max(1,...weeks.map(w=>w[metric.value]));
+      bars.replaceChildren(...weeks.map(({start,sessions,load},i)=>{
+        const button=document.createElement("button");
+        const amount=metric.value==="load"?load:sessions;
+        const label=start.toLocaleDateString("es-EC",{day:"2-digit",month:"2-digit"});
+        const summary=(i===5?"Semana en curso":"Desde "+label)+" · "+(sessions?sessions+(sessions===1?" sesión · ":" sesiones · ")+Math.round(load)+" kg·rep":"sin sesiones registradas");
+        button.type="button";
+        button.setAttribute("aria-label",summary);
+        button.textContent=label;
+        button.style.setProperty("--bar",(amount?Math.max(3,88*amount/peak):0)+"px");
+        button.onclick=()=>{
+          output.textContent=summary;
+          for(const b of bars.children)b.setAttribute("aria-pressed",String(button===b));
+        };
+        return button;
+      }));
+      bars.lastChild.click();
+      bars.scrollLeft=bars.scrollWidth;
+    };
+    metric.onchange();
+    const entries=library(state.routines);
+    const group=$("coach-muscle"),gear=$("coach-gear"),search=$("coach-find");
+    options(group,[...new Set(entries.map(x=>x.group))],"Todos los grupos");
+    options(gear,[...new Set(entries.map(x=>x.gear))],"Cualquier equipo");
+    const clean=v=>v.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+    function show(){
+      const list=$("coach-library");
+      list.replaceChildren();
+      const matches=entries.filter(x=>(!group.value||group.value===x.group)&&(!gear.value||gear.value===x.gear)&&clean(x.name).includes(clean(search.value)));
+      $("coach-count").textContent=matches.length?matches.length+" ejercicios · equipo de la rutina":"Prueba otro grupo o equipo.";
+      for(const x of matches){
+        const row=document.createElement("details"),heading=document.createElement("summary"),button=document.createElement("button");
+        heading.textContent=x.name;
+        button.type="button";button.className="btn btn-secondary";button.dataset.prepare=x.routine;
+        button.textContent="Preparar · "+x.title;
+        row.append(heading,document.createTextNode(x.group+" · "+x.gear+" · "+(x.cue||"Usa un recorrido cómodo.")),button);
+        list.append(row);
+      }
+    }
+    search.oninput=group.onchange=gear.onchange=show;
+    show();
+  }
+  function draw(state) {
+    const byId=id=>document.getElementById(id);
+    const {history,volume,weeks}=training(state.routineSessions);
+    if(!byId("trainer").hidden)coach(state,history,volume,weeks);
+    const pick=byId("trend-exercise"), selected=pick.value;
+    pick.replaceChildren(...Array.from(history.keys(),name=>new Option(name,name)));
+    if(history.has(selected)) pick.value=selected;
+    pick.hidden=!history.size;
+    byId("muscle-load").textContent=[...volume].map(([k,v])=>k+" · "+Math.round(v)+" kg·rep").join(" / ")||"Aún no hay volumen con carga esta semana.";
+    pick.onchange=()=>{
+      const rows=history.get(pick.value)||[], tail=rows.slice(-8);
+      byId("trend-advice").textContent=advice(rows);
+      const bars=byId("load-bars"), label=byId("set-detail");
+      label.textContent="";
+      const max=Math.max(...tail.map(x=>x.loadKg));
+      bars.replaceChildren(...tail.map(x=>{
+        const btn=document.createElement("button");
+        btn.type="button";
+        btn.style.setProperty("--height",100*x.loadKg/max+"%");
+        btn.textContent=x.loadKg;
+        const info=x.date.toLocaleDateString("es")+" · "+x.loadKg+" kg × "+x.reps+" · RIR "+(x.rir??"—")+
+          (x.estimate?" · 1RM estimado "+x.estimate+" kg":"");
+        btn.setAttribute("aria-label",info);
+        btn.onclick=()=>{label.textContent=info; for(const el of bars.children) el.setAttribute("aria-pressed",String(el===btn));};
+        return btn;
+      }));
+      bars.lastChild?.click();
+    };
+    pick.onchange();
+    const range=byId("history-range");
+    const metric=byId("trajectory"),chart=byId("trajectory-chart"),detail=byId("trajectory-detail");
+    byId("trend-link").onclick=()=>{byId("history").open=true;byId("history-range").focus()};
+    metric.onchange=range.onchange=()=>{
+      const days=timeline(state.dailyHistory,state.lastActiveDate,+range.value,metric.value);
+      const peak=Math.max(1,...days.map(d=>d.value));
+      chart.replaceChildren(...days.map(({date,value})=>{
+        const button=document.createElement("button");
+        button.type="button";
+        const unit={waterMl:" ml",workoutMinutes:" min",habitsDone:" hábitos",caloriesKcal:" kcal"}[metric.value];
+        const text=date.split("-").reverse().join("/")+" · "+(value===null?"Sin registro":value.toLocaleString("es-EC")+unit);
+        button.setAttribute("aria-label",text);button.title=text;
+        button.style.setProperty("--bar",value===null?"0px":Math.max(3,88*value/peak)+"px");
+        button.textContent=date.slice(-2);
+        button.onclick=()=>{
+          detail.textContent=text;
+          for(const b of chart.children)b.setAttribute("aria-pressed",String(button===b));
+        };
+        return button;
+      }));
+      chart.lastChild.click();
+      chart.scrollLeft=chart.scrollWidth;
+      if(!days.some(d=>d.value!==null))detail.textContent="Cuando cierres tu primer día con registros, podrás explorar cada fecha.";
+      const [a,b]=compare(state.dailyHistory,state.lastActiveDate,+range.value);
+      const table=byId("periods");
+      table.replaceChildren();
+      ["Días registrados","Entrenamientos","Hábitos hechos","kcal/día con registro"].forEach((title,i)=>{
+        const line=document.createElement("div");
+        for(const value of [title,a[0]?a[i]??"—":"—",b[0]?b[i]??"—":"—"]) {
+          const cell=document.createElement("span");
+          cell.textContent=value;
+          line.append(cell);
+        }
+        table.append(line);
+      });
+    };
+    range.onchange();
+  }
+  // Calendar dates, independent of DST and of the device's UTC offset.
+  function stockView(items,today,view,order){
+    const end=new Date(today+"T00:00:00Z");
+    end.setUTCDate(end.getUTCDate()+7);
+    const last=end.toISOString().slice(0,10);
+    const rows=items.map((item,index)=>{
+      const date=item.expiry;
+      const kind=item.qtyG<=0?"empty":!date?"usable":date<today?"expired":date<=last?"soon":"usable";
+      return {item,index,kind};
+    }).filter(r=>view==="all" || r.kind===view || (view==="usable" && r.kind==="soon"));
+    if(order==="name")rows.sort((a,b)=>a.item.name.localeCompare(b.item.name,"es"));
+    if(order==="date")rows.sort((a,b)=>(a.item.expiry||"9999").localeCompare(b.item.expiry||"9999"));
+    if(order==="qty")rows.sort((a,b)=>a.item.qtyG-b.item.qtyG);
+    return rows;
+  }
+  function inventory(items,today,target) {
+    const totals=new Map();
+    const lots=[];
+    for (const item of items) {
+      const key=item.name.trim().toLowerCase();
+      const usable=!item.expiry || item.expiry>=today;
+      totals.set(key,(totals.get(key)||0)+(usable?Number(item.qtyG):0));
+      if (usable) lots.push({...item});
+    }
+    lots.sort((a,b)=>(a.expiry||"9999").localeCompare(b.expiry||"9999"));
+    const plan=[];
+    for(let i=0;i<7;i++) {
+      const date=new Date(today+"T00:00:00Z");
+      date.setUTCDate(date.getUTCDate()+i);
+      const day=date.toISOString().slice(0,10);
+      const chosen=lots.filter(x=>x.qtyG>=100 && (!x.expiry || x.expiry>=day)).slice(0,2);
+      if(!chosen.length) break;
+      chosen.forEach(x=>x.qtyG-=100);
+      plan.push({day,items:chosen.map(x=>x.name+" (100 g)"),kcal:Math.round(chosen.reduce((n,x)=>n+x.kcal100,0))});
+    }
+    const shopping=[...totals].filter(([,qty])=>qty<target).map(([name,qty])=>name+" · "+Math.ceil(target-qty)+" g");
+    return {shopping,plan};
+  }
+  const nutrients=["kcal","prot","carbs","fat"];
+  function serving(recipe){
+    return Object.fromEntries(nutrients.map(k=>[k,recipe.items.reduce((sum,item)=>sum+item[k+"100"]*item.grams/100,0)/recipe.serves]));
+  }
+  // Earliest expiry first. Work on copies so planning never consumes stock.
+  function allocation(entries,recipes,stock,today){
+    const lots=stock.map(x=>({...x})).sort((a,b)=>(a.expiry||"9999").localeCompare(b.expiry||"9999"));
+    const need=new Map();
+    for(const day of entries.filter(x=>x.date>=today).sort((a,b)=>a.date.localeCompare(b.date))){
+      const recipe=recipes.find(x=>x.id===day.recipeId);
+      if(!recipe)continue;
+      for(const item of recipe.items){
+        const name=item.name.trim().toLowerCase();
+        let left=item.grams*day.qty/recipe.serves;
+        for(const lot of lots){
+          if((lot.expiry&&lot.expiry<day.date)||lot.name.trim().toLowerCase()!==name)continue;
+          const used=Math.min(Math.max(0,Number(lot.qtyG)||0),left);
+          lot.qtyG-=used;left-=used;
+          if(left<=0)break;
+        }
+        if(left>1e-7)need.set(name,(need.get(name)||0)+left);
+      }
+    }
+    return {lots,missing:[...need].map(([name,g])=>name+" · "+Math.ceil(g-1e-7)+" g")};
+  }
+  function supplies(...args){
+    return allocation(...args).missing;
+  }
+  global.VitaInsights={stockView,completed,timed,loaded,timeline,allocation,supplies,serving,training,advice,compare,draw,inventory,library,prescription};
+})(window);

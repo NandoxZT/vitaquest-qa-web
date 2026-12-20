@@ -1,0 +1,1 @@
+window.VitaPilot={mode:"nexus"};
