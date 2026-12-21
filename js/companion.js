@@ -243,18 +243,20 @@
         detail:'<path d="M88 68Q64 52 65 33q23 6 30 29Q94 34 123 25q-2 26-29 43z" fill="#9cce92"/><path d="M77 113q19-14 40 0-9 21-21 17-13-3-19-17z" fill="#e2dbba"/>'
       }
     };
-    const model = models[species] || models.sprout;
+    const speciesId=Object.hasOwn(models,species)?species:"sprout";
+    const model = models[speciesId];
     const eyes = [77,118].map(x => `<g transform="translate(${x} 97)">
       <g class="bright-eye"><ellipse rx="8" ry="10" fill="#25192d"/><path d="M-6 2Q0 6 6 2Q1 14-6 2" fill="${p.main}"/>
-      <circle cx="-2" cy="-4" r="3" fill="white"/><circle cx="4" cy="2" r="1.5" fill="white"/></g>
+      <circle cx="-2" cy="-4" r="3" fill="white"/><circle cx="4" cy="2" r="1.5" fill="white"/><path fill="white" d="M3-8l.9 2.3L6-5l-2.1.8L3-2l-.8-2.2L0-5l2.2-.7Z"/></g>
       <path class="sleep-eye" d="M-7 0Q0 7 7 0" stroke="#392634" stroke-width="3" stroke-linecap="round" fill="none"/></g>`).join("");
-    return `<svg viewBox="0 0 200 200" role="img" aria-label="${getCreatureInfo(species).name}, nivel ${lvl}" xmlns="http://www.w3.org/2000/svg">
+    return `<svg data-creature="${speciesId}" viewBox="0 0 200 200" role="img" aria-label="${getCreatureInfo(species).name}, nivel ${lvl}" xmlns="http://www.w3.org/2000/svg">
       <defs><radialGradient id="${gid}" cx="34%" cy="26%" r="80%"><stop stop-color="${p.light}"/><stop offset=".58" stop-color="${p.main}"/><stop offset="1" stop-color="${p.dark}"/></radialGradient></defs>
       <ellipse cx="104" cy="172" rx="54" ry="8" fill="#162c32" opacity=".16"/>
       <g transform="translate(100 171) scale(${.84+.032*lvl}) translate(-100 -171)">
       ${opts.gift==="orbit"?'<g fill="none" stroke="#ffdf80" stroke-width="2"><ellipse cx="101" cy="96" rx="91" ry="43" transform="rotate(-32 101 96)"/><circle cx="168" cy="41" r="5" fill="#fff8ce"/></g>':""}
       ${opts.gift==="wings"?'<path fill="#d6ffff" stroke="#7acbfe" stroke-width="2" d="M80 150Q9 150 9 72L75 116ZM118 150Q191 150 190 72L125 116Z"/>':""}
       ${opts.gift==="nova"?'<g fill="#fff6ac" stroke="#f8ab50">'+[0,60,120,180,240,300].map(n=>'<path transform="rotate('+n+' 100 100)" d="M100 1l5 12 9 4-9 5-5 11-5-11-9-5 9-4Z"/>').join("")+'</g>':""}
+      ${lvl>=3?'<g fill="none" stroke="'+p.light+'" opacity=".8"><ellipse cx="100" cy="166" rx="79" ry="16" stroke-dasharray="3 5"/><path d="M21 154l3 7 6 2-6 2-3 7-3-7-6-2 6-2Zm155 0 3 7 6 2-6 2-3 7-3-7-6-2 6-2Z" fill="'+p.accent+'"/></g>':""}
       ${renderAccessoryBack(accessory,p)}
       <g class="plume"><path d="${model.tail}" fill="url(#${gid})"/>
       ${species==="fox"?'<path d="M153 113Q159 88 186 76Q179 88 186 104L190 98L190 127L181 119L179 130L168 116L162 121Z" fill="#fff2d4"/>':""}</g>
@@ -262,10 +264,15 @@
       <path d="${model.body}" fill="url(#${gid})"/>
       <path d="M76 141q-7 11-7 22-10 6-4 10 12 5 20-3l7-27m26-2q-3 14 0 23-7 7-1 10 14 4 19-4l-2-27" fill="url(#${gid})"/>
       ${aspect ? '<path d="'+aspect.crest+'" fill="url(#'+gid+')" stroke="'+p.dark+'" stroke-width="1.4"/>' : ""}
-      <path d="${model.head}" fill="url(#${gid})"/>${model.detail}${eyes}
+      <path d="${model.head}" fill="url(#${gid})" stroke="${p.dark}" stroke-width="1.2"/><g class="markings">${model.detail}</g>
+      ${speciesId==="fox"?'<path class="ear-tip" fill="'+p.light+'" d="M46 52Q42 12 70 42L58 39L57 45Z"/><path fill="#fff" opacity=".5" d="M81 62Q97 54 113 61Q95 60 81 67Z"/>':""}
+      ${speciesId==="dragon"?'<path class="ember" fill="#ffd983" d="M173 119Q152 110 166 91L168 102L177 86Q187 109 173 119Z"/>':""}
+      ${speciesId==="axolotl"?'<g class="bubbles" fill="none" stroke="#bcffff" stroke-width="2"><circle cx="158" cy="50" r="6"/><circle cx="170" cy="32" r="3"/></g>':""}
+      ${species==="fox"?'<path fill="#fff5db" opacity=".86" d="M81 62Q98 56 114 61L105 65L99 70L94 66Z"/><path fill="#fff2d3" d="M79 133Q94 145 118 134L111 149L106 146L98 158L89 146L86 150Z"/><path stroke="#fff" opacity=".62" stroke-width="2.5" stroke-linecap="round" fill="none" d="M53 64Q51 53 53 43M143 44L141 57M48 93L54 87"/>':""}
+      <g class="lumi-face"><ellipse cx="66" cy="109" rx="8" ry="4" fill="#ff887c" opacity=".4"/><ellipse cx="131" cy="109" rx="8" ry="4" fill="#ff887c" opacity=".4"/>${eyes}
       <path d="M92 112Q98 109 104 112Q99 122 92 112" fill="#362031"/>
       <path d="M90 119Q94 124 98 118Q102 124 106 119" fill="none" stroke="#502c3e" stroke-width="1.8" stroke-linecap="round"/>
-      <g class="wave"><ellipse cx="55" cy="137" rx="12" ry="16" fill="url(#${gid})"/><circle cx="55" cy="140" r="6" fill="#ffd4be"/><path d="M49 132h1m4-3h1m4 3h1" stroke="#ffd4be" stroke-width="4" stroke-linecap="round"/></g>
+      </g><g class="wave"><ellipse cx="55" cy="137" rx="12" ry="16" fill="url(#${gid})"/><circle cx="55" cy="140" r="6" fill="#ffd4be"/><path d="M49 132h1m4-3h1m4 3h1" stroke="#ffd4be" stroke-width="4" stroke-linecap="round"/></g>
       ${lvl>=2 ? '<g fill="'+p.accent+'"><ellipse cx="94" cy="77" rx="2" ry="4"/><ellipse cx="101" cy="74" rx="2" ry="5"/></g>' : ""}
       ${lvl>=3 ? '<path d="M73 130q21 16 51-1-6 19-25 26-19-9-26-25z" fill="'+p.light+'"/>' : ""}
       ${lvl>=4 ? '<path d="M99 137l6 7-6 8-6-8z" fill="'+p.accent+'"/>' : ""}

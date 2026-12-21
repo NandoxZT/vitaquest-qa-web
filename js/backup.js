@@ -65,6 +65,9 @@
     for(const row of state.dailyHistory||[]) {
       if(!validDay(row.date)||dates.has(row.date)) throw new BackupError("Historial diario inválido");
       dates.add(row.date);
+      for(const field of ["waterMl","waterGoalMl","habitsDone","habitsTotal","workouts","workoutMinutes","caloriesKcal"])range(row[field],Number.MAX_SAFE_INTEGER);
+      if(row.foodLogs!=null&&(!Array.isArray(row.foodLogs)||!row.foodLogs.every(isRecord)))throw new BackupError("Diario histórico inválido");
+      for(const food of row.foodLogs||[])for(const field of ["kcal","prot","carbs","fat"])range(food[field],Number.MAX_SAFE_INTEGER);
     }
     for (const entry of state.water.history||[]) range(entry.ml,2500);
     for (const n of [state.water.currentMl,state.companion.xp,state.pointsBank]) range(n,Number.MAX_SAFE_INTEGER);

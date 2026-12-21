@@ -3341,7 +3341,7 @@ html[data-skin] #tab-habits .water-btn-grid button{padding:6px 2px;font-size:.85
 #sync-card small{display:block;margin-top:4px;line-height:1.45}
 #sync-card button{min-height:48px;flex:1 0 auto;width:auto}
 /* Keep the level legible on the dark passport in light themes too. */
-html[data-skin] .passport #profile-level{color:#fff}
+html[data-skin] .passport #profile-level,html[data-skin] .passport #hero-next{color:#fff}
 #identity-account,#profile-name,#profile-goal,#sync-label,#sync-date{overflow-wrap:anywhere}
 #sync-card button{min-width:0;max-width:100%;white-space:normal}
 #connection{display:block;line-height:1.25;overflow-wrap:anywhere}
@@ -3393,3 +3393,299 @@ html[data-skin] .passport #profile-level{color:#fff}
  #week-water button:last-child{grid-column:span 2}
 }
 #week-water button[aria-pressed=true]{color:inherit;background:transparent;box-shadow:inset 0 0 0 2px var(--primary)}
+
+/* Elysium II · el valle y los refugios comparten el cielo del tema */
+#immersion{width:min(100%,28rem)}
+#companion-arena[data-land]:not([data-land="0"]){isolation:isolate;overflow:hidden;position:relative;background:radial-gradient(circle at 83% 30%,#fff5cd 0 6%,#fff4 6.5%,transparent 21%),linear-gradient(150deg,var(--night) 20%,var(--sky));color:white}
+.exp-scenery:before,#companion-arena[data-land]:not([data-land="0"]):before{content:"";position:absolute;inset:25% 0 0;background:linear-gradient(var(--ridge),var(--forest) 65%,var(--night));clip-path:polygon(0 35%,18% 58%,28% 42%,50% 74%,77% 25%,85% 40%,95% 16%,100% 20%,100% 100%,0 100%);z-index:-1}
+#companion-arena[data-land="1"]:before{border-radius:50% 50% 0 0;clip-path:none;inset:70% -12% -20%}
+#companion-arena[data-land="3"]:after{content:"";position:absolute;inset:-20%;background:repeating-linear-gradient(110deg,transparent 5%,#78ffe977 18%,transparent 21%);z-index:-1}
+#companion-arena[data-land]:not([data-land="0"]) .arena-top-bar .muted{background:#111934bc;color:white;border-radius:12px;padding:4px 8px}
+@media(prefers-reduced-motion:no-preference){html[data-motion=system] #companion-arena[data-land="3"]:after{animation:aurora 6s ease-in-out 2 alternate}}
+@keyframes aurora{to{transform:translateX(12%);opacity:.48}}
+#immersion .workout-player-card{padding:8px;box-shadow:none;border:0}
+#immersion form{position:sticky;top:0;z-index:2;background:var(--bg-elev)}
+#expand-session[hidden]{display:none!important}
+#list-review{white-space:pre-line;overflow-wrap:anywhere}
+#list-use[hidden]{display:none!important}
+#market-check label{display:flex;align-items:center;gap:12px;min-height:48px;overflow-wrap:anywhere}
+#market-check input{width:22px;height:22px;flex:none}
+#market-check label:has(:checked){text-decoration:line-through}
+#mean-change{display:block;font-size:.88rem;padding:8px 0}
+/* Identidad por mundo, sin mover los destinos */
+#companion-arena[data-land]:not([data-land="0"]) :is(#comp-mood-badge,#comp-speech-bubble){background:#10172edd;color:#fff;border-color:#ffffff42}
+
+/* Aether · un directorio para todo el valle */
+html[data-skin] .topbar #travel{display:flex;gap:6px;width:auto;min-width:max-content;align-items:center;justify-content:center;font:600 .86rem system-ui;color:var(--primary);background:var(--wash);padding:0 12px;border-radius:16px}
+#travel svg{order:-1}
+#atlas #find-place{width:100%;min-height:46px;margin:12px 0 6px;font-size:1rem;padding:8px 12px;border-radius:14px;background:var(--bg-elev);color:var(--text);border:var(--edge)}
+#atlas [hidden]{display:none!important}
+#atlas .directory-group{border-bottom:var(--edge);padding:0}
+.directory-group summary{display:flex;gap:12px;align-items:center;padding:12px 4px;cursor:pointer;list-style:none}
+.directory-group summary::-webkit-details-marker{display:none}
+.directory-group summary svg{width:24px;height:24px;flex:none;stroke:var(--primary);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.directory-group summary span{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.directory-group summary b{font-size:1rem}
+.directory-group summary small{font-size:.81rem;color:var(--muted)}
+.directory-group summary:after{content:"";border:solid var(--muted);border-width:0 1.5px 1.5px 0;width:7px;height:7px;flex:none;transform:rotate(45deg);margin:0 6px 4px auto}
+.directory-group[open] summary:after{transform:rotate(225deg)}
+html[data-skin] #atlas .travel-list details button{padding-left:40px;font-size:.93rem;border:0;overflow-wrap:anywhere}
+html[data-skin] #atlas .travel-list details button:hover{background:var(--wash)}
+#tab-dashboard #explore{display:flex;align-items:center;justify-content:space-between;padding:0 16px;min-height:48px;border:0;background:var(--primary);color:var(--game-ink);font:650 .95rem system-ui;border-radius:var(--radius);order:1}
+#explore span{font-size:1.25rem}
+#tab-dashboard .asc-home #asc-line{background:transparent;color:var(--primary);min-height:44px}
+@media(max-width:759px){
+ #tab-dashboard .asc-home .asc-greeting{order:-1;margin:0 0 6px}
+ #tab-dashboard .asc-home .valley{aspect-ratio:1/1;min-height:325px}
+ #tab-dashboard .valley .place{height:18%}
+ #tab-dashboard .valley .place.arena,#tab-dashboard .valley .place.inn{top:12%}
+ #tab-dashboard .valley .place.spring,#tab-dashboard .valley .place.tower{top:52%}
+ #tab-dashboard .valley #pet-link{inset:24% auto auto 31%;height:34%}
+ #tab-dashboard .valley .map-foot{padding:8px 12px}
+}
+@media(max-width:370px){#travel svg{display:none}html[data-skin] .topbar #travel{padding:0 8px}}
+@media(min-width:760px){#tab-dashboard .asc-home #explore{grid-column:2;order:0}}
+#atlas .sidebar-footer{display:none}
+
+/* Aether · accesos locales */
+.home-tools{display:grid;gap:8px;grid-template-columns:minmax(0,1fr) auto;order:1}
+#tab-dashboard .home-tools #explore{order:0;gap:4px;text-align:left}
+html[data-skin] #tab-dashboard .home-tools button#asc-line{margin:0;padding:0 16px;min-height:48px;border-radius:var(--radius)}
+#shortcuts{display:flex;gap:6px;flex-wrap:wrap;order:2}
+#shortcuts[hidden]{display:none}
+#shortcuts button,#reset-search{border:var(--edge);border-radius:14px;background:var(--card);color:var(--text);padding:6px 10px;min-height:44px;font:600 .84rem system-ui;text-align:left;overflow-wrap:anywhere}
+#shortcuts button:before{content:"★";color:var(--primary);margin-right:6px}
+#pin-hint{font-size:.82rem;line-height:1.4;color:var(--muted);margin:4px 0 10px}
+#atlas .pin-row{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 48px}
+html[data-skin] #atlas .travel-list details .pin-row button{padding-left:14px}
+html[data-skin] #atlas .travel-list details button.pin{padding:0;justify-content:center;font:1.4rem system-ui;color:var(--primary)}
+#atlas .directory-group[open] summary{color:var(--primary)}
+#atlas .directory-group[open] summary small{display:none}
+html[data-skin] .route>summary.hall:after{content:"Cambiar ⌄";background:#10172edd;border:1px solid #ffffff44;padding:7px 10px;font:600 .78rem system-ui;border-radius:20px;justify-self:end;align-self:center}
+html[data-skin] .route[open]>summary.hall:after{content:"Cerrar ⌃"}
+@media(min-width:760px){
+ #tab-dashboard .asc-home .home-tools,#tab-dashboard #shortcuts{order:0}
+ #tab-dashboard .dashboard-grid .asc-meta,#tab-dashboard .dashboard-grid #week{grid-row:auto}
+}
+#food-section-pantry .stock-add{margin:8px 0;padding:0;border:0;border-bottom:var(--edge);border-radius:0;background:none;box-shadow:none}
+#food-section-pantry .stock-add>summary{font-weight:600;min-height:48px;padding:12px 0;color:var(--primary);cursor:pointer}
+#food-section-pantry .stock-add[open]{padding-bottom:12px}
+#food-section-pantry .pantry-capture-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#food-section-pantry .pantry-capture-actions .btn{display:flex;width:100%;margin:0;justify-content:center;align-items:center;padding:8px;min-height:46px;text-align:center;white-space:normal}
+#food-section-pantry .pantry-capture-actions+small{display:block;margin:6px 0 12px;color:var(--muted);font-size:.8rem}
+
+/* Encuentro · rutas, ficha, entrenamiento y diario */
+#routes{position:absolute;top:6px;left:8px;z-index:1;min-height:44px;border:1px solid #ffdf9b80;background:#17182edb;color:#fff3d6;padding:5px 14px;border-radius:32px;font:650 .84rem system-ui}
+.valley[data-way] #routes{display:none}
+#route-book label,.quick-tour label{display:grid;gap:6px;margin:12px 0;color:var(--text)}
+#route-book select,#tour-interest{font-size:1rem;width:100%;min-height:46px}
+#route-book .postcard{display:flex;align-items:end;height:124px;border-radius:var(--radius);padding:14px;color:#ffefca;background:linear-gradient(transparent 20%,#11112fee),url("icons/valley.webp") 0 4% / 160% auto;font:700 1.3rem Georgia,serif}
+#route-book[data-trail=calories] .postcard{background-position:100% 24%}
+#route-book[data-trail=habits] .postcard{background-position:0 65%}
+#route-book[data-trail=companion] .postcard{background-position:100% 78%}
+#route-guide{padding:0 0 0 22px;margin:16px 0;line-height:1.45}
+#route-guide li{margin-bottom:10px;padding-left:5px}
+#route-guide li::marker{font-weight:700;color:var(--primary)}
+#trace-route{width:100%}
+#tab-dashboard .valley[data-way] .place[aria-current] span{background:#fff2c8;color:#322034;box-shadow:0 0 18px #ffc4669c}
+#hero-xp{display:block;accent-color:#ffdf90;width:100%;height:8px;margin:8px 0;border:0;border-radius:8px}
+#hero-xp::-webkit-progress-bar{background:#ffffff36;border-radius:8px}
+#hero-xp::-webkit-progress-value{background:#ffdf90;border-radius:8px}
+.hero-stats{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;gap:8px;font-size:.8rem;color:var(--muted)}
+.hero-stats b{display:block;font-size:1.1rem;color:var(--text)}
+#client-edition,#sync-revision{overflow-wrap:anywhere;color:var(--muted);font-size:.8rem}
+.sync-explain summary{padding:12px 0;cursor:pointer}
+.sync-explain p{font-size:.87rem;line-height:1.45}
+.sign-art{width:38px;height:38px;flex:none;padding:5px;border-radius:12px;background:var(--wash);color:var(--primary)}
+#coach-library summary{display:flex;align-items:center;gap:10px;cursor:pointer;padding:10px 0;list-style:none}
+#coach-library summary:after{content:"＋";margin-left:auto}
+#coach-library details[open] summary:after{content:"−"}
+#coach-library summary small{display:block;font-weight:400;color:var(--muted);font-size:.8rem}
+#movement{display:none}
+#immersion #movement:not(:empty){display:grid;place-items:center}
+#immersion #movement svg{width:70px;height:70px;border-radius:50%;padding:12px}
+#immersion .timer-stage.is-rest #movement svg{color:var(--cyan)}
+#food-log-container .meal-group-head{display:flex;align-items:center;gap:8px;padding:0;flex-wrap:wrap}
+#food-log-container .meal-group-head span{margin-left:auto}
+.meal-plus{min-width:44px;min-height:44px;background:var(--wash);color:var(--primary);border:0;border-radius:50%;font-size:1.2rem}
+.meal-group-box>progress{display:block;width:100%;height:6px;margin:10px 0;accent-color:var(--primary)}
+.meal-group-box>small{color:var(--muted);line-height:1.5}
+@media(prefers-reduced-motion:no-preference){
+ html[data-motion=system] #main-companion-svg[data-pose=hello] .lumi-face{animation:peek .85s ease-in-out 2 alternate}
+ html[data-motion=system] #pet-link:focus-visible .lumi-face,html[data-motion=system] #pet-link:hover .lumi-face{animation:peek .7s ease-in-out 2 alternate}
+}
+@keyframes peek{to{transform:translate(3px,-2px)}}
+#food-log-container .meal-group-head .sign-art{border-radius:50%}
+#food-log-container .meal-group-box .meal-log-list:has(>li.muted:only-child){display:none}
+#profile-face{flex:none}
+#sync-card .sync-explain{font-size:.86rem}
+
+/* Lumina */
+html[data-skin] #copy-review .compare-form{display:grid;gap:12px;justify-content:stretch;font-size:1rem}
+#copy-fields fieldset{min-width:0;border:var(--edge);border-radius:14px;padding:8px;overflow-wrap:anywhere}
+#copy-fields label{display:flex;align-items:center;gap:10px;min-height:48px;cursor:pointer;max-height:12rem;overflow:auto;white-space:pre-wrap}
+#copy-fields input{flex:none;width:22px;height:22px}
+#copy-fields legend{font-size:.8rem;color:var(--muted)}
+
+/* El horizonte se funde con el terreno. Las zonas táctiles no se desplazan. */
+#vista{position:absolute;inset:-1% -3% auto;height:35%;mask-image:linear-gradient(black 33%,transparent 99%);-webkit-mask-image:linear-gradient(black 33%,transparent 99%);transition:transform .5s ease;pointer-events:none;z-index:-1}
+#vista svg{display:block;width:100%;height:100%}
+html[data-skin=pink] .valley .terrain{filter:sepia(.36) hue-rotate(280deg) saturate(.85) brightness(1.18)}
+html[data-skin=zen] .valley .terrain{filter:hue-rotate(28deg) saturate(.76)}
+html[data-skin=pure] .valley .terrain{filter:saturate(.64) brightness(1.22)}
+html[data-skin=royal] .valley .terrain{filter:sepia(.66) contrast(1.16)}
+html[data-skin=cyber] .valley .terrain{filter:hue-rotate(89deg) saturate(1.5) contrast(1.18)}
+html[data-sky=night] .valley :is(.terrain,#vista){opacity:.73}
+html[data-sky=sunset] #vista{filter:sepia(.52)}
+html[data-sky=dawn] #vista{filter:brightness(1.25)}
+.river-light{position:absolute;pointer-events:none;left:6%;top:53%;width:16%;height:4px;border-radius:50%;background:#d3fffd94;box-shadow:12px 6px #e1ffff66,-6px 12px #b3efff75}
+@media(prefers-reduced-motion:no-preference){
+ html:not(.still-world) .tab-panel.active .river-light{animation:waterglint 3.6s ease-in-out infinite alternate}
+ html:not(.still-world) .tab-panel.active #vista .bough{animation:wind 5s ease-in-out infinite alternate}
+ html:not(.still-world) .tab-panel.active #dash-companion-svg svg{transform-origin:50% 86%;animation:inhale 3.4s ease-in-out infinite alternate}
+}
+@keyframes wind{to{transform:translateY(-5px)}}
+@keyframes waterglint{to{opacity:.16;transform:translateX(5px) scaleX(.52)}}
+@keyframes inhale{to{transform:translateY(-2px) scaleY(1.025)}}
+html.still-world :is(.valley,.companion-arena) *{animation:none!important;transition:none!important}
+.shelf-controls{display:flex;gap:8px;align-items:end;flex-wrap:wrap;padding:10px 0}
+.shelf-controls label{flex:1;min-width:130px}
+.shelf-controls select{width:100%;min-height:44px}
+#stock-shelf{min-height:44px}
+.food-art{display:inline-block;width:34px;height:34px;vertical-align:middle;margin-right:6px}
+#pantry-list.shelves{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,126px),1fr));gap:10px}
+html[data-skin] #pantry-list.shelves .pantry-row{display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;gap:8px;text-align:center;background:var(--wash);padding:10px;border-radius:16px;border-bottom:4px solid var(--card-border);min-width:0}
+#pantry-list.shelves .food-art{display:block;width:56px;height:56px;margin:0 auto 5px}
+#pantry-list.shelves .stock-mass input{width:100%}
+#pantry-list.shelves .pantry-row strong{overflow-wrap:anywhere}
+#pantry-list.shelves [data-stock=expired] strong small{font-weight:700;text-decoration:underline}
+#body-map{display:block;width:min(100%,295px);margin:auto}
+#body-map [data-muscle]{fill:var(--muted);cursor:pointer}
+#body-map .available{fill:var(--primary);opacity:.68}
+#body-map .chosen,#body-map .available:hover{fill:var(--cyan);stroke:var(--text);stroke-width:1.4;opacity:1}
+.routine-cover{float:left;margin-right:9px}
+.routine-cover .sign-art{background:linear-gradient(135deg,var(--wash),var(--card-border));width:42px;height:46px}
+#routines-list .routine-card details{clear:both}
+#level-tree{list-style:none;margin:12px 0;padding-left:12px;border-left:2px solid var(--card-border);line-height:1.55}
+#level-tree li{color:var(--muted);position:relative;padding:6px}
+#level-tree li:before{content:"";background:var(--card-border);position:absolute;top:1em;width:10px;height:10px;left:-18px;border-radius:50%}
+#level-tree .earned:before{background:var(--primary)}
+#level-tree li[aria-current]{font-weight:700;color:var(--primary)}
+.month-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.month-grid span{border-radius:12px;padding:7px 0}
+.month-grid .earned{background:var(--primary);color:var(--game-ink)}
+.month-grid [aria-current]{outline:2px solid var(--primary)}
+@media(min-width:1000px){
+ #food-section-pantry .pantry-list:not(.shelves){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+ #tab-workouts #routines-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:16px}
+}
+#pin-order:not([hidden]){display:flex;gap:4px;flex-wrap:wrap;margin-block:8px}#pin-order button{min-height:48px;width:auto;font-size:.875rem;padding:4px 8px}
+.month-nav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.month-nav h3{font-size:1rem;text-align:center}
+.month-nav button,#valley-paths button{min-height:48px;min-width:48px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:inherit}
+.month-nav button{font-size:1.5rem}
+.month-nav button:disabled{opacity:.4}
+#month-days button{min-width:0;padding:0;border:0;border-radius:10px;font:inherit;min-height:40px}
+#month-days [aria-pressed=true]{box-shadow:inset 0 0 0 3px currentColor}
+#day-sessions,#pair-proof,#pair-events{overflow-wrap:anywhere;font-size:.875rem}
+#pair-events{padding-inline-start:1.3rem}
+#valley-paths:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-block:8px}
+#valley-paths button{font-size:.875rem;font-weight:650}
+.quiet-valley .valley .place{visibility:hidden}
+.quiet-valley .valley:has(#follow[aria-expanded=true]) .place{visibility:visible}
+.quiet-valley .asc-home:has(#follow[aria-expanded=true]) #valley-paths{display:none}
+@media(min-width:760px){#tab-dashboard .asc-home .home-tools #explore{grid-column:1}}
+#stock-priority{overflow-wrap:anywhere;white-space:normal;max-width:100%;min-height:48px}
+#identity-profile .month-nav button{width:48px;flex:0 0 48px;padding:0}#identity-profile .month-nav h3{flex:1;margin:0;word-break:normal;overflow-wrap:normal}
+/* Valle viviente */
+.lanterns{position:absolute;inset:0;pointer-events:none;opacity:0;z-index:-1;background:radial-gradient(ellipse 10% 8% at 19% 29%,#fff6b8ae,#ffae4466 36%,transparent),radial-gradient(ellipse 11% 10% at 82% 32%,#ffdc8599,transparent),radial-gradient(ellipse 12% 8% at 82% 69%,#ffe18d99,transparent)}
+html:is([data-sky=night],[data-sky=sunset]) .lanterns{opacity:1}
+html:not(.still-world) #vista{translate:0 var(--depth,0)}
+.valley.offscreen *{animation-play-state:paused!important}
+.valley .place span,.valley #asc-name{border-color:#ffffff38;background:linear-gradient(115deg,#11132cfa,#26213ada);box-shadow:0 4px 12px #0a041c55,inset 0 1px #ffffff16}
+html[data-skin] #tab-dashboard .asc-head h2{font-size:clamp(1rem,4.5vw,1.25rem);letter-spacing:-.02em}
+#recent-places:not([hidden]),.probe-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:.84rem}
+#recent-places button{width:auto;padding:5px 10px;min-height:44px;color:var(--text);background:var(--wash);border-radius:14px;border:0}
+#probe-result,#pending-topics{overflow-wrap:anywhere}
+.portrait{display:grid;justify-items:center;gap:6px}
+#rank-medal{font-size:.75rem;background:#271a33;color:#ffe9a6;padding:4px 9px;border:1px solid #ffda8777;border-radius:5px 5px 14px 14px}
+#live-session[data-phase=rest]{box-shadow:inset 0 -3px var(--primary)}
+#dash-companion-svg[data-feeling=proud] .lumi-face{transform:translateY(-3px)}
+#dash-companion-svg[data-feeling=focus] .bright-eye{transform:scaleY(.78)}
+@media(max-width:759px){
+ #tab-dashboard .asc-home .home-tools{order:6}
+ #tab-dashboard .asc-home #shortcuts{order:1}
+ #tab-dashboard .asc-home .asc-head{order:2}
+ #tab-dashboard .asc-home .asc-trio{order:3}
+ #tab-dashboard .asc-home #suggested{order:4}
+ #tab-dashboard .asc-home #valley-paths{order:5}
+}
+@keyframes flick-ear{0%,80%,100%{transform:rotate(0)}87%{transform:rotate(-13deg)}94%{transform:rotate(6deg)}}
+@keyframes rising-bubble{0%{opacity:0;transform:translateY(7px)}40%{opacity:1}100%{opacity:0;transform:translateY(-15px)}}
+@keyframes arrival{from{opacity:.55;transform:translateY(9px)}to{opacity:1;transform:none}}
+@keyframes slowblink{0%,90%,100%{transform:scaleY(1)}94%{transform:scaleY(.09)}}
+@media(prefers-reduced-motion:no-preference){
+ html[data-motion=system]:not(.still-world) .tab-panel.active :is(.ear-tip,[data-creature=sprout] .markings,.ember){transform-box:fill-box;transform-origin:center bottom;animation:flick-ear 4.8s ease-in-out infinite}
+ html[data-motion=system]:not(.still-world) .tab-panel.active .ember{animation-duration:1.9s}
+ html[data-motion=system]:not(.still-world) .tab-panel.active .bubbles{animation:rising-bubble 3s ease-in-out infinite}
+ html[data-motion=system]:not(.still-world) #tab-dashboard.active #pet-link .bright-eye{animation:slowblink 5.8s ease-in-out infinite}
+ html[data-motion=system]:not(.still-world) :is(.lanterns,.terrain,#vista){transition:opacity .55s ease,filter .55s ease}
+ html[data-motion=system]:not(.still-world) :is(.tab-panel.active .route,.timer-stage.is-done #timer-current-exercise,dialog[open]>.directory-group){animation:arrival .26s ease-out}
+}
+#desk-guide{display:none}
+#buy-again{display:grid;gap:10px}
+#buy-again label,#buy-again select,#buy-again input{min-width:0;max-width:100%;width:100%}
+@media(min-width:1220px){
+ html[data-skin] .app-shell:has(>#desk-guide:not([hidden])){display:grid;grid-template-columns:212px minmax(0,1fr);max-width:1296px;margin:auto;align-items:start}
+ html[data-skin] .app-shell:has(>#desk-guide:not([hidden])) .main-content{margin-top:0}
+ #desk-guide:not([hidden]){display:grid;position:sticky;top:24px;margin:12px;gap:4px;padding:12px;background:var(--wash);border-radius:20px;max-height:90dvh;overflow:auto}
+ #desk-guide strong{color:var(--primary);padding:10px}
+ #desk-guide button{background:transparent;color:var(--text);border:none;text-align:left;padding:10px;min-height:48px;border-radius:12px;font-size:.925rem}
+ #desk-guide button:is(:hover,:focus-visible){background:var(--card)}
+}
+#world-sign{position:absolute;pointer-events:none;top:13%;left:59%;width:6%;filter:drop-shadow(0 2px 4px #0006)}
+#world-sign svg{display:block;width:100%}
+#finish-report:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:12px 4px;gap:4px;background:var(--wash);border-radius:16px;margin:12px auto;max-width:440px}
+#finish-report span{font-size:.8rem;color:var(--text);text-align:center;overflow-wrap:anywhere}
+#finish-report b{display:block;color:var(--primary);font-size:1.2rem}
+#guide-alert{margin-top:8px;min-height:44px;white-space:normal}
+@keyframes valley-drift{from{transform:translate(-45%,8%) rotate(-10deg)}to{transform:translate(40%,-39%) rotate(14deg)}}
+@media(prefers-reduced-motion:no-preference){
+ html[data-motion=system]:not(.still-world) .active #world-sign{animation:valley-drift 4.8s ease-in-out infinite alternate}
+ html[data-motion=system]:not(.still-world) #finish-report:not([hidden]) span{animation:arrival .4s ease-out both}
+ #finish-report span:nth-child(2){animation-delay:.1s}
+ #finish-report span:nth-child(3){animation-delay:.2s}
+}
+@supports (-webkit-touch-callout:none){
+ html[data-skin] :is(input,textarea,select):not([type=checkbox],[type=radio]){font-size:max(1rem,16px)}
+}
+.workout-player-card:has(.timer-stage.is-done) :is(#workout-pause-btn,#workout-skip-btn),.timer-stage.is-done+p:has(#timer-total-remaining){display:none}
+#hero-preview{max-width:132px;margin:8px auto}
+#wardrobe>label{display:flex;align-items:center;justify-content:center;gap:10px;min-height:48px}
+#wardrobe input{width:22px;height:22px;flex:none;accent-color:var(--primary)}
+.wardrobe-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:12px;margin:12px auto}
+.wardrobe-grid label{display:grid;gap:4px;min-width:0}
+#my-avatar.wearing{padding:0;overflow:hidden}
+#profile-face.wearing{width:64px;height:64px}
+.wearing svg,#hero-preview svg{display:block;width:100%;height:100%}
+.walk-page{padding:1rem;line-height:1.5}
+.walk-page h2{margin:.25rem 0;font-size:1.25rem}
+.walk-page .btn{width:100%;margin:.75rem 0}
+#queue-lines{font-size:.85rem;overflow-wrap:anywhere;padding-inline-start:1.25rem}
+#resolution-count{display:block;padding:.5rem 0;font-weight:600}
+#pet-orbit{position:absolute;inset:-14% -6% auto;pointer-events:none}
+#pet-orbit svg{display:block;width:100%;height:auto}
+#dash-companion-svg{position:relative}
+@media(prefers-reduced-motion:no-preference){
+ html[data-motion=system]:not(.still-world) #tab-dashboard.active #pet-orbit{animation:starlight 4s ease-in-out infinite alternate}
+ html[data-motion=system]:not(.still-world) #vista svg{animation:dawn .65s ease-out}
+}
+@keyframes starlight{from{opacity:.55;transform:translateY(2px)}to{opacity:1;transform:translateY(-2px)}}
+@keyframes dawn{from{opacity:.45;transform:translateY(4px)}to{opacity:1;transform:none}}
+#versions[open]{padding-block:8px}
+#versions :is(p,output){display:block;font-size:.875rem;line-height:1.5;overflow-wrap:anywhere;margin:.5rem 0}
+#versions button[hidden]{display:none}
+.passport{flex-wrap:wrap;gap:12px}
+.passport .portrait{flex:0 0 auto;max-width:100%}
+.passport .portrait+div{flex:1 1 9rem}
+#rank-medal{text-align:center;overflow-wrap:normal;word-break:normal}

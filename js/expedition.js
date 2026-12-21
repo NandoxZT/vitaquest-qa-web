@@ -1,0 +1,348 @@
+(function(global){
+  "use strict";
+  const normalize=text=>text.toLowerCase().normalize("NFC").replace(/\s+/g," ").trim();
+  const dayOffset=(today,n)=>{
+    const d=new Date(today+"T12:00:00Z");
+    d.setUTCDate(d.getUTCDate()+n);
+    return d.toISOString().slice(0,10);
+  };
+  // Only explicit, weighed portions. Never guess the mass of a unit or the density of a liquid.
+  function mealPlan(text,stock,today){
+    const match=normalize(text).match(/^(desayun[éeo]|almorc[ée]|almuerzo|cen[éea]|snack)\s*:?\s+(.+?)\.?$/u);
+    if(!match)return null;
+    const meal=({d:"Desayuno",a:"Almuerzo",c:"Cena",s:"Snack"})[match[1][0]];
+    const parts=match[2].split(/\s+y\s+(?=\d)|,\s+(?=\d)/u);
+    if(parts.length>8)return {error:"Puedo revisar hasta ocho ingredientes por registro."};
+    const lots=stock.filter(x=>x.qtyG>0&&(!x.expiry||x.expiry>=today))
+      .map(x=>({...x})).sort((a,b)=>(a.expiry||"9999").localeCompare(b.expiry||"9999"));
+    const entry={meal,kcal:0,prot:0,carbs:0,fat:0};
+    const names=[],debits=new Map();
+    let total=0;
+    for(const part of parts){
+      const m=part.match(/^(\d{1,6}(?:[.,]\d{1,3})?)\s*(kg|g|gramos?|kilos?)\s+(?:de )?(.+)$/);
+      if(!m)return {error:"Necesito el peso y el nombre de cada producto de tu despensa. Por ejemplo, «Desayuné 60 g de avena y 120 g de yogur»."};
+      const amount=Number(m[1].replace(",","."))*(m[2][0]==="k"?1000:1);
+      if(amount<0.001 || amount>100000)return {error:"Revisa las cantidades y sus unidades."};
+      total+=amount;
+      let left=amount;
+      for(const lot of lots){
+        if(normalize(lot.name)!==m[3]||lot.qtyG<=0)continue;
+        const used=Math.min(lot.qtyG,left);
+        for(const k of ["kcal","prot","carbs","fat"]){
+          const n=lot[k+"100"];
+          if(!Number.isFinite(n)||n<0)return {error:"Revisa los nutrientes de "+lot.name+" antes de registrar."};
+          entry[k]+=n*used/100;
+        }
+        debits.set(lot.id,(debits.get(lot.id)||0)+used);
+        left-=used;
+        lot.qtyG-=used;
+        if(left<1e-7)break;
+      }
+      if(left>=1e-7)return {error:"Faltan "+Number(left.toFixed(3))+" g de "+m[3]+" entre los lotes disponibles. Comprueba el nombre y la fecha."};
+      names.push(Number(amount.toFixed(3))+" g de "+m[3]);
+    }
+    entry.name=names.join(" + ").slice(0,160);
+    entry.portion=Number(total.toFixed(3))+" g";
+    return {entry,detail:names.join(" + "),stockUsed:[...debits].map(([lot,grams])=>({lot,grams}))};
+  }
+  function readyRecipes(recipes,stock,today){
+    const qty=new Map(stock.map(x=>[x.id,x.qtyG]));
+    const cutoff=dayOffset(today,3);
+    const results=[];
+    for(const recipe of recipes){
+      const {lots,missing}=global.VitaInsights.allocation([{date:today,recipeId:recipe.id,qty:1}],[recipe],stock,today);
+      if(missing.length||!recipe.items.length)continue;
+      const urgent=lots.filter(l=>l.expiry&&l.expiry<=cutoff&&l.qtyG<qty.get(l.id));
+      results.push({recipe,expiry:urgent[0]?.expiry||"",grams:urgent.reduce((sum,l)=>sum+qty.get(l.id)-l.qtyG,0)});
+    }
+    return results.sort((a,b)=>(a.expiry||"9999").localeCompare(b.expiry||"9999")||b.grams-a.grams);
+  }
+  // Transport is plain grocery lines only. Reject the whole input on unexpected content.
+  function groceries(text){
+    if(typeof text!=="string"||text.length>12000)return null;
+    const items=new Map();
+    for(const line of text.trim().split(/\r?\n/)){
+      const m=line.match(/^([\p{L}\p{M}\d .,'()%-]{1,90}) · ([1-9]\d{0,5}) g$/u);
+      if(!m||!m[1].trim())return null;
+      const name=normalize(m[1]);
+      items.set(name,Math.max(items.get(name)||0,Number(m[2])));
+      if(items.size>100)return null;
+    }
+    return [...items].map(([name,n])=>name+" · "+n+" g");
+  }
+  function together(){
+    const input=by("guest-list"),preview=by("list-review"),list=by("market-check");
+    let owner;
+    function clear(){
+      owner=key();input.value="";list.replaceChildren();preview.textContent="";
+      by("list-use").hidden=true;
+    }
+    by("review-goods").onclick=()=>{
+      const local=by("copy-shopping").disabled?"":by("shopping").textContent;
+      const goods=groceries([local,input.value.trim()].filter(Boolean).join("\n"));
+      preview.textContent=goods?goods.join("\n"):"Usa líneas como «avena · 200 g». Máximo 100 productos.";
+      by("list-use").hidden=!goods;
+      by("list-use").onclick=()=>{
+        if(owner!==key()||!goods)return;
+        clear();
+        for(const line of goods){
+          const label=document.createElement("label"),check=document.createElement("input");
+          check.type="checkbox";label.append(check,line);list.append(label);
+        }
+      };
+    };
+    input.oninput=()=>{preview.textContent="";by("list-use").hidden=true};
+    by("clear-goods").onclick=clear;
+    clear();
+    return ()=>{if(owner!==key())clear()};
+  }
+  let refresh;
+  const by=id=>document.getElementById(id);
+  const scenes=["Claro","Luna de cristal","Cumbres","Aurora"];
+  const thresholds=[0,1,3,7];
+  const key=()=>"vq:scene:"+global.VitaStore.localScope();
+  function draw(state){
+    refresh?.();
+    const {days}=global.VitaCompanion.ascension(state.companion);
+    const unlocked=thresholds.filter(n=>days>=n).length;
+    const scene=by("exp-scene");
+    scene.replaceChildren(...scenes.map((name,i)=>{
+      const option=new Option(name+(i>=unlocked?" · "+thresholds[i]+" días de misión":""),String(i));
+      option.disabled=i>=unlocked;
+      return option;
+    }));
+    let choice=0;
+    try{choice=Number(localStorage.getItem(key()))}catch{}
+    scene.selectedIndex=Number.isInteger(choice)&&choice>=0&&choice<unlocked?choice:0;
+    by("companion-arena").dataset.land=scene.value;
+    by("exp-status").textContent=unlocked===4?"Cuatro escenarios disponibles":
+      scenes[unlocked]+" · "+days+"/"+thresholds[unlocked]+" días de misión, sin racha";
+  }
+  function directory(groups){
+    const modal=by("atlas"),nav=modal.querySelector("nav"),search=by("find-place");
+    const fold=s=>normalize(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+    const symbols=["M3 9v6m3-9v12m12-12v12m3-9v6M6 12h12","M4 3v5q0 4 4 4t4-4V3M8 3v18M20 3q-5 3-4 11h4zm0 11v7","M12 2Q5 11 5 15a7 7 0 0 0 14 0Q19 11 12 2Z","M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3Z","M4 20V12m8 8V4m8 16V8","M8 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0M4 21a8 7 0 0 1 16 0"];
+    // Shortcuts call the same view functions as the directory. No activity is recorded.
+    const shortcuts=by("shortcuts"),hint=by("pin-hint"),actions=new Map();
+    const prefs=()=>"vq:shortcuts:1:"+global.VitaStore.localScope();
+    let owner,pinned=[];
+    function paint(){
+      const order=by("pin-order");
+      order.replaceChildren();
+      order.hidden=pinned.length<2;
+      pinned.forEach((label,i)=>{
+        const btn=document.createElement("button");
+        btn.type="button";
+        btn.textContent=(i?"↑ ":"1 · ")+label;
+        btn.disabled=!i;
+        btn.setAttribute("aria-label",i?"Subir "+label:"Primero "+label);
+        btn.onclick=()=>{
+          if(owner!==prefs())return reloadPins();
+          const next=pinned.slice();
+          next.splice(i-1,0,...next.splice(i,1));
+          try{localStorage.setItem(owner,JSON.stringify(next))}
+          catch{hint.textContent="No se pudo guardar el orden.";return}
+          pinned=next;paint();
+          hint.textContent="Orden guardado · "+pinned.join(", ");
+          order.children[Math.max(1,i-1)].focus();
+        };
+        order.append(btn);
+      });
+      shortcuts.replaceChildren();
+      shortcuts.hidden=!pinned.length;
+      for(const label of pinned){
+        const btn=document.createElement("button");
+        btn.type="button";
+        btn.textContent=label;
+        btn.onclick=()=>{if(owner===prefs())actions.get(label).run()};
+        shortcuts.append(btn);
+      }
+      for(const [label,{star}] of actions){
+        const on=pinned.includes(label);
+        star.textContent=on?"★":"☆";
+        star.setAttribute("aria-pressed",String(on));
+      }
+      hint.textContent=pinned.length?"Favoritos en Inicio · "+pinned.length+" de 3. Toca ★ para quitar.":"Toca ☆ para guardar hasta 3 accesos en Inicio.";
+    }
+    function reloadPins(){
+      owner=prefs();
+      let saved;
+      try{saved=JSON.parse(localStorage.getItem(owner))}catch{}
+      pinned=Array.isArray(saved)?[...new Set(saved.filter(x=>actions.has(x)))].slice(0,3):[];
+      paint();
+    }
+    function addPin(label,run,button){
+      const star=document.createElement("button");
+      star.type="button";star.className="pin";
+      star.setAttribute("aria-label","Favorito · "+label);
+      actions.set(label,{star,run});
+      star.onclick=()=>{
+        if(owner!==prefs())return reloadPins();
+        const next=pinned.includes(label)?pinned.filter(x=>x!==label):[...pinned,label];
+        if(next.length>3){hint.textContent="Ya hay 3 favoritos. Quita uno con ★ para hacer espacio.";return}
+        try{localStorage.setItem(owner,JSON.stringify(next))}
+        catch{hint.textContent="No se pudo guardar en este dispositivo.";return}
+        pinned=next;paint();
+      };
+      const row=document.createElement("div");
+      row.className="pin-row";row.append(button,star);
+      return row;
+    }
+    const recent=by("recent-places"),recKey=()=>prefs()+":recent",destinations=new Map();
+    function recall(){
+      try{
+        const items=JSON.parse(localStorage.getItem(recKey())||"[]");
+        if(Array.isArray(items))return items.filter(x=>destinations.has(x)).slice(0,3);
+      }catch{}
+      return [];
+    }
+    function showRecent(){
+      const labels=recall();
+      recent.hidden=!labels.length||!!search.value.trim();
+      recent.replaceChildren();
+      if(recent.hidden)return;
+      const add=(text,action)=>{
+        const btn=document.createElement("button");btn.type="button";btn.textContent=text;
+        btn.onclick=action;recent.append(btn);
+      };
+      recent.append("Recientes");
+      for(const label of labels)add(label,()=>destinations.get(label).click());
+      add("Borrar",()=>{try{localStorage.removeItem(recKey())}catch{}showRecent()});
+    }
+    const sections=groups.map(([title,subtitle,items],i)=>{
+      const group=document.createElement("details"),summary=document.createElement("summary");
+      group.className="directory-group";
+      summary.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+symbols[i]+'"/></svg><span><b>'+title+'</b><small>'+subtitle+'</small></span>';
+      group.append(summary);
+      const rows=items.map(([label,run,id,tags=""])=>{
+        const existing=id&&(by(id)||nav.querySelector('[data-tab="'+id+'"]'));
+        const btn=existing||document.createElement("button");
+        btn.type="button";
+        const badge=btn.querySelector("#topbar-style-label");
+        btn.textContent=label;
+        if(badge)btn.append(badge);
+        btn.setAttribute("aria-label",label);
+        if(!existing)btn.onclick=run;
+        const canPin=run&&i<5;
+        if(canPin){
+          destinations.set(label,btn);
+          btn.addEventListener("click",()=>{
+            if(!search.value.trim()||owner!==prefs())return;
+            try{localStorage.setItem(recKey(),JSON.stringify([label,...recall().filter(x=>x!==label)].slice(0,3)))}catch{}
+          },true);
+        }
+        group.append(canPin?addPin(label,run,btn):btn);
+        return [btn,fold(title+" "+label+" "+tags)];
+      });
+      nav.append(group);
+      summary.addEventListener("click",()=>{
+        if(group.open||search.value)return;
+        for(const other of sections)if(other.group!==group)other.group.open=false;
+      });
+      return {group,rows};
+    });
+    const home=nav.querySelector('[data-tab="dashboard"]');
+    function filter(){
+      showRecent();
+      const query=fold(search.value);
+      const terms=query.split(" ");
+      const exact=query&&sections.some(s=>s.rows.some(([button])=>fold(button.getAttribute("aria-label"))===query));
+      let count=0;
+      for(const {group,rows} of sections){
+        let matches=0;
+        for(const [button,index] of rows){
+          button.hidden=exact?fold(button.getAttribute("aria-label"))!==query:!terms.every(t=>index.includes(t));
+          if(button.parentElement.classList.contains("pin-row"))button.parentElement.hidden=button.hidden;
+          if(!button.hidden)matches++;
+        }
+        count+=matches;
+        group.hidden=!matches;
+        group.open=!!search.value.trim()&&matches>0;
+      }
+      home.hidden=!!search.value.trim();
+      by("no-place").hidden=!!count;
+    }
+    const previous=refresh;
+    refresh=()=>{previous?.();if(owner!==prefs())reloadPins()};
+    reloadPins();
+    search.oninput=()=>{filter();paint()};
+    search.onkeydown=e=>{
+      if(e.key!=="Enter"||e.isComposing||!search.value.trim())return;
+      e.preventDefault();
+      const hits=sections.flatMap(s=>s.rows).filter(([b])=>!b.hidden);
+      if(hits.length===1)hits[0][0].focus();
+    };
+    by("reset-search").onclick=()=>{search.value="";filter();search.focus()};
+    modal.addEventListener("close",()=>{search.value="";filter()});
+    by("travel").onclick=by("explore").onclick=()=>{
+      reloadPins();search.value="";filter();modal.showModal();modal.scrollTop=0;
+    };
+  }
+  function bind(read){
+    refresh=together();
+    by("exp-scene").onchange=event=>{
+      try{localStorage.setItem(key(),event.target.value);draw(read())}
+      catch{by("exp-status").textContent="Sin espacio para guardar el escenario."}
+    };
+    // Keep the live controls, listeners and timer intact.
+    const panel=by("immersion"),expand=by("expand-session"),card=expand.parentElement;
+    const anchor=document.createComment("timer");
+    expand.onclick=()=>{
+      card.before(anchor);
+      panel.append(card);
+      expand.hidden=true;
+      panel.showModal();
+    };
+    panel.onclose=()=>{
+      anchor.replaceWith(card);
+      expand.hidden=false;
+      expand.focus();
+    };
+  }
+  // Local vector silhouettes serve as category signs, not technique instructions.
+  const icons={
+    balance:"M16 9V19L10 28M16 19L22 28M4 8L10 13H22L28 8",
+    legs:"M9 7V25M15 14H9M18 8L13 16L21 17L20 25H24M13 16H8M16 12L22 11L26 8",
+    push:"M3 23L10 17L22 14L25 23H29M10 17L6 23M20 15L18 23H21",
+    pull:"M4 4H28M8 5L10 13L16 16L22 13L24 5M16 16V21L12 26H7M16 21L20 26H25",
+    walk:"M18 10L14 19L20 22L23 28M14 19L10 25H5M16 13L10 12L6 17M18 11L21 16H27",
+    weight:"M3 13V19M6 10V22M9 13V19M9 16H23M23 13V19M26 10V22M29 13V19",
+    rest:"M7 12H23V18Q23 26 15 26T7 18ZM23 13Q32 16 23 20M12 4Q16 6 12 9M18 4Q22 6 18 9",
+    dawn:"M3 22H29M8 21A8 8 0 0 1 24 21M16 5V9M6 9L9 12M26 9L23 12M10 26H22",
+    noon:"M16 3V6M16 26V29M3 16H6M26 16H29M7 7L9 9M23 23L25 25M7 25L9 23M23 9L25 7M23 16A7 7 0 1 1 9 16A7 7 0 1 1 23 16",
+    moon:"M13 4A12 12 0 1 0 28 20A12 12 0 0 1 13 4ZM23 5V13M19 9H27",
+    fruit:"M16 12C3 3 3 26 12 27L16 26L20 27C29 26 29 3 16 12ZM16 12L13 5M17 9Q24 10 24 4Q17 3 17 9Z"
+  };
+  function picture(type){
+    const head={balance:[16,5],legs:[20,5],push:[26,12],pull:[16,11],walk:[19,6]}[type];
+    return '<svg class="sign-art" aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[type]+'"/>'+
+      (head?'<circle fill="currentColor" stroke="none" r="2.7" cx="'+head[0]+'" cy="'+head[1]+'"/>':'')+'</svg>';
+  }
+  function exercise(name){
+    return picture(/descanso|pausa/i.test(name)?"rest":/sentadilla|sentarse|silla/i.test(name)?"legs":/flexion|flexión|plancha/i.test(name)?"push":/dominada/i.test(name)?"pull":/marcha|camin|trote|paso|zancada/i.test(name)?"walk":/peso muerto|mancuerna|barra|press|curl/i.test(name)?"weight":"balance");
+  }
+  function diary(box,meal,items,kcal,total){
+    const index=["Desayuno","Almuerzo","Cena","Snack"].indexOf(meal);
+    const head=document.createElement("div");
+    head.className="meal-group-head";
+    head.innerHTML=picture(["dawn","noon","moon","fruit"][index])+"<strong>"+meal+"</strong><span>"+(items.length?kcal+" kcal":"Sin registro")+"</span>";
+    const add=document.createElement("button");
+    add.type="button";add.className="meal-plus";add.textContent="＋";
+    add.setAttribute("aria-label","Añadir a "+meal);
+    add.onclick=()=>{by("food-jump-add").click();by("food-meal-select").value=meal};
+    head.append(add);
+    box.append(head);
+    if(items.length){
+      const bar=document.createElement("progress");
+      bar.max=Math.max(1,total);bar.value=kcal;
+      bar.setAttribute("aria-label",meal+" · proporción de las kcal registradas");
+      const detail=document.createElement("small");
+      detail.textContent=["Proteína","Carbohidratos","Grasa"].map((title,i)=>{
+        const key=["prot","carbs","fat"][i];
+        return title+" "+(items.every(x=>Number.isFinite(x[key]))?Number(items.reduce((n,x)=>n+x[key],0).toFixed(1))+" g":"—");
+      }).join(" · ");
+      box.append(bar,detail);
+    }
+  }
+  global.Expedition={exercise,diary,directory,mealPlan,dayOffset,draw,bind,readyRecipes,groceries};
+})(window);

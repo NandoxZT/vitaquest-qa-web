@@ -155,8 +155,18 @@
       if(!log.children.length)log.textContent="Aquí aparecerán tus próximas recompensas.";
       $("profile-name").textContent=p.name||"Mi aventura";
       $("profile-goal").textContent=p.goal||"Define tu objetivo";
+      $("rank-medal").textContent=$("rank-name").textContent;
       $("profile-face").textContent=p.avatar||"🌱";
       $("profile-level").textContent="Lumi · "+$("asc-level").textContent+" · Constancia "+$("rank-name").textContent;
+      const stage=window.VitaCompanion.getStageInfo(s.companion.xp);
+      const journey=window.VitaCompanion.ascension(s.companion);
+      $("hero-xp").value=stage.progressPct;
+      $("hero-next").textContent=s.companion.xp+" XP · "+(stage.next?stage.missingXp+" para "+stage.next.name:"Nivel máximo");
+      Lumina.profile(s);
+      Lumina.avatar();
+      $("hero-days").textContent=journey.days;
+      $("hero-awards").textContent=journey.awards.filter(a=>a.earned).length+" / "+journey.awards.length;
+      $("hero-points").textContent=s.pointsBank;
       $("edit-personal").open=false;
       previous=document.activeElement;
       shell.inert=true;
@@ -182,5 +192,15 @@
       $("close-profile").click();
     };
   }
+  const native=window.Capacitor?.isNativePlatform?.();
+  const desktop=location.hostname==="127.0.0.1" && location.port==="48672";
+  $("edition-copy").onclick=()=>$("profile-backup").click();
+  $("versions").ontoggle=()=>{
+    if(!$("versions").open)return;
+    const cloud=window.VitaCloud;
+    $("edition-platform").textContent=native?"Android · OTA":desktop?"Pop!_OS · VitaQuest QA":navigator.standalone||matchMedia("(display-mode: standalone)").matches?"Web instalada":"Navegador";
+    $("edition-help").textContent=native?"En Actualizaciones comprueba el canal Beta.":desktop?"Cierra VitaQuest y ejecuta vitaquest-qa-update en Terminal para comprobar la versión y descargar el paquete firmado.":"Las mejoras se aplican al volver a abrir. Guarda tu sesión antes de cerrar.";
+    $("edition-session").textContent=(navigator.onLine?"Con red":"Sin red")+" · "+(!cloud?.getUser()?"Perfil local":cloud.isReadOnly()?"Recuperación de solo lectura":cloud.isRealtimeConnected()?"Avisos en vivo":"Avisos en pausa")+". Antes de cambiar de dispositivo, exporta una copia.";
+  };
   window.VitaIdentity={apply,bind,access};
 })();

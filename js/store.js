@@ -1440,9 +1440,10 @@
         return false;
       }
       const raw=JSON.stringify(state);
+      const previousRaw=!options.remote&&global.VitaPilot?.mode==="nexus"?localStorage.getItem(storageKey):null;
       localStorage.setItem(storageKey,raw);
       if(storageKey===legacyKey+":guest")guestBase=raw;
-      if (!options.remote) global.dispatchEvent(new CustomEvent("vitaquest:state-saved", { detail: { state } }));
+      if (!options.remote) global.dispatchEvent(new CustomEvent("vitaquest:state-saved", { detail: { state,previousRaw } }));
       return true;
     } catch (err) {
       console.error("No se pudo guardar el estado:", err);

@@ -68,7 +68,7 @@
     return "Mantén la carga y compara sesiones equivalentes.";
   }
   function timeline(rows,today,span,key){
-    const byDate=new Map(rows.map(r=>[r.date,r[key]]));
+    const byDate=new Map(rows.map(r=>[r.date,key==="caloriesKcal"&&r[key]===0&&r.foodLogs?.length===0?null:r[key]]));
     return Array.from({length:span},(_,i)=>{
       const date=new Date(Date.parse(today)-(span-i)*86400000).toISOString().slice(0,10);
       const value=byDate.get(date);
@@ -175,7 +175,11 @@
       $("coach-count").textContent=matches.length?matches.length+" ejercicios · equipo de la rutina":"Prueba otro grupo o equipo.";
       for(const x of matches){
         const row=document.createElement("details"),heading=document.createElement("summary"),button=document.createElement("button");
-        heading.textContent=x.name;
+        heading.innerHTML=global.Expedition.exercise(x.name);
+        const title=document.createElement("span"),meta=document.createElement("small");
+        title.textContent=x.name;
+        meta.textContent=x.gear;
+        title.append(meta);heading.append(title);
         button.type="button";button.className="btn btn-secondary";button.dataset.prepare=x.routine;
         button.textContent="Preparar · "+x.title;
         row.append(heading,document.createTextNode(x.group+" · "+x.gear+" · "+(x.cue||"Usa un recorrido cómodo.")),button);
@@ -218,12 +222,24 @@
     const metric=byId("trajectory"),chart=byId("trajectory-chart"),detail=byId("trajectory-detail");
     byId("trend-link").onclick=()=>{byId("history").open=true;byId("history-range").focus()};
     metric.onchange=range.onchange=()=>{
-      const days=timeline(state.dailyHistory,state.lastActiveDate,+range.value,metric.value);
+      const span=+range.value;
+      const series=timeline(state.dailyHistory,state.lastActiveDate,span*2,metric.value);
+      const days=series.slice(span);
+      const unit={waterMl:" ml",workoutMinutes:" min",habitsDone:" hábitos",caloriesKcal:" kcal"}[metric.value];
+      const summarize=points=>{
+        const vals=points.filter(p=>p.value!==null);
+        return {count:vals.length,avg:vals.length?vals.reduce((sum,p)=>sum+p.value,0)/vals.length:null};
+      };
+      const current=summarize(days),previous=summarize(series.slice(0,span));
+      const fmt=n=>n===null?"sin datos":n.toLocaleString("es-EC",{maximumFractionDigits:1})+unit;
+      const delta=current.avg!==null&&previous.avg!==null?current.avg-previous.avg:null;
+      byId("mean-change").textContent="Media diaria · "+fmt(current.avg)+" ("+current.count+"/"+span+" días). Antes · "+fmt(previous.avg)+" ("+previous.count+"/"+span+")."+
+        (delta===null?"":" Cambio · "+(delta>0?"+":"")+fmt(delta)+".");
       const peak=Math.max(1,...days.map(d=>d.value));
       chart.replaceChildren(...days.map(({date,value})=>{
         const button=document.createElement("button");
         button.type="button";
-        const unit={waterMl:" ml",workoutMinutes:" min",habitsDone:" hábitos",caloriesKcal:" kcal"}[metric.value];
+
         const text=date.split("-").reverse().join("/")+" · "+(value===null?"Sin registro":value.toLocaleString("es-EC")+unit);
         button.setAttribute("aria-label",text);button.title=text;
         button.style.setProperty("--bar",value===null?"0px":Math.max(3,88*value/peak)+"px");

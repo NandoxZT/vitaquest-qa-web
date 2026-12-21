@@ -1,4 +1,5 @@
-const CACHE_NAME = "vitaquestqa-pwa-gh-v78";
+const checks={"/vitaquest-qa-web/": "sha256-l5XqjRzY4vOqGcXFyHd5Ih37iXZ28qvmuADI68kTG4A=", "/vitaquest-qa-web/icons/favicon-16.png": "sha256-98GhW4MacbZ3WFnBUC4k7AlRxq/FPvfl93riyZOYqAg=", "/vitaquest-qa-web/icons/favicon-32.png": "sha256-kbbFP6N48nh5KI7pbaMLFsAk1ePYig6qO8RCw8Lhyp0=", "/vitaquest-qa-web/icons/favicon.png": "sha256-DAPDxOgJ7G1hLproYoGWEVAvG9xvorF+aBILDJ7Gc+I=", "/vitaquest-qa-web/icons/icon-192.png": "sha256-xCaOxfNJWbF0qpiCR9u9UVPpRf20GTSfO9LhXTr9mj4=", "/vitaquest-qa-web/icons/icon-512.png": "sha256-OdYl7JiPYk6+WGbRzHULzvjlVZ4fcoblBJhIP6YyDqs=", "/vitaquest-qa-web/icons/icon-maskable-512.png": "sha256-VLdugoFRKu7AV5uWcRwhlnSEvCiILzwNmksckJu9y80=", "/vitaquest-qa-web/icons/valley.webp": "sha256-cignxX4bw1PjB6xz3OU28XmgjUQbgc8vXJfTddS0rxc=", "/vitaquest-qa-web/index.html": "sha256-l5XqjRzY4vOqGcXFyHd5Ih37iXZ28qvmuADI68kTG4A=", "/vitaquest-qa-web/js/app.js": "sha256-4xq3AB8HbGeY6hhRoLWDIJmSlmN0pZ0fAKdVDAkqUuY=", "/vitaquest-qa-web/js/backup-transport.js": "sha256-u2bsaWcmn7cmVEHqaXVDP57/3S1g53ZB1eYbtTkOCUA=", "/vitaquest-qa-web/js/backup.js": "sha256-tsX4hy+jp/h84+Gg8YjTBv3DowSI8sbPOZ+mR5SL5to=", "/vitaquest-qa-web/js/calorie-planner.js": "sha256-A1GbU0loNTKtr+rHc3xaeRvlUNcHSMPDyoXLhc76oJU=", "/vitaquest-qa-web/js/companion.js": "sha256-TyeqcRudJjHdo3iFfjXmJf/3wcut+jvVc4zJ+m6I+SI=", "/vitaquest-qa-web/js/expedition.js": "sha256-KczKx/oavWjfIY+78MjPmTU+fapYWPQjXJtZGh29tZg=", "/vitaquest-qa-web/js/identity.js": "sha256-wFisG/IksBj4FS+f9Fv9QPPuU1qF1xEx5POEaHi05VI=", "/vitaquest-qa-web/js/insights.js": "sha256-yNpuu/ijSDKCLUvQorvNrhn3m4rkEFQfI3LX2+48xrE=", "/vitaquest-qa-web/js/intent-model.js": "sha256-AVDYXkhd7ZIt7liIZU5NSfNy05/Chxuz92A+5cC5Kdg=", "/vitaquest-qa-web/js/leaderboard.js": "sha256-Ge78EM2/s0OphusXSmLOl5+b6aoBw4k2+MJXSQD9yts=", "/vitaquest-qa-web/js/lumina.js": "sha256-m+m9W2tfuZ8CvjZJ8mU+0HTwmCv0HREs2msCIAJhHBQ=", "/vitaquest-qa-web/js/photos.js": "sha256-OThcjr9wB6hYguAwQALt7fHvSEY4VB32zCWrQyCVqXU=", "/vitaquest-qa-web/js/pilot.js": "sha256-h0N9V0MkdPVQuCEgOQne2hX2NZcgTr9gt2r2l4eAZ84=", "/vitaquest-qa-web/js/pwa.js": "sha256-cTfKUPuHAmdTGO9gpn1GTNqoJVdNiVgonjYR7zoM3kU=", "/vitaquest-qa-web/js/reconcile.js": "sha256-y2+QSnNoFYKki9EiZPwjK+C5HAqKaU1kBhhXl+L0AaA=", "/vitaquest-qa-web/js/routine-progress.js": "sha256-hP7DUwCt4ohKkjEz+lKKvQjHXbIJV2qrNTCLnn6Z4q8=", "/vitaquest-qa-web/js/store.js": "sha256-rDGY8M3FhE7NDKolgdV8zBAL8IoihVil+g5jPtUkqyU=", "/vitaquest-qa-web/js/supabase-client.js": "sha256-hLTo3viptm3q+ewpHHmz13UJJxos3w7vEd/EWUrWgrk=", "/vitaquest-qa-web/js/updates.js": "sha256-08O1NQbKLzkOQBsa12EXbfa7BhAC/+LgPf5IYDZvrpY=", "/vitaquest-qa-web/js/vendor/supabase-2.120.0.js": "sha256-Qdi7c0qBLEG4dqVb60EP6Be185EO/6LAyuUZnv3R5HQ=", "/vitaquest-qa-web/js/vendor/supabase-LICENSE.txt": "sha256-M03Wgg4urqsgZOfFkAG4EFZnKKKKQafB2/abvuF9CTY=", "/vitaquest-qa-web/js/workout.js": "sha256-thX7gi604Q4pNFbmsVzTAf+LtxKqmh94iSZIhPya8gA=", "/vitaquest-qa-web/manifest.webmanifest": "sha256-/gyR2DkW4fqp9q4FmtK3qIf2kPAqpbPW3e7Gxx69LNU=", "/vitaquest-qa-web/styles.css": "sha256-frKZNiS1WVV1/oi612Hhjult9YWz6IQXRnVtF8+IgGQ="};
+const CACHE_NAME = "vitaquestqa-pwa-gh-v89";
 const APP_SHELL = [
   "/vitaquest-qa-web/",
   "/vitaquest-qa-web/index.html",
@@ -18,6 +19,8 @@ const APP_SHELL = [
   "/vitaquest-qa-web/js/leaderboard.js",
   "/vitaquest-qa-web/js/intent-model.js",
   "/vitaquest-qa-web/js/insights.js",
+  "/vitaquest-qa-web/js/expedition.js",
+  "/vitaquest-qa-web/js/lumina.js",
   "/vitaquest-qa-web/js/identity.js",
   "/vitaquest-qa-web/icons/favicon.png",
   "/vitaquest-qa-web/icons/valley.webp",
@@ -34,7 +37,7 @@ const APP_SHELL = [
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL.map(path=>{if(!checks[path])throw Error("Recurso sin hash");return new Request(path,{cache:"reload",integrity:checks[path]})})))
   );
   self.skipWaiting();
 });

@@ -6,10 +6,30 @@
   const TABLE = "vitaquest_qa_user_state";
   // Recovery stays read-only. Only an explicit cloud build can use the guarded writer.
   let nexus=false,verifiedOwner=null;
+  const partialQA=false;
+  let confirmedCopy=null;
+  function changesFor(user,snapshot,proposed,operations){
+    if(!partialQA||TABLE!=="vitaquest_qa_user_state"||!base||confirmedCopy?.owner!==user||
+       confirmedCopy.revision!==base||!validRevision(base))return null;
+    const before=confirmedCopy.state;
+    if(Object.keys(before).some(k=>!Object.hasOwn(snapshot,k)))return null;
+    const changes=Object.fromEntries(Object.entries(snapshot).filter(([k,v])=>
+      stableStringify(v)!==stableStringify(before[k])));
+    if(!Object.keys(changes).length)return null;
+    if(!operations?.length||operations.length>64||new Set(operations).size!==operations.length||
+       !operations.every(id=>/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)))return null;
+    const delta={expected:base,proposed,changes,operations};
+    return JSON.stringify(delta).length<JSON.stringify(snapshot).length*.85?delta:null;
+  }
   function allowedMutation(method,url,options){
     if(!nexus || readOnly || !writing || !unconfirmed || !currentUser ||
        verifiedOwner!==currentUser || !onlineSession() || locked ||
-       url.pathname!=="/rest/v1/"+TABLE || !["POST","PATCH"].includes(method))return false;
+       !["POST","PATCH"].includes(method))return false;
+    if(partialQA&&method==="POST"&&url.pathname==="/rest/v1/rpc/vq_qa_delta"&&!url.search){
+      const expected=changesFor(currentUser,unconfirmed.snapshot,unconfirmed.updated_at,unconfirmed.sentIds);
+      return !!expected&&unconfirmed.user_id===currentUser.id&&options.body===JSON.stringify(expected);
+    }
+    if(url.pathname!=="/rest/v1/"+TABLE)return false;
     const q=url.searchParams,insert=method==="POST";
     if(q.get("select")!=="user_id,updated_at" || [...q].length!==(insert?1:3))return false;
     if(insert ? base!==null : (!validRevision(base) || q.get("user_id")!=="eq."+currentUser.id ||
@@ -30,7 +50,8 @@
     const query=url.searchParams;
     const state=method==="GET" && url.pathname==="/rest/v1/"+TABLE &&
       currentUser && onlineSession() && query.getAll("user_id").length===1 &&
-      query.get("user_id")==="eq."+currentUser.id && query.get("select")==="user_id,state,updated_at" &&
+      query.get("user_id")==="eq."+currentUser.id && query.getAll("select").length===1 &&
+      (query.get("select")==="user_id,state,updated_at" || (nexus&&query.get("select")==="user_id,updated_at")) &&
       [...query.keys()].every(key=>key==="select"||key==="user_id");
     if(url.origin!==PROJECT_URL || !(auth||state||allowedMutation(method,url,options))) throw Error("Petición bloqueada por recuperación");
     return global.fetch(input,{...options,redirect:"error"});
@@ -253,6 +274,64 @@
     }
   }
   let channel = null, channelGeneration=0, checkTimer=null, checkPending=false;
+  // A clean foreground check needs only the revision. A changed row still
+  // uses full identity checks, validation and reconciliation before application.
+  let probe=null, lastProbe=0;
+  async function checkRevision(user){
+    if(!nexus||!user||user!==currentUser||!onlineSession()||localError||unconfirmed||document.hidden)return;
+    if(!base||dirty||writing||loading||verifiedOwner!==user)return requestFreshCopy(user);
+    if(probe===user)return;
+    const expected=base, epoch=networkEpoch;
+    probe=user;
+    lastProbe=Date.now();
+    try{
+      const result=await client.from(TABLE).select("user_id,updated_at").eq("user_id",user.id).maybeSingle();
+      if(user!==currentUser||epoch!==networkEpoch||expected!==base||dirty||writing||loading||!onlineSession()||localError)return;
+      if(result.error){
+        if(!pauseOnRejection(result.status,result.error))status("No se pudo comprobar la revisión. Pulsa Sincronizar ahora.","warning");
+        return;
+      }
+      if(result.data?.user_id===user.id && result.data.updated_at===expected){
+        probes++;traceSync("Revisión sin cambios");checkedAt=new Date();renderSync();
+      }else requestFreshCopy(user);
+    }catch{
+      if(user===currentUser&&epoch===networkEpoch&&expected===base&&!dirty)status("No se pudo comprobar la revisión. Revisa la conexión.","warning");
+    }finally{if(probe===user)probe=null}
+  }
+
+  function chooseCopies(entries){
+    const dialog=document.getElementById("copy-review");
+    const fields=document.getElementById("copy-fields");
+    fields.replaceChildren();
+    const updateSelection=()=>{
+      const selected=[...fields.querySelectorAll("input:checked")];
+      const cloud=selected.filter(x=>x.value==="Nube").length;
+      document.getElementById("resolution-count").textContent="Dispositivo "+(selected.length-cloud)+" · Nube "+cloud+" · Por decidir "+(entries.length-selected.length);
+    };
+    fields.onchange=updateSelection;
+    updateSelection();
+    for(const [i,[path,local,remote]] of entries.entries()){
+      const group=document.createElement("fieldset"),legend=document.createElement("legend");
+      legend.textContent=path.replace(/^state\./,"");
+      group.append(legend);
+      for(const [name,value] of [["Dispositivo",local],["Nube",remote]]){
+        const label=document.createElement("label"),radio=document.createElement("input");
+        radio.type="radio";radio.name="choice"+i;radio.value=name;radio.required=true;
+        label.append(radio,name+" · "+(value===undefined?"Eliminado":JSON.stringify(value)));
+        group.append(label);
+      }
+      fields.append(group);
+    }
+    return new Promise(resolve=>{
+      dialog.returnValue="";
+      dialog.onclose=()=>{
+        const choices=entries.map((_,i)=>fields.querySelector('input[name="choice'+i+'"]:checked')?.value);
+        fields.replaceChildren();fields.onchange=null;dialog.onclose=null;
+        resolve(dialog.returnValue==="apply"&&choices.every(Boolean)?choices:null);
+      };
+      dialog.showModal();
+    });
+  }
   function requestFreshCopy(user){
     if(user!==currentUser || !onlineSession() || readOnly)return;
     checkPending=true;
@@ -282,13 +361,103 @@
     if(dirty)return "Pendiente";
     return base===null?"Cuenta lista":"Sincronizado";
   }
+  let diagnosticsOwner=null, proofKey="", probes=0, sent=0;
+  const events=[];
+  function traceSync(label){
+    if(!nexus||!currentUser)return;
+    if(diagnosticsOwner!==currentUser)resetTrace();
+    events.unshift(new Date().toLocaleTimeString("es")+" · "+label);
+    events.length=Math.min(events.length,5);
+  }
+  let checkToken=0;
+  async function inspectCloud(compare){
+    const user=currentUser,token=++checkToken,epoch=networkEpoch;
+    const result=document.getElementById("probe-result");
+    if(!user||!onlineSession()){result.textContent="Sin conexión. Conserva tus registros locales.";return}
+    result.textContent="Consultando sin enviar cambios…";
+    try{
+      const {data,error}=await client.from(TABLE).select(compare?"user_id,state,updated_at":"user_id,updated_at").eq("user_id",user.id).maybeSingle();
+      if(currentUser!==user||token!==checkToken)return;
+      if(error||epoch!==networkEpoch||!onlineSession()||(data&&data.user_id!==user.id))throw Error();
+      if(!data){result.textContent="Conexión activa · Cuenta sin copia remota";return}
+      if(!compare){result.textContent="Conexión activa · Respuesta de la cuenta recibida";return}
+      const areas=changedAreas(localState(),withCurrentDefaults(global.VitaBackup.prepare(JSON.stringify(data.state))));
+      result.textContent=areas.length?"Diferencias · "+areas.join(", ")+". Revisa los pendientes antes de sincronizar.":"Las dos copias coinciden en esta consulta.";
+    }catch{if(user===currentUser&&token===checkToken)result.textContent="No se pudo verificar. Revisa la red y la sesión."}
+  }
+  function resetTrace(){
+    checkToken++;
+    for(const id of ["probe-result","pending-topics","queue-lines"]){
+      const el=document.getElementById(id);if(el)el.textContent="";
+    }
+    diagnosticsOwner=currentUser;
+    events.length=0;
+    probes=sent=0;
+    proofKey="";
+  }
+  function diagnostics(){
+    const proof=document.getElementById("pair-proof");
+    if(!proof)return;
+    if(currentUser!==diagnosticsOwner)resetTrace();
+    const log=document.getElementById("pair-events");
+    log.replaceChildren(...events.map(text=>{
+      const row=document.createElement("li");row.textContent=text;return row;
+    }));
+    document.getElementById("pair-stats").textContent=currentUser?
+      probes+" comprobaciones sin descarga de perfil · "+sent+" envíos confirmados":"";
+    const step=document.getElementById("pair-step");
+    const key=currentUser&&base&&validRevision(base)&&verifiedOwner===currentUser&&
+      !dirty&&!writing&&!loading&&!localError&&!unconfirmed&&onlineSession()?currentUser.id+"|"+TABLE+"|"+Date.parse(base):"";
+    step.textContent=!currentUser?"":localError?"Exporta una copia antes de continuar.":
+      !onlineSession()?"Reconecta este equipo para comparar.":dirty||unconfirmed?"Confirma el envío local primero.":
+      key?"Compara los códigos en ambos equipos. Identifican la cuenta y la revisión confirmada.":"Sincroniza este equipo antes de comparar.";
+    if(!key){proofKey="";proof.textContent="";return}
+    if(key===proofKey)return;
+    proofKey=key;
+    proof.textContent="";
+    if(!global.crypto?.subtle)return;
+    global.crypto.subtle.digest("SHA-256",new TextEncoder().encode(key)).then(bytes=>{
+      if(proofKey===key)proof.textContent="Código de revisión · "+Array.from(new Uint8Array(bytes).slice(0,6),n=>n.toString(16).padStart(2,"0")).join("").toUpperCase();
+    }).catch(()=>{proofKey=""});
+  }
   function renderSync(){
     if(!nexus)return;
     const label=syncLabel(),card=document.getElementById("sync-card");
     document.getElementById("connection").textContent=label;
     card.hidden=!currentUser;
+    diagnostics();
+    const revision=document.getElementById("sync-revision");
+    if(revision)revision.textContent=currentUser&&base&&validRevision(base)?
+      "Revisión de nube · "+new Date(base).toISOString().replace("T"," ").replace("Z"," UTC"):"";
     if(!currentUser)return;
     document.getElementById("sync-label").textContent=label;
+    const queue=document.getElementById("sync-queue");
+    if(queue){
+      let text;
+      try{
+        const lines=document.getElementById("queue-lines");
+        lines?.replaceChildren();
+        const record=pendingRecord(currentUser);
+        if(lines){
+          const ops=Array.isArray(record?.journal)?record.journal:[];
+          for(const op of [...ops].reverse()){
+            const item=document.createElement("li");
+            const age=Math.max(0,Math.floor((Date.now()-op.at)/60000));
+            item.textContent=(op.batch?"Lote":"Cambio")+" · "+op.areas.join(", ")+" · "+(age<1?"ahora":age+" min")+" · "+String(op.id).slice(0,8);
+            lines.append(item);
+          }
+          if(!ops.length)lines.textContent="Sin operaciones individuales en cola.";
+        }
+        const topics=document.getElementById("pending-topics");
+        if(topics){
+          const ops=record?.journal||[];
+          topics.textContent=ops.length?"Cambios locales · "+[...new Set(ops.flatMap(x=>x.areas))].join(", ")+" · "+ops.length+" grupos":"";
+        }
+        text=localError?"Falló el guardado local":unconfirmed||record?.receipt?"Envío sin confirmar":
+          record?.localOnly?"Perfil recuperado · solo lectura":dirty||record?"Una copia local pendiente":"Sin envíos pendientes";
+      }catch{text="Cola local sin verificar"}
+      queue.textContent=text;
+    }
     const live=document.getElementById("sync-live");
     if(live)live.textContent=!onlineSession()?"Avisos en pausa":realtimeConnected?
       "Tiempo real activo":"Sin avisos en vivo";
@@ -419,7 +588,21 @@
     }
     return entry;
   }
-  function remember(user,settled=false) {
+  const sections={water:"Agua",calories:"Nutrición y despensa",habits:"Hábitos",routines:"Rutinas",routineSessions:"Sesiones",personalProfile:"Perfil",companion:"Lumi",pointsBank:"Puntos",sharedWorkout:"Entrenamiento"};
+  function changedAreas(a,b){
+    const names=new Set();
+    for(const k of new Set([...Object.keys(a),...Object.keys(b)])){
+      if(stableStringify(a[k])!==stableStringify(b[k]))names.add(Object.hasOwn(sections,k)?sections[k]:"Otros ajustes");
+    }
+    return [...names];
+  }
+  function operation(event){
+    if(!nexus||readOnly||!event?.detail?.state||!global.crypto?.randomUUID)return;
+    let areas=[];
+    try{areas=changedAreas(JSON.parse(event.detail.previousRaw||"{}"),event.detail.state)}catch{}
+    return {id:global.crypto.randomUUID(),areas,at:Date.now()};
+  }
+  function remember(user,settled=false,change,ack=[]) {
     try {
       const prior=pendingRecord(user);
       if(!readOnly && prior?.localOnly && !(nexus && settled && verifiedOwner===user)){
@@ -430,7 +613,13 @@
         const revision=readOnly ? JSON.parse(localStorage.getItem(anchor(user))||"null")?.revision : base;
         // Keep evidence across offline edits, including before the first verified read.
         const receipt=readOnly || settled ? undefined : unconfirmed ?? prior?.receipt;
-        localStorage.setItem(marker(user), JSON.stringify({base:revision===undefined?prior?.base:revision,receipt,
+        const journal=Array.isArray(prior?.journal)?prior.journal.filter(x=>x?.id&&!ack.includes(x.id)):[];
+        if(change)journal.push(change);
+        if(journal.length>64){
+          const first=journal.splice(0,journal.length-63);
+          journal.unshift({id:global.crypto.randomUUID(),areas:[...new Set(first.flatMap(x=>x.areas))],at:first[0].at,batch:true});
+        }
+        localStorage.setItem(marker(user), JSON.stringify({...(journal.length?{journal}:{}),base:revision===undefined?prior?.base:revision,receipt,
           ...(readOnly?{localOnly:true}:{})}));
       }
       else localStorage.removeItem(marker(user));
@@ -455,11 +644,15 @@
   }
   function retry(user) {
     clearTimeout(saveTimer);
-    status("Sin sincronizar. Conservamos la copia local.", "warning");
-    if (navigator.onLine && retries < 5) {
+    const automatic=navigator.onLine && retries < 5;
+    const delay=automatic?1000 * 2 ** retries:0;
+    const hint=!navigator.onLine?"Sin conexión.":automatic?"Próximo intento en "+delay/1000+" s.":"Revisa la conexión y pulsa Sincronizar ahora.";
+    status("Sin sincronizar. Conservamos la copia local. "+hint, "warning");
+    if (automatic) {
+      retries++;
       saveTimer = setTimeout(() => {
         if (currentUser === user) void (base === undefined || unconfirmed ? loadCloudState(user) : persistNow());
-      }, 1000 * 2 ** retries++);
+      }, delay);
     }
   }
   async function persistNow() {
@@ -481,22 +674,28 @@
       }
       const updated_at = new Date(Math.max(Date.now(), (Date.parse(base) || 0) + 1)).toISOString();
       const table = client.from(TABLE);
-      const query = base === null
+      const sentIds=(pendingRecord(user)?.journal||[]).map(op=>op.id);
+      const delta=changesFor(user,snapshot,updated_at,sentIds);
+      const query = delta?client.rpc("vq_qa_delta",delta):base === null
         ? table.insert({user_id:user.id, state:snapshot, updated_at})
         : table.update({state:snapshot, updated_at}).eq("user_id", user.id).eq("updated_at", base);
       // From this point a timeout does not tell us whether the server committed.
-      unconfirmed={user_id:user.id,updated_at,snapshot};
+      unconfirmed={user_id:user.id,updated_at,snapshot,...(sentIds.length?{sentIds}:{})};
       if(!remember(user)){
         unconfirmed=null;
         base=undefined;
         return;
       }
       renderSync();
-      const {data,error,status:responseCode} = await query.select("user_id,updated_at").maybeSingle();
+      const {data,error,status:responseCode} = await (delta?query:query.select("user_id,updated_at")).maybeSingle();
       if (user !== currentUser) return;
       if(epoch!==networkEpoch)return;
       if(pauseOnRejection(responseCode,error))return;
       if (error && error.code !== "23505") return retry(user);
+      if(delta&&data&&!error&&JSON.stringify(data.accepted)!==JSON.stringify(sentIds)){
+        traceSync("Confirmación incompleta · revisando copia");
+        return retry(user);
+      }
       if (data && !error && (data.user_id!==user.id || !validRevision(data.updated_at) ||
           Date.parse(data.updated_at)!==Date.parse(updated_at) || !onlineSession())) {
         return retry(user);
@@ -507,6 +706,8 @@
         conflict = true;
       } else {
         base = data.updated_at;
+        if(partialQA)confirmedCopy={owner:user,revision:base,state:structuredClone(snapshot)};
+        sent++;traceSync(delta?"Envío parcial confirmado":"Envío confirmado");
         checkedAt=new Date();
         if(!checkpoint(user,snapshot) && nexus){
           base=undefined;
@@ -514,7 +715,7 @@
         }
         retries = 0;
         dirty = revision !== saveRevision;
-        remember(user,true);
+        remember(user,true,null,sentIds);
         if (dirty) scheduleSave();
         else status("Sincronizado con tu cuenta", "success");
       }
@@ -535,13 +736,13 @@
     }
   }
 
-  function scheduleSave() {
+  function scheduleSave(event) {
     if (!currentUser || applyingRemote) return;
     localError=false;
     dirty = true;
     saveRevision += 1;
     if(readOnly)clearReview();
-    const queued=remember(currentUser);
+    const queued=remember(currentUser,false,operation(event));
     if(!queued){base=undefined;renderSync();return}
     if(readOnly){
       status("Guardado en este dispositivo. Nube de solo lectura. Vuelve a comparar antes de recuperar.","pending");
@@ -680,16 +881,19 @@
       if(result.stockConflict)return status("Revisa la despensa. Los consumos del mismo lote no cuadran. Ambas copias se conservan.","warning");
       if (result.conflicts.length) {
         const paused = () => status("Conflicto pendiente. Exporta la copia local y vuelve a conectar para resolver.", "warning");
-        if (result.conflicts.length > 12 || !window.confirm("Hay " + result.conflicts.length + " conflictos. ¿Revisarlos uno por uno? Cancelar conserva ambas copias.")) return paused();
-        const describe = x => x === undefined ? "eliminado" : JSON.stringify(x).slice(0,180);
-        let stop = false;
-        result = global.VitaMerge.reconcile(common.state,local,incoming,(path,a,b)=>{
-          if (stop) return a;
-          const answer = window.prompt(path + "\n1 · Dispositivo " + describe(a) + "\n2 · Nube " + describe(b) + "\nElige 1 o 2. Cancelar pausa todos los cambios.");
-          if (answer !== "1" && answer !== "2") stop = true;
-          return answer === "2" ? b : a;
-        });
-        if (stop) return paused();
+        if(!nexus||result.conflicts.length>12||!document.getElementById("copy-review")?.showModal)return paused();
+        const entries=[],revision=saveRevision;
+        global.VitaMerge.reconcile(common.state,local,incoming,(path,a,b)=>{entries.push([path,a,b]);return a});
+        loading=true;
+        renderSync();
+        let choices;
+        try{choices=await chooseCopies(entries)}
+        finally{if(currentUser===user){loading=false;renderSync()}}
+        if(user!==currentUser)return;
+        if(!choices||!onlineSession()||networkEpoch!==epoch||revision!==saveRevision||
+           localError||checkPending||stableStringify(local)!==stableStringify(localState()))return paused();
+        let index=0;
+        result=global.VitaMerge.reconcile(common.state,local,incoming,(_,a,b)=>choices[index++]==="Nube"?b:a);
         try { protectLocal(user,local); }
         catch { return paused(); }
       }
@@ -717,10 +921,12 @@
     }
     if(incoming && !checkpoint(user,confirmed?receipt.snapshot:incoming,next) && nexus)return;
     verifiedOwner=user;
+    if(partialQA)confirmedCopy=data?{owner:user,revision:next,state:data.state}:null;
     base = next;
+    traceSync("Lectura verificada");
     checkedAt=incoming?new Date():null;
     global.dispatchEvent(new CustomEvent("vitaquest:cloud-ready"));
-    if(!remember(user,true) && nexus){base=undefined;return;}
+    if(!remember(user,true,null,confirmed?receipt.sentIds:[]) && nexus){base=undefined;return;}
     if (!channel || previous === undefined) subscribeToChanges(user);
     if (dirty) await persistNow();
     else status(incoming ? "Sincronizado con tu cuenta" : "Cuenta verificada. El primer cambio iniciará la sincronización.", "success");
@@ -798,6 +1004,7 @@
     // A full reload clears dialogs, in-memory exercise timers and image URLs.
     if (selected && global.location) {
       leaving = true;
+      confirmedCopy=null;
       currentUser = null;
       maskProfile();
       global.location.reload();
@@ -959,6 +1166,9 @@
       const manual=()=>loadCloudState(currentUser,null,"link");
       document.getElementById("cloud-refresh-sync").onclick=manual;
       document.getElementById("sync-now").onclick=manual;
+      for(const id of ["probe-only","probe-diff"]){
+        const btn=document.getElementById(id);if(btn)btn.onclick=()=>inspectCloud(id==="probe-diff");
+      }
       global.addEventListener("vitaquest:save-error",()=>{
         if(!currentUser || applyingRemote)return;
         localError=true;
@@ -1021,6 +1231,7 @@
     });
     global.addEventListener("offline", () => {
       networkEpoch++;
+      traceSync("Conexión interrumpida");
       clearTimeout(saveTimer);
       if(readOnly)clearReview();
       base = undefined;
@@ -1058,16 +1269,26 @@
       locked=event.newValue==="yes";
       if(locked && currentUser) void handleSession(null);
     });
-    global.addEventListener("pageshow", checkExpiry);
+
     let lastResume=0;
-    function resumeSync(){
+    function resumeSync(event){
       checkExpiry();
       const now=Date.now();
-      if(!nexus || !currentUser || document.hidden || realtimeConnected || localError ||
-         !onlineSession() || base===undefined || now-lastResume<30000)return;
+      if(!nexus || !currentUser || document.hidden || localError || unconfirmed ||
+         !onlineSession() || (base===undefined&&!loading))return;
+      // Visibility can return before the SDK detects a dead socket. Coalesce
+      // focus bursts without suppressing the next genuine foreground transition.
+      if(event.type==="focus" && now-lastResume<5000)return;
       lastResume=now;
-      if(!checkedAt || now-checkedAt.getTime()>30000)requestFreshCopy(currentUser);
+      void checkRevision(currentUser);
     }
+    if(nexus)setInterval(()=>{
+      if(!currentUser||document.hidden||!onlineSession()||dirty||loading||writing||!base||
+         localError||unconfirmed||navigator.connection?.saveData)return;
+      const delay=realtimeConnected?300000:90000;
+      if(Date.now()-Math.max(lastProbe,checkedAt?.getTime()||0)>=delay)void checkRevision(currentUser);
+    },30000);
+    global.addEventListener("pageshow",resumeSync);
     global.addEventListener("focus",resumeSync);
     document.addEventListener("visibilitychange",resumeSync);
 
