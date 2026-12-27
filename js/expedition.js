@@ -336,13 +336,152 @@
       const bar=document.createElement("progress");
       bar.max=Math.max(1,total);bar.value=kcal;
       bar.setAttribute("aria-label",meal+" · proporción de las kcal registradas");
-      const detail=document.createElement("small");
-      detail.textContent=["Proteína","Carbohidratos","Grasa"].map((title,i)=>{
-        const key=["prot","carbs","fat"][i];
-        return title+" "+(items.every(x=>Number.isFinite(x[key]))?Number(items.reduce((n,x)=>n+x[key],0).toFixed(1))+" g":"—");
-      }).join(" · ");
-      box.append(bar,detail);
+      const strip=document.createElement("div");
+      strip.className="macro-strip";
+      for(const [i,key] of ["prot","carbs","fat"].entries()){
+        const value=items.every(x=>Number.isFinite(x[key]))?Number(items.reduce((n,x)=>n+x[key],0).toFixed(1))+" g":"—";
+        const cell=document.createElement("span");
+        const amount=document.createElement("b");
+        amount.textContent=value;
+        cell.append(["Proteína","Carbohidratos","Grasa"][i],amount);
+        strip.append(cell);
+      }
+      box.append(bar,strip);
     }
   }
-  global.Expedition={exercise,diary,directory,mealPlan,dayOffset,draw,bind,readyRecipes,groceries};
+  // Side view, in order: shoulder, hip, knee, ankle, elbow, hand.
+  const standing=[57,29,57,66,58,92,57,118,59,49,60,69];
+  const hinge=[81,52,46,67,60,92,57,118,81,72,80,92];
+  const guides=[
+    [/^press de piso con mancuernas$/i,[26,113,63,113,80,94,90,118,43,116,43,96],[26,113,63,113,80,94,90,118,26,93,26,73],"Apoya los pies. Con los antebrazos verticales, empuja hacia arriba y baja hasta apoyar suavemente los brazos."],
+    [/^press de hombro sentado$/i,"rack","press","Apoya los pies y mantén el torso estable. Empuja hacia arriba sin arquear la espalda y desciende con control."],
+    [/^elevación lateral$/i,"low","wide","Con los codos ligeramente flexionados, eleva los brazos hasta una altura cómoda, como máximo a los hombros. Baja despacio."],
+
+    [/^sentadillas?( goblet| con peso corporal| con tempo)?$/i,[...standing.slice(0,8),73,47,73,29],[55,53,34,84,62,92,57,118,75,69,79,52],"Mantén todo el pie apoyado. Baja hasta una profundidad cómoda y empuja el suelo para subir."],
+    [/^peso muerto rumano$/i,standing,hinge,"Lleva la cadera atrás con las rodillas suaves. Mantén la carga cerca de las piernas y vuelve a erguirte."],
+    [/^curl (de bíceps|martillo)$/i,standing,[...standing.slice(0,10),72,34],"Deja el codo junto al torso. Flexiona sin balancearte y baja con control."],
+    [/^remo (inclinado con mancuernas|con mochila estable)$/i,hinge,[...hinge.slice(0,8),62,46,67,65],"Conserva la inclinación del tronco. Lleva el codo hacia la cadera y baja despacio."],
+    [/^(elevación de pantorrillas|pantorrilla de pie)$/i,standing,standing.map((n,i)=>i%2?n-8:n+4),"Usa un apoyo si lo necesitas. Sube sobre el antepié y baja los talones sin rebote."],
+    [/^puente de glúteo(s| con mancuerna)?$/i,[23,115,60,115,79,95,86,118,43,118,63,118],[23,115,56,98,80,86,86,118,43,118,63,118],"Apoya hombros y pies. Eleva la pelvis hasta alinear rodillas, caderas y hombros sin arquear la espalda."],
+    [/^flexiones( inclinadas o en suelo| \(Push-ups o en rodillas\))?$/i,[89,79,55,94,31,105,8,116,89,99,89,119],[90,105,54,110,29,114,4,118,71,99,84,119],"Variante en suelo. Mantén el cuerpo alineado y dobla los codos en diagonal. Empuja con ambas manos."]
+  ];
+  const guide=ex=>guides.find(([pattern])=>pattern.test(ex?.name));
+  // Shared scenery and athlete. Keep the node order identical between key poses.
+  const dojo=`<path fill="#ffe7ac" opacity=".14" d="M15 111V60a45 45 0 0 1 90 0v51Z"/>
+    <path stroke="#e8c189" opacity=".32" d="M11 111V60a49 49 0 0 1 98 0v51M4 111h112M24 111l-15 22m87-22 15 22"/>
+    <path fill="#7778ac" opacity=".48" d="M15 106V75l21-18 27 23 21-29 21 16v39Z"/>
+    <path fill="#303d66" d="M15 110V79l24 7 20-13 27 15 19-12v34Z"/>
+    <ellipse cx="60" cy="122" rx="58" ry="5" fill="#070f27" opacity=".66"/>
+    <path stroke="#a5bfe3" opacity=".5" d="M3 123H117"/>`;
+  const bell=`<path stroke="#c1cce5" stroke-width="3" d="M-6 0H6"/>
+    <path stroke="#17203f" stroke-width="5" d="M-6 -4V4M6 -4V4"/>
+    <path stroke="#ffc66a" stroke-width="2" d="M-6 -4V4M6 -4V4"/>`;
+  function head(x,y,front,angle=0){
+    return `<circle cx="${x}" cy="${y}" r="8" fill="#40254a"/>
+    <g transform="translate(${x} ${y})"><g transform="rotate(${angle})">
+      <path fill="#3a2548" d="${angle===-90?"M-4-4Q-9-13-4-13L0-10Q-5-9-4-4":"M-5-4Q-13-10-13 0L-16 6Q-7 5-5-4"}"/>
+      <path fill="#f4ac80" d="M-6-1Q-7 7 1 8Q8 8 7-3Q0-6-6-1"/>
+      <path fill="#382244" d="M-8 2Q-1 1 3-5L8-1Q6-10-3-8Q-9-6-8 2"/>
+      <path stroke="#ffcc65" stroke-width="2" d="M-8-2Q0-5 7-3"/>
+      <path stroke="#392441" stroke-width="1.5" d="M4 1v1${front?"M-2 1v1":""}"/>
+      <path stroke="#ffe6b2" d="M-5 3v1"/>
+    </g></g>`;
+  }
+  function frontPose(key){
+    const seated=key==="rack"||key==="press";
+    const [elbow,hand]={rack:["29 64","29 44"],press:["45 34","47 14"],low:["40 58","37 75"],wide:["27 43","9 45"]}[key];
+    const arm=`<path d="M48 ${seated?53:40}L${elbow} ${hand}" stroke="#f4ac80" stroke-width="7"/><g transform="translate(${hand})">${bell}</g>`;
+    return `<svg viewBox="-4 0 128 134" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">${dojo}
+    ${seated?'<path d="M37 119V91H83V119" stroke="#b28e89" stroke-width="5"/>':""}
+    <path d="M45 117L47 91 54 ${seated?84:72}H66L73 91 75 117" stroke="#8389cf" stroke-width="11"/>
+    <path d="M39 119h8m26 0h8" stroke="#fff3d4" stroke-width="7"/>
+    <g transform="translate(0 ${seated?13:0})">${head(60,25,true)}
+    <path d="M46 37Q60 33 74 37L70 72H50Z" fill="#45d6bf"/>
+    <path d="M47 39L60 52 73 39M51 66H69" stroke="#1c7883" stroke-width="4"/>
+    <path fill="#fff4ac" d="M60 41l4 6-4 6-4-6z"/></g>
+    ${arm}<g transform="translate(120 0) scale(-1 1)">${arm}</g></svg>`;
+  }
+  function pose([x,y,h,v,k,l,a,b,e,f,w,z],name){
+    const weighted=/mancuerna|curl|goblet|peso muerto/i.test(name);
+    const bridge=/puente/i.test(name);
+    const angle=Math.atan2(y-v,x-h), hx=x+15*Math.cos(angle),hy=y+15*Math.sin(angle);
+    const leg=`M${h} ${v}L${k} ${l} ${a} ${b}`,torso=`M${h} ${v}L${x} ${y}`;
+    return `<svg viewBox="-6 -5 132 139" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">${dojo}
+      <path stroke="#494c87" stroke-width="12" d="${leg}"/>
+      <path stroke="#979ee7" stroke-width="8" d="${leg}"/>
+      <path stroke="#484777" stroke-width="12" d="M${h} ${v}L${(h+k)/2} ${(v+l)/2}"/>
+      <path stroke="#208c92" stroke-width="17" d="${torso}"/>
+      <path stroke="#5ce6c6" stroke-width="12" d="${torso}"/>
+      <path stroke="#fff2a9" stroke-width="3" d="M${x} ${y}L${x*.68+h*.32} ${y*.68+v*.32}"/>
+      ${head(hx,hy,false,/flexiones/i.test(name)?80:bridge||/piso/i.test(name)?-90:0)}
+      <path stroke="#ef9666" stroke-width="8" d="M${x} ${y}L${e} ${f} ${w} ${z}"/>
+      <path stroke="#ffcb98" stroke-width="5" d="M${x} ${y}L${e} ${f} ${w} ${z}"/>
+      <path stroke="#fff1cf" stroke-width="6" d="M${a} ${b}L${a+10} 120"/>
+      <g transform="translate(${bridge&&weighted?h:w} ${bridge&&weighted?v-10:z})">${weighted?bell:'<circle r="4" fill="#ffbc82"/>'}</g></svg>`;
+  }
+  const muscles=["Pectoral · tríceps","Deltoides · tríceps","Deltoides lateral","Cuádriceps · glúteos","Isquiotibiales · glúteos","Flexores del codo","Dorsal · espalda media","Gemelos · sóleo","Glúteos · isquiotibiales","Pectoral · tríceps"];
+  function motion(panel,entry){
+    const [a,b]=panel.querySelectorAll("svg");
+    const preview=document.getElementById("tech-motion");
+    const play=document.getElementById("tech-play");
+    const root=document.documentElement;
+    preview.replaceChildren();
+    preview.hidden=true;
+    play.hidden=matchMedia("(prefers-reduced-motion: reduce)").matches||root.dataset.motion==="reduced"||root.classList.contains("still-world");
+    play.textContent="Ver movimiento";
+    const dialog=document.getElementById("tech");
+    const stop=()=>{
+      preview.replaceChildren();
+      preview.hidden=true;
+      panel.hidden=false;
+      play.textContent="Ver movimiento";
+    };
+    dialog.onclose=stop;
+    document.addEventListener("visibilitychange",function hide(){
+      if(document.hidden)stop();
+    },{signal:motion.listener.signal});
+    play.onclick=()=>{
+      if(!preview.hidden)return stop();
+      const svg=a.cloneNode(true);
+      const end=b.querySelectorAll("*");
+      svg.querySelectorAll("*").forEach((node,i)=>{
+        for(const key of ["d","cx","cy","transform"]){
+          const from=node.getAttribute(key),to=end[i].getAttribute(key);
+          if(!from||!to||from===to)continue;
+          const transform=key==="transform";
+          const anim=document.createElementNS(svg.namespaceURI,transform?"animateTransform":"animate");
+          if(transform)anim.setAttribute("type","translate");
+          const coords=v=>transform?v.slice(10,-1):v;
+          anim.setAttribute("attributeName",key);
+          anim.setAttribute("values",[from,to,from].map(coords).join(";"));
+          anim.setAttribute("dur","3.6s");
+          anim.setAttribute("repeatCount","indefinite");
+          anim.setAttribute("calcMode","spline");
+          anim.setAttribute("keySplines",".4 0 .6 1;.4 0 .6 1");
+          node.append(anim);
+        }
+      });
+      panel.hidden=true;
+      preview.hidden=false;
+      preview.append(svg);
+      play.textContent="Volver a las posiciones";
+    };
+  }
+  function showGuide(ex){
+    const entry=guide(ex);
+    if(!entry)return;
+    const id=name=>document.getElementById(name);
+    id("tech-name").textContent=ex.name;
+    id("tech-tip").textContent=entry[3];
+    const panel=id("poses");
+    panel.innerHTML=entry.slice(1,3).map((p,i)=>`<div>${typeof p==="string"?frontPose(p):pose(p,ex.name)}${i?"02 · Movimiento":"01 · Inicio"}</div>`).join("");
+    panel.dataset.focus="0";
+    id("alternate").onclick=()=>{panel.dataset.focus=panel.dataset.focus==="0"?"1":"0"};
+    id("tech-area").textContent=muscles[guides.indexOf(entry)];
+    motion.listener?.abort();
+    motion.listener=new AbortController();
+    motion(panel,entry);
+    id("tech").showModal();
+  }
+  global.Expedition={guide,showGuide,exercise,diary,directory,mealPlan,dayOffset,draw,bind,readyRecipes,groceries};
 })(window);

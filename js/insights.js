@@ -4,10 +4,10 @@
     [/sentadilla|zancada|prensa de pierna/i,"Cuádriceps"],
     [/peso muerto|curl femoral/i,"Cadena posterior"],
     [/hip thrust|puente de glúteo/i,"Glúteos"],
-    [/press (de )?(banca|pecho)|flexiones/i,"Pecho"],
+    [/press (de )?(banca|pecho|piso)|flexiones/i,"Pecho"],
     [/dominada|remo|jalón/i,"Espalda"],
-    [/press militar|elevaciones laterales/i,"Hombros"],
-    [/curl de bíceps/i,"Bíceps"]
+    [/press militar|press de hombro|elevaci(ón lateral|ones laterales)/i,"Hombros"],
+    [/curl (de bíceps|martillo)/i,"Bíceps"]
   ];
   function completed(sessions,now=new Date()){
     const seen=new Set();

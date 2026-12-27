@@ -3689,3 +3689,99 @@ html[data-skin] #tab-dashboard .asc-head h2{font-size:clamp(1rem,4.5vw,1.25rem);
 .passport .portrait{flex:0 0 auto;max-width:100%}
 .passport .portrait+div{flex:1 1 9rem}
 #rank-medal{text-align:center;overflow-wrap:normal;word-break:normal}
+
+/* Ritmo · guías de movimiento */
+#tech{margin:auto;background:var(--card);color:inherit;width:min(92vw,440px);padding:20px;border:1px solid var(--card-border);border-radius:22px;max-height:90dvh;overflow:auto}
+#tech::backdrop{background:#02091ad9}
+#tech form{float:right}
+#tech h2{font-size:1.25rem;margin:8px 0 16px}
+#tech p{font-size:.94rem;line-height:1.55;margin:14px 0}
+#tech button,#guide-open,.tech-links button,#rest-tools button{font:inherit;font-size:.88rem;border:0;min-height:46px;padding:8px 14px;color:inherit;background:color-mix(in srgb,var(--primary) 14%,transparent);border-radius:14px}
+#poses,#rest-tools:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:8px;clear:both}
+#poses div{border:2px solid transparent;background:#112440;padding:10px 2px;color:#dce7ff;text-align:center;border-radius:16px;font-size:.77rem}
+#poses[data-focus="0"] div:first-child,#poses[data-focus="1"] div:last-child{border-color:#89f6d6;background:#193856}
+#alternate,.tech-links button{width:100%}
+.tech-links button{text-align:left;margin-top:4px}
+#workout-skip-btn:enabled{background:var(--primary);color:var(--night)}
+
+/* Ritmo · el sendero del valle */
+#tab-dashboard .asc-home{isolation:isolate}
+#tab-dashboard .asc-head h2::before{content:"✦";color:var(--primary);margin-right:8px}
+#tab-dashboard .asc-trio{
+ background:linear-gradient(115deg,color-mix(in srgb,var(--primary) 11%,var(--card)),var(--card) 60%,color-mix(in srgb,var(--cyan) 8%,var(--card)));
+ box-shadow:inset 0 1px var(--card-border),0 7px 24px #0906230d;
+ border-radius:20px;padding:9px 0;gap:0}
+#tab-dashboard .asc-trio button{border:none;background:none;position:relative;gap:2px;min-width:0;padding:0}
+#tab-dashboard .asc-trio button+button:before{content:"";position:absolute;left:0;top:21%;height:58%;width:1px;background:var(--card-border)}
+#tab-dashboard .asc-ring{width:37px;height:37px;box-shadow:0 0 15px color-mix(in srgb,var(--ink) 18%,transparent);background:radial-gradient(closest-side,var(--card) 81%,transparent 84%),conic-gradient(var(--ink) var(--fill),color-mix(in srgb,var(--ink) 23%,var(--card)) 0)}
+#tab-dashboard .asc-trio strong{font-variant-numeric:tabular-nums;font-size:1rem}
+#tab-dashboard #suggested{isolation:isolate;position:relative;overflow:hidden;color:white;background:linear-gradient(106deg,#211f43,#43386b);padding:12px 14px;min-height:78px;border-radius:19px;box-shadow:inset 0 0 0 1px #ffffff24}
+#suggested .trail{position:absolute;inset:0 0 0 auto;width:min(49%,190px);height:100%;z-index:-1;mask-image:linear-gradient(90deg,transparent,#000 58%);pointer-events:none}
+#suggested>div{max-width:56%;text-shadow:0 2px 5px #161330}
+#tab-dashboard #suggested small{color:#ffe2a9;letter-spacing:.08em;font-size:.66rem}
+#tab-dashboard #suggested>span{border-radius:50%;background:#ffe3ac;color:#312039;box-shadow:0 0 0 4px #ffe3ac1a;flex-shrink:0}
+#suggested b{display:none}
+#tab-dashboard .home-tools #explore{background:var(--wash);color:var(--primary);justify-content:flex-start;gap:9px;font-size:.88rem;padding-inline:12px}
+#explore span{margin-left:auto}
+#workout-skip-btn:enabled{color:var(--game-ink)}
+.rb-series:not([hidden]){grid-column:1/-1;display:grid;grid-template-columns:1fr 2fr;gap:8px}
+.builder-ex-row:has(.rb-series:not([hidden])){grid-template-columns:minmax(0,1fr) 44px;padding-block:8px;border-bottom:1px solid var(--card-border)}
+.rb-series input,.builder-ex-row input{width:100%;min-width:0}
+html[data-skin] body{background-image:radial-gradient(ellipse at 90% 10%,color-mix(in srgb,var(--primary) 14%,transparent),transparent 56%),radial-gradient(ellipse at 0 84%,color-mix(in srgb,var(--cyan) 7%,transparent),transparent 50%);background-size:100% 100vh;background-repeat:no-repeat}
+.free-lifting #workout-start-btn{display:none}
+.free-lifting #workout-skip-btn{order:-1;grid-column:1/-1;font-weight:750}
+.free-lifting .timer-controls{display:grid;grid-template-columns:1fr 1fr}
+
+/* Senderos · luz, relieve y recursos */
+html[data-skin] body{
+ background-image:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--primary) 18%,transparent),transparent 56%),
+ radial-gradient(ellipse at 0 80%,color-mix(in srgb,var(--cyan) 10%,transparent),transparent 52%)}
+.tab-panel.active:not(#tab-dashboard){position:relative;isolation:isolate}
+.tab-panel.active:not(#tab-dashboard)::before{
+ content:"";position:absolute;inset:0 0 auto;height:290px;z-index:-1;pointer-events:none;
+ background:linear-gradient(165deg,color-mix(in srgb,var(--primary) 17%,transparent),transparent 85%);
+ clip-path:polygon(0 24%,17% 45%,29% 36%,48% 56%,76% 31%,81% 35%,100% 12%,100% 100%,0 100%)}
+.tab-panel .route .hall{box-shadow:inset 0 0 0 1px #fff2,0 8px 22px #0a07241c}
+#lumi-set{margin:10px auto;padding:10px 12px;max-width:34rem;font-size:.85rem;border-radius:14px;color:var(--text);background:linear-gradient(115deg,color-mix(in srgb,var(--primary) 15%,var(--card)),var(--card));text-align:left}
+#lumi-set:before{content:"✦ ";color:var(--primary)}
+.set-change{grid-column:1/-1;color:var(--primary);font-size:.82rem}
+#tech-area{color:var(--primary);font-weight:650}
+#tech-motion{background:#112440;border-radius:16px;text-align:center}
+#tech-motion svg{height:min(30dvh,230px);vertical-align:middle}
+#poses[hidden],#tech-motion:not([hidden])~#alternate{display:none}
+#tech-play:not([hidden]){width:100%;margin-bottom:6px;background:var(--primary);color:var(--game-ink)}
+#shelves:not([hidden]),#food-log-container .macro-strip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:10px 0}
+#shelves button,.macro-strip span{--accent:var(--cyan);font:inherit;font-size:.78rem;color:inherit;text-align:left;background:color-mix(in srgb,var(--accent) 9%,var(--card));padding:10px;border:0;border-radius:13px;overflow-wrap:anywhere}
+#shelves button{min-height:48px}
+#shelves button:after{content:"";display:block;margin-top:7px;border-radius:2px;height:3px;background:linear-gradient(90deg,var(--accent) var(--share),var(--card-border) 0)}
+#shelves b{font-size:1rem;margin-left:7px}
+#shelves button[aria-pressed=true]{outline:2px solid var(--primary)}
+#shelves button:nth-child(2),.macro-strip span:nth-child(2){--accent:#eda641}
+#shelves button:nth-child(3){--accent:#ef786e}
+#shelves button:last-child,.macro-strip span:last-child{--accent:var(--primary)}
+#food-log-container .macro-strip{grid-template-columns:repeat(auto-fit,minmax(min(92px,100%),1fr))}
+.macro-strip span{padding:7px;font-size:.75rem;border-top:2px solid var(--accent)}
+.macro-strip b{display:block;font-size:.92rem}
+
+/* Aurora · luz del valle */
+#poses div,#tech-motion{background:radial-gradient(ellipse at 50% 65%,#505583,#1b2748 70%,#121c37)}
+#poses[data-focus="0"] div:first-child,#poses[data-focus="1"] div:last-child{background:radial-gradient(ellipse at 50% 65%,#426885,#162a48 78%)}
+.sky-travellers{position:absolute;inset:0 0 auto;width:100%;pointer-events:none}
+.comet,html[data-sky=night] .flock{display:none}
+html[data-sky=night] .comet{display:block}
+#pet-link .lumi-grove{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-2;color:#fff1ac;background:radial-gradient(ellipse closest-side,#ffd57285,transparent);filter:drop-shadow(0 0 3px #ffbc47)}
+html[data-sky=night] #pet-link .lumi-grove{color:#acf7ff;background:radial-gradient(ellipse closest-side,#7ee6ff87,transparent);filter:drop-shadow(0 0 4px #6edfff)}
+html[data-sky=sunset] #pet-link .lumi-grove{color:#ffd0a5}
+html[data-sky=dawn] #pet-link .lumi-grove{color:#ffe0f2}
+@keyframes crossing{from{transform:translate(-12px,3px)}to{transform:translate(33px,-8px)}}
+@keyframes silver-trail{0%,75%{opacity:0;transform:translate(28px,-16px)}80%{opacity:1}94%,100%{opacity:0;transform:translate(-64px,36px)}}
+@keyframes trail-in{from{opacity:.35;transform:translate(var(--journey-x),6px)}}
+@keyframes trail-out{from{opacity:.5;transform:translate(calc(-1 * var(--journey-x)),-5px)}}
+@media(prefers-reduced-motion:no-preference){
+ html[data-motion=system]:not(.still-world) #tab-dashboard.active .flock{animation:crossing 9s ease-in-out infinite alternate}
+ html[data-motion=system]:not(.still-world) #tab-dashboard.active .comet{animation:silver-trail 12s linear infinite}
+ html[data-motion=system]:not(.still-world) #tab-dashboard.active .spark-pair{animation:starlight 2s ease-in-out infinite alternate}
+ html[data-motion=system]:not(.still-world) .tab-panel.active[data-travel=enter]{animation:trail-in .23s ease-out}
+ html[data-motion=system]:not(.still-world) .tab-panel.active[data-travel=return]{animation:trail-out .26s ease-out}
+}
+html.still-world .tab-panel.active,html.still-world .tab-panel.active .hall-art{animation:none}

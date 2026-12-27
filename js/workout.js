@@ -134,7 +134,21 @@
       return buildTimeline(routine).reduce((acc, s) => acc + s.seconds, 0);
     }
 
+    // In sets, elapsedSec is the timeline cursor. Only explicit actions move it.
+    let phaseSec=0, notified=false;
+    const gym=()=>selectedRoutine?.format==="sets";
+    const drift=()=>status==="running" && anchorAt ? Math.max(0,(Date.now()-anchorAt)/1000):0;
+    function adjustRest(delta){
+      const p=positionAt(elapsedSec);
+      if(!gym() || status!=="running" || timeline[p.stepIndex]?.type!=="rest" || !Number.isFinite(delta))return;
+      const left=Math.max(0,p.remainingSec-phaseSec-drift());
+      phaseSec=p.remainingSec-Math.max(0,Math.min(600,left+delta));
+      anchorAt=Date.now();
+      emitRender();
+      announceSessionChange();
+    }
     function currentElapsed() {
+      if(gym())return elapsedSec;
       return status === "running" && anchorAt
         ? elapsedSec + Math.max(0, (Date.now() - anchorAt) / 1000)
         : elapsedSec;
@@ -156,6 +170,7 @@
       return {
         routineId: selectedRoutine ? selectedRoutine.id : null,
         status,
+        ...(gym()?{phaseSec}:{}),
         elapsedSec: Math.min(duration,elapsedSec),
         anchorAt: status === "running" ? anchorAt : null,
         sessionId,
@@ -173,7 +188,7 @@
       selectedRoutine = routine;
       timeline = buildTimeline(routine);
       duration=timeline.reduce((total,step)=>total+step.seconds,0);
-      elapsedSec = 0;
+      phaseSec=0; notified=false; elapsedSec = 0;
       anchorAt = null;
       status = "idle";
       sessionId = null;
@@ -192,7 +207,15 @@
         return;
       }
       const position = positionAt(elapsed);
-      const { stepIndex, remainingSec, stepTotalSec } = position;
+      const { stepIndex, stepTotalSec } = position;
+      const recovery=gym() && timeline[stepIndex]?.type==="rest";
+      const remainingSec=recovery?Math.ceil(Math.max(0,position.remainingSec-phaseSec-drift())):position.remainingSec;
+      const ready=recovery && remainingSec===0;
+      if(ready && !notified && status==="running"){
+        VitaAudio.go(callbacks.isSoundEnabled());
+        callbacks.onExerciseChange?.();
+      }
+      notified=ready;
       if (lastStepIndex !== -1 && stepIndex !== lastStepIndex) {
         const step = timeline[stepIndex];
         if (step?.type === "work") {
@@ -217,7 +240,7 @@
         current,
         nextWork,
         remainingSec,
-        stepTotalSec,
+        ready, stepTotalSec:Math.max(remainingSec,stepTotalSec),
         totalRemainingSec: Math.max(0, totalSec - elapsed),
         status,
         elapsedSec: elapsed,
@@ -246,7 +269,7 @@
     function start() {
       if (!selectedRoutine || timeline.length === 0) return;
       if (status === "done") {
-        elapsedSec = 0;
+        phaseSec=0; notified=false; elapsedSec = 0;
         sessionId = null;
       }
       if (status === "running") return;
@@ -260,7 +283,8 @@
       stopInterval();
       timerId = setInterval(() => {
         const position = positionAt(currentElapsed());
-        if (position.remainingSec > 0 && position.remainingSec <= 3) {
+        if(gym() && timeline[position.stepIndex]?.type==="work")return;
+        if (!gym() && position.remainingSec > 0 && position.remainingSec <= 3) {
           VitaAudio.tick(callbacks.isSoundEnabled());
         }
         emitRender();
@@ -271,6 +295,7 @@
 
     function pause() {
       if (status !== "running") return;
+      if(gym())phaseSec+=drift();
       elapsedSec = currentElapsed();
       if(duration>0 && elapsedSec>=duration)return finishRoutine();
       anchorAt = null;
@@ -284,6 +309,8 @@
       if (!selectedRoutine || status === "done") return;
       const position = positionAt(currentElapsed());
       const endOfStep = timeline.slice(0, position.stepIndex + 1).reduce((sum, step) => sum + step.seconds, 0);
+      if(gym() && status!=="running")return;
+      phaseSec=0;
       elapsedSec = endOfStep;
       anchorAt = status === "running" ? Date.now() : null;
       lastStepIndex = -1;
@@ -294,7 +321,7 @@
     function reset() {
       if (!selectedRoutine) return;
       stopInterval();
-      elapsedSec = 0;
+      phaseSec=0; notified=false; elapsedSec = 0;
       anchorAt = null;
       status = "idle";
       sessionId = null;
@@ -310,7 +337,11 @@
       const currentKey = `${sessionId || ""}:${status}:${Math.floor(currentElapsed())}:${leaderId || ""}`;
       const incomingElapsed = Number(remote.elapsedSec) || 0;
       const nextKey = `${remote.sessionId || ""}:${remote.status}:${Math.floor(incomingElapsed + (remote.status === "running" && remote.anchorAt ? (Date.now() - remote.anchorAt) / 1000 : 0))}:${remote.leaderId || ""}`;
-      if (currentKey === nextKey && selectedRoutine?.id === routine.id) return;
+      const phase=Number.isFinite(remote.phaseSec)?remote.phaseSec:0;
+      if(selectedRoutine?.id===routine.id && (gym()
+        ? sessionId===remote.sessionId && leaderId===remote.leaderId && status===remote.status && anchorAt===remote.anchorAt && elapsedSec===incomingElapsed && phaseSec===phase
+        : currentKey===nextKey))return;
+      phaseSec=phase;
       stopInterval();
       selectedRoutine = routine;
       timeline = buildTimeline(routine);
@@ -330,7 +361,7 @@
       selectRoutine,
       start,
       pause,
-      skip,
+      skip, adjustRest,
       reset,
       syncSession,
       getTotalDurationSec,

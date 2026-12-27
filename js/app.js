@@ -247,6 +247,7 @@
     });
   }
   function switchTab(tabName) {
+    const previousArea=document.querySelector(".app-shell").dataset.area;
     if(tabName!=="dashboard"&&document.querySelector(".valley[data-way]"))$("stop-way").click();
     if(tabName==="workouts" && libraryPending)filterLibrary();
     if (tabName === "workouts") showWorkoutView(["paused","running"].includes(state.sharedWorkout?.status) ? "timer" : "catalog");
@@ -261,6 +262,12 @@
     });
     window.scrollTo({top:0,behavior:"instant"});
     document.querySelector(".app-shell").dataset.area=tabName;
+    const panel=$("tab-"+tabName);
+    if(panel && previousArea && previousArea!==tabName){
+      const origin=tabName==="dashboard"?previousArea:tabName;
+      panel.dataset.travel=tabName==="dashboard"?"return":"enter";
+      panel.style.setProperty("--journey-x",["workouts","habits"].includes(origin)?"-12px":"12px");
+    }
     document.querySelectorAll(".route[open]").forEach(node=>node.open=false);
     const habits=document.querySelector("#atlas [data-tab=habits]");
     habits.setAttribute("aria-pressed",String(tabName==="habits"));
@@ -526,14 +533,53 @@
   });
 
   let shownTimeline=null,shownIndex=-1;
+  function compareSeries(previous,current,timed){
+    const changes=[];
+    for(const [key,unit] of [["reps",timed?"s":"reps"],["loadKg","kg"],["rir","RIR"]]){
+      const before=previous?.[key],after=current?.[key];
+      if(!Number.isFinite(before)||!Number.isFinite(after))continue;
+      const delta=Number((after-before).toFixed(2));
+      changes.push((delta>0?"+":"")+delta+" "+unit);
+    }
+    return changes.join(" · ");
+  }
+  function guideSession(vm,ex){
+    const box=$("lumi-set");
+    box.hidden=vm.routine?.format!=="sets"||!ex||vm.status==="done";
+    if(box.hidden)return;
+    const s=vm.current;
+    if(s.type==="rest"){
+      box.textContent=vm.ready?"Lumi · ¿Recuperaste el aliento? Puedes añadir más tiempo.":"Lumi · Relaja los hombros y respira. El descanso se puede ampliar.";
+      return;
+    }
+    const key=s.exerciseIndex+":"+ex.name;
+    let previous;
+    for(const session of sessionsByRoutine.get(vm.routine.id)||[]){
+      if(session.workoutSessionId && session.workoutSessionId===vm.sessionId)continue;
+      previous=session.exerciseLogs?.find(log=>log.exerciseKey===key)?.sets?.[s.setNumber-1];
+      if(previous&&[previous.reps,previous.loadKg,previous.rir].some(Number.isFinite))break;
+      previous=null;
+    }
+    const label=previous&&[[previous.reps,VitaInsights.timed(ex.reps)?"s":"reps"],[previous.loadKg,"kg"],[previous.rir,"RIR"]].filter(([n])=>Number.isFinite(n)).map(([n,u])=>n+" "+u).join(" · ");
+    box.textContent="Lumi · "+(label?"Último registro de esta serie · "+label+
+      (previous.rir===0?" · Sin reserva. Prioriza la técnica antes de subir la carga.":""):
+      VitaInsights.timed(ex.reps)?"Usa el tiempo indicado como referencia. Detente si pierdes la postura.":"Elige una carga que puedas controlar. RIR indica cuántas repeticiones te quedaban.");
+  }
   function renderWorkoutPlayer(vm) {
+    const gym=vm.routine?.format==="sets", free=gym&&vm.current?.type==="work"&&vm.status!=="done";
+    $("timer-total-remaining").parentElement.hidden=gym;
+    $("rest-tools").hidden=!(gym&&vm.current?.type==="rest"&&vm.status==="running");
+    const ex=vm.routine?.exercises[vm.current?.exerciseIndex];
+    guideSession(vm,ex);
+    $("guide-open").hidden=vm.status==="done"||vm.current?.type!=="work"||!Expedition.guide(ex);
+    $("guide-open").onclick=()=>Expedition.showGuide(ex);
     $("timer-total-remaining").textContent = formatMMSS(Math.ceil(vm.totalRemainingSec));
     renderSyncHints();
     const live=$("live-session");
     live.hidden=!vm.routine || !["paused","running"].includes(vm.status);
     if(!live.hidden){
       live.firstElementChild.textContent=vm.status==="paused"?"Pausa":vm.current?.type==="rest"?"Descanso":"En curso";
-      live.lastElementChild.textContent=formatMMSS(vm.remainingSec);
+      live.lastElementChild.textContent=free?"Libre":formatMMSS(vm.remainingSec);
       live.dataset.phase=vm.current?.type==="rest"?"rest":"work";
       live.title="Volver a "+vm.routine.name;
     }
@@ -564,10 +610,10 @@
     $("player-reward-badge").textContent = `+${vm.routine.pointsReward} pts`;
 
     const circumference = 2 * Math.PI * 70; // r=70 => 439.82
-    const ratio = vm.stepTotalSec > 0 ? vm.remainingSec / vm.stepTotalSec : 0;
+    const ratio = free?vm.current.setNumber/vm.current.setCount:vm.stepTotalSec > 0 ? vm.remainingSec / vm.stepTotalSec : 0;
     $("timer-ring-progress").style.strokeDasharray = circumference.toFixed(1);
     $("timer-ring-progress").style.strokeDashoffset = (circumference * (1 - ratio)).toFixed(1);
-    $("timer-clock").textContent = formatMMSS(vm.remainingSec);
+    $("timer-clock").textContent = free?"Libre":formatMMSS(vm.remainingSec);
 
     if (vm.status === "done") {
       $("movement").replaceChildren();
@@ -590,8 +636,8 @@
       $("timer-next-exercise").textContent = "";
     } else if (vm.current) {
       if (vm.current.type === "rest") stage.classList.add("is-rest");
-      $("timer-phase").textContent = vm.current.type === "rest" ? "DESCANSO" : "EJERCICIO";
-      $("timer-step-count").textContent = `Paso ${vm.stepIndex + 1} / ${vm.timeline.length}`;
+      $("timer-phase").textContent = free?"A TU RITMO":vm.ready?"LISTO":vm.current.type === "rest" ? "DESCANSO" : "EJERCICIO";
+      $("timer-step-count").textContent = gym ? `Serie ${vm.current.setNumber} / ${vm.current.setCount}` : `Paso ${vm.stepIndex + 1} / ${vm.timeline.length}`;
       const art=$("movement");
       const movement=vm.current.type==="rest"?"Descanso":vm.current.title;
       if(!art.firstChild||art.dataset.title!==movement){
@@ -599,15 +645,16 @@
         art.innerHTML=Expedition.exercise(movement);
       }
       $("timer-current-exercise").textContent = vm.current.title;
-      $("timer-exercise-cue").textContent = vm.current.cue + (vm.routine.format === "sets" && vm.current.type === "work" ? " Al completar las repeticiones, pulsa «Serie terminada»; el reloj es solo una guía." : "");
-      $("timer-next-exercise").textContent = vm.nextWork ? `Siguiente: ${vm.nextWork.title} (${vm.nextWork.seconds}s)` : "Último bloque de la rutina";
+      $("timer-exercise-cue").textContent = gym&&!free ? (vm.ready?"Cuando estés listo, inicia la siguiente serie.":"Recupera el aliento. Ajusta el descanso si lo necesitas.") : free ? vm.current.cue.replace(/^Serie [0-9]+\/[0-9]+ · /,"") : vm.current.cue;
+      $("timer-next-exercise").textContent = vm.nextWork ? `Siguiente: ${vm.nextWork.title}${gym?"":" ("+vm.nextWork.seconds+"s)"}` : "Último bloque de la rutina";
     }
 
+    stage.closest(".workout-player-card")?.classList.toggle("free-lifting",gym&&vm.status==="running");
     $("workout-start-btn").disabled = vm.status === "running";
     $("workout-start-btn").textContent = vm.status === "paused" ? "▶ Reanudar" : vm.status === "done" ? "↻ Repetir" : "▶ Iniciar";
     $("workout-pause-btn").disabled = vm.status !== "running";
-    $("workout-skip-btn").disabled = vm.status === "done" || vm.timeline.length === 0;
-    $("workout-skip-btn").textContent = vm.routine.format === "sets" ? (vm.current?.type === "work" ? "✓ Serie terminada" : "Siguiente") : vm.routine.format === "circuit" ? "Siguiente estación" : "⏭ Siguiente";
+    $("workout-skip-btn").disabled = (gym&&vm.status!=="running") || vm.status === "done" || vm.timeline.length === 0;
+    $("workout-skip-btn").textContent = vm.routine.format === "sets" ? (vm.current?.type === "work" ? "Serie terminada" : "Empezar serie") : vm.routine.format === "circuit" ? "Siguiente estación" : "⏭ Siguiente";
     $("workout-reset-btn").disabled = vm.status === "idle";
 
     const ol = $("player-steps-list");
@@ -1241,6 +1288,28 @@
     const view=$("stock-view").value, order=$("stock-order").value;
     const rows=VitaInsights.stockView(items,today,view,order).filter(r=>searchable(r.item.name).includes(query)&&(!$("stock-kind").value||Lumina.category(r.item.name)[1]===$("stock-kind").value));
     const all=VitaInsights.stockView(items,today,"all","date");
+    const shelves=$("shelves");
+    shelves.hidden=!all.length;
+    if(!shelves.childElementCount){
+      for(const [kind,label] of [["usable","Disponibles"],["soon","Vencen en ≤7 días"],["expired","Caducados"],["empty","Agotados"]]){
+        const b=document.createElement("button");
+        b.type="button";b.dataset.kind=kind;b.append(label,document.createElement("b"));
+        b.onclick=()=>{
+          $("stock-view").value=$("stock-view").value===kind?"all":kind;
+          $("stock-query").value=$("stock-kind").value="";
+          $("stock-order").value="date";
+          renderStockRows();
+        };
+        shelves.append(b);
+      }
+    }
+    for(const b of shelves.children){
+      const key=b.dataset.kind;
+      const n=all.filter(r=>r.kind===key||(key==="usable"&&r.kind==="soon")).length;
+      b.lastElementChild.textContent=n;
+      b.setAttribute("aria-pressed",String(view===key));
+      b.style.setProperty("--share",100*n/Math.max(1,all.length)+"%");
+    }
     const priority=all.find(row=>row.kind==="soon"),jump=$("stock-priority");
     jump.hidden=!priority;
     jump.textContent=priority?(priority.item.expiry===today?"Caduca hoy":"Próximo vencimiento")+" · "+priority.item.name+" →":"";
@@ -1591,6 +1660,18 @@
             wrap.append(input);
             row.append(wrap);
           }
+          const change=document.createElement("small");
+          change.className="set-change";
+          const refresh=()=>{
+            const values={};
+            for(const input of row.querySelectorAll("input"))if(input.validity.valid)values[input.name.split("-").pop()]=input.valueAsNumber;
+            const delta=compareSeries(prevSet,values,timed);
+            change.textContent=delta?"Cambio frente a la anterior · "+delta:"";
+            change.hidden=!delta;
+          };
+          row.addEventListener("input",refresh);
+          refresh();
+          row.append(change);
           rows.append(row);
         }
         if(count>1){
@@ -1807,6 +1888,18 @@
       const meta = [r.level || "Personalizada", categoryNames[getRoutineTrack(r)] || "Fuerza", (r.equipmentLabel || equipmentNames[r.equipment || "none"]), trainingSummary, "~" + mins + " min", "+" + r.pointsReward + " pts"].join(" · ");
       left.innerHTML = "<strong>" + escapeHtml(r.name) + '</strong><div class="routine-meta">' + escapeHtml("~"+mins+" min · "+(r.level||"Personalizada")+" · "+(categoryNames[getRoutineTrack(r)]||"Fuerza")) + '</div><details class="routine-notes"><summary>Detalles</summary><p>'+escapeHtml(meta)+'</p><div class="routine-focus">' + escapeHtml(r.focus || "Rutina personalizada") + "</div>" + programNote + '<p class="routine-evidence">' + escapeHtml(evidence) + "</p>" + progressionNote + '<p class="routine-modification"><strong>Adapta:</strong> ' + escapeHtml(modification) + '</p><p class="routine-sources">' + sourceLinks + "</p></details>";
 
+      const notes=left.querySelector(".routine-notes");
+      notes.addEventListener("toggle",()=>{
+        const guides=document.createElement("div");
+        guides.className="tech-links";
+        for(const ex of r.exercises.filter(Expedition.guide)){
+          const b=document.createElement("button");
+          b.type="button"; b.textContent="▷ "+ex.name;
+          b.onclick=e=>{e.stopPropagation(); Expedition.showGuide(ex)};
+          guides.append(b);
+        }
+        notes.firstElementChild.after(guides);
+      },{once:true});
       const cover=document.createElement("span");
       cover.className="routine-cover";
       cover.innerHTML=Expedition.exercise(r.exercises?.[0]?.name||r.name);
@@ -2617,6 +2710,14 @@
   }
 
   // ---------------- CUSTOM ROUTINE BUILDER ----------------
+  function builderMode(row){
+    const sets=$("rb-mode").value==="sets";
+    const seconds=row.children[1];
+    seconds.hidden=seconds.disabled=sets;
+    row.lastElementChild.hidden=!sets;
+    for(const input of row.lastElementChild.querySelectorAll("input"))input.disabled=!sets;
+    $("rb-units").textContent=sets?"Ejercicios · a tu ritmo":"Ejercicios · segundos";
+  }
   function addBuilderExerciseRow(defaultName, defaultSec) {
     const row = document.createElement("div");
     row.className = "builder-ex-row";
@@ -2645,7 +2746,11 @@
       }
     });
 
-    row.append(nameInput, secInput, delBtn);
+    const series=document.createElement("div");
+    series.className="rb-series";
+    series.innerHTML='<label>Series<input type="number" min="1" max="10" value="3" required></label><label>Reps o tiempo<input type="text" value="8–12" maxlength="24" required></label>';
+    row.append(nameInput, secInput, delBtn,series);
+    builderMode(row);
     $("rb-exercises-list").appendChild(row);
   }
 
@@ -3804,6 +3909,8 @@
     // Workout player
     $("workout-start-btn").addEventListener("click", () => workoutCtrl.start());
     $("workout-pause-btn").addEventListener("click", () => workoutCtrl.pause());
+    $("less-rest").onclick=()=>workoutCtrl.adjustRest(-15);
+    $("more-rest").onclick=()=>workoutCtrl.adjustRest(15);
     $("workout-skip-btn").addEventListener("click", () => workoutCtrl.skip());
     $("workout-reset-btn").addEventListener("click", () => workoutCtrl.reset());
 
@@ -3814,6 +3921,13 @@
     $("close-builder-btn").addEventListener("click", () => {
       $("routine-builder-card").classList.add("hidden");
     });
+    $("rb-mode").onchange=()=>{
+      const sets=$("rb-mode").value==="sets";
+      const rest=$("rb-rest");
+      rest.min=sets?"30":"5";
+      if(sets&&Number(rest.value)<30)rest.value=90;
+      document.querySelectorAll("#rb-exercises-list .builder-ex-row").forEach(builderMode);
+    };
     $("rb-add-ex-btn").addEventListener("click", () => addBuilderExerciseRow("", 30));
     $("find-routine").oninput=filterLibrary;
     $("reset-library").onclick=()=>{
@@ -3858,6 +3972,8 @@
     });
     $("routine-builder-form").addEventListener("submit", (e) => {
       e.preventDefault();
+      if(["running","paused"].includes(state.sharedWorkout?.status))return showToast("Finaliza la sesión antes de crear otra rutina.");
+      const sets=$("rb-mode").value==="sets";
       const name = $("rb-name").value.trim();
       const restSec = Math.max(5, Number($("rb-rest").value) || 15);
       const exercises = [];
@@ -3867,13 +3983,14 @@
         const exName = inputs[0].value.trim();
         const exSec = Math.max(5, Number(inputs[1].value) || 30);
         if (exName) {
-          exercises.push({ name: exName, seconds: exSec, cue: "Mantén ritmo firme y buena postura." });
+          if(sets)exercises.push({name:exName,sets:Number(inputs[2].value),reps:inputs[3].value.trim()||"ritmo libre",cue:"Mantén el control en cada repetición."});
+          else exercises.push({ name: exName, seconds: exSec, cue: "Mantén ritmo firme y buena postura." });
         }
       });
 
       if (!name || exercises.length === 0) return;
 
-      const totalSec = exercises.reduce((s, ex) => s + ex.seconds, 0) + restSec * (exercises.length - 1);
+      const totalSec = workoutCtrl.getTotalDurationSec({format:sets?"sets":"time",exercises,restSec});
       const pointsReward = Math.max(20, Math.round(totalSec / 6));
 
       const newRoutine = {
@@ -3882,6 +3999,7 @@
         level: $("rb-level").value,
         equipment: $("rb-equipment").value,
         isCustom: true,
+        ...(sets?{format:"sets"}:{}),
         restSec,
         kcalPerMin: 8,
         pointsReward,
@@ -3891,6 +4009,7 @@
       workoutCtrl.selectRoutine(newRoutine);
       $("routine-builder-card").classList.add("hidden");
       e.target.reset();
+      $("rb-rest").min="5";
       $("rb-exercises-list").innerHTML = "";
       addBuilderExerciseRow("Sentadillas", 30);
       addBuilderExerciseRow("Plancha", 30);

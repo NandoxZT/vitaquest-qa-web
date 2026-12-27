@@ -124,6 +124,10 @@
           <article class="valley" aria-label="Mapa del valle">
 <img class="terrain" src="icons/valley.webp" fetchpriority="high" width="1024" height="1536" alt="">
 <div id="vista" aria-hidden="true"></div><div class="river-light" aria-hidden="true"></div>
+<svg class="sky-travellers" viewBox="0 0 360 90" aria-hidden="true">
+<g class="flock" fill="none" stroke="#fff3ce" stroke-width="1.6" stroke-linecap="round">
+<path d="M118 44q6-2 10 4 2-7 9-8M141 51q4-1 7 3 2-5 7-6M110 57q4-1 6 3 2-5 7-6"/></g>
+<g class="comet"><path d="M244 13l-49 27 6-1z" fill="#ffeab0"/><path fill="#fff" d="M196 33l2 5 6 1-6 2-2 6-2-6-6-2 6-1z"/></g></svg>
 <div id="world-sign" aria-hidden="true"></div><div class="lanterns" aria-hidden="true"></div><div class="polar-light" aria-hidden="true"></div>
 <svg id="way" aria-hidden="true" viewBox="0 0 100 150" preserveAspectRatio="none">
  <path id="way-bed"/><path id="way-dots"/>
@@ -142,17 +146,36 @@
 
 
 
-            <button type="button" id="pet-link" aria-label="Visitar a mi compañero"><span id="pet-orbit" aria-hidden="true"></span><span id="dash-companion-svg"></span><span id="asc-name"></span></button>
+            <button type="button" id="pet-link" aria-label="Visitar a mi compañero"><svg class="lumi-grove" viewBox="0 0 160 148" aria-hidden="true">
+<g fill="none" stroke="currentColor"><ellipse cx="80" cy="112" rx="57" ry="14" stroke-dasharray="30 6 3 6"/><ellipse cx="80" cy="112" rx="49" ry="10" opacity=".7"/>
+<path d="M32 97Q8 62 42 33M128 97Q152 62 118 33" opacity=".75"/></g>
+<g fill="currentColor"><path d="M23 70q-13-6-12-16 11 5 12 16M25 56q-1-12 10-14-1 8-10 14M29 86q-13 0-15-10 12 2 15 10M137 70q13-6 12-16-11 5-12 16M135 56q1-12-10-14 1 8 10 14M131 86q13 0 15-10-12 2-15 10"/>
+<path class="spark-pair" d="M28 25l2 7 6 2-6 2-2 7-2-7-6-2 6-2zm104 0 2 7 6 2-6 2-2 7-2-7-6-2 6-2z"/></g></svg><span id="pet-orbit" aria-hidden="true"></span><span id="dash-companion-svg"></span><span id="asc-name"></span></button>
 <div class="map-foot"><div class="asc-copy"><span id="asc-level"></span><div id="asc-xp"></div><progress id="asc-progress" max="100" aria-label="Experiencia de Lumi"></progress></div>
 <button type="button" id="log-now" aria-haspopup="dialog">＋ Registrar</button></div>
           </article>
-          <nav id="valley-paths" aria-label="Destinos del valle" hidden></nav><div class="home-tools"><button type="button" id="explore" aria-haspopup="dialog">Todas las funciones <span aria-hidden="true">→</span></button>
+          <nav id="valley-paths" aria-label="Destinos del valle" hidden></nav><div class="home-tools"><button type="button" id="explore" aria-haspopup="dialog"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 1l5 5-5 5-5-5zM6 9l5 5-5 5-5-5zm12 0 5 5-5 5-5-5zm-6 8 3 3-3 3-3-3z"/></svg> Todas las funciones <span aria-hidden="true">→</span></button>
           <button id="asc-line" type="button" aria-label="Hablar con Lumi">✦ Lumi</button></div>
-          <nav id="shortcuts" aria-label="Favoritos" hidden></nav><div class="asc-head"><h2>¿Qué hacemos hoy?</h2><button id="week-link" type="button">Mi semana →</button></div>
+          <nav id="shortcuts" aria-label="Favoritos" hidden></nav><div class="asc-head"><h2>Tu día</h2><button id="week-link" type="button">Mi semana →</button></div>
           <div class="asc-trio"><button type="button" data-go-tab="habits"><span class="asc-ring" id="ring-0"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3C11 6 5 11 5 15a7 7 0 0 0 14 0C19 11 13 6 12 3Zm-3 12q0 2 2 3"/></svg></span><strong id="number-0"></strong><small>Agua · ml</small></button><button type="button" id="see-energy"><span class="asc-ring" id="ring-1"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V11M12 16Q3 16 3 7q9 0 9 9Zm0-5q0-8 9-8 0 9-9 8Z"/></svg></span><strong id="number-1"></strong><small>kcal</small></button><button type="button" id="see-habits"><span class="asc-ring" id="ring-2"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 6"/></svg></span><strong id="number-2"></strong><small>Hábitos</small></button>
 <button type="button" data-go-tab="workouts"><span class="asc-ring" id="ring-3"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v4m3-8v12m12-12v12m3-8v4M6 12h12"/></svg></span><strong id="number-3"></strong><small>Sesiones</small></button></div>
 
-          <button id="suggested" type="button"><span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4L20 12 7 20Z"/></svg></span><div><small id="next-caption">Entrenamiento sugerido</small><strong id="next-title"></strong></div><b>›</b></button>
+          <button id="suggested" type="button"><svg class="trail" viewBox="0 0 172 90" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+<defs>
+ <linearGradient id="dawn" x2="0" y2="1"><stop stop-color="#4b4488"/><stop offset=".55" stop-color="#f29986"/><stop offset="1" stop-color="#ffd793"/></linearGradient>
+ <path id="fir" d="M0 0l-5 14 3-1-6 11 4-1-7 13h22l-7-13 4 1-6-11 3 1z"/>
+</defs>
+<path fill="url(#dawn)" d="M0 0h172v90H0z"/>
+<circle cx="109" cy="33" r="22" fill="#ffdc94" opacity=".25"/><circle cx="109" cy="33" r="14" fill="#fff1bb"/>
+<path fill="#fff6bd" d="M67 15l1 4 4 1-4 1-1 4-1-4-4-1 4-1zm70-9 1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/>
+<path fill="#915d82" d="M0 74V25L34 9 72 36 80 30 107 48 142 18 172 39V74Z"/>
+<path fill="#fac29e" d="M142 18l-4 13-4-3-15 10zM80 30l-3 7 6-1 11 5z"/>
+<path fill="#524576" d="M0 23Q42 24 103 56L172 28V90H0Z"/>
+<path fill="#242550" d="M0 41Q52 36 105 59Q139 59 172 39V90H0"/>
+<path fill="#ffcd8b" d="M107 58q-49 3-11 10t-41 23h42q52-17 3-25t7-8"/>
+<g fill="#171934"><use href="#fir" x="64" y="29"/><use href="#fir" x="53" y="24"/><use href="#fir" x="144" y="35"/><use href="#fir" transform="translate(162 9) scale(1.7)"/><path d="M0 47L87 76 33 90H0ZM172 52L97 90H172Z"/></g>
+</svg>
+<span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4L20 12 7 20Z"/></svg></span><div><small id="next-caption">Entrenamiento sugerido</small><strong id="next-title"></strong></div><b>›</b></button>
         </section>
           <div class="asc-meta"><span><b id="topbar-points"></b> puntos</span><span id="nav-points-badge" hidden></span><span id="topbar-water-pill">Agua · <b id="next-water-countdown"></b></span><button type="button" id="rank-link">Mi rango →</button></div>
           <div class="explore"><h2>Más de tu día</h2><span>Toca para ver los detalles</span></div><details class="more" id="plan"><summary>Mi plan y puntos</summary><div class="today-opening"><article class="card daily-focus-card">
@@ -331,7 +354,7 @@
               <h3>Rutinas de ejercicio</h3>
               <button class="link-btn" data-go-tab="workouts" type="button">Abrir →</button>
             </div>
-            <p class="muted">Completa rutinas cronometradas para ganar puntos y quemar calorías.</p>
+            <p class="muted">Entrena por series a tu ritmo o sigue un circuito por tiempo.</p>
             <div class="workout-summary-stats">
               <div>
                 <span class="stat-label">Hoy</span>
@@ -786,7 +809,7 @@
           </form>
           </details>
           <label class="find">Buscar en mi despensa<input type="search" id="stock-query" placeholder="Nombre del producto"></label>
-          <button id="stock-priority" type="button" class="chip-btn" hidden></button>
+          <div id="shelves"></div><button id="stock-priority" type="button" class="chip-btn" hidden></button>
           <div class="stock-tools">
             <label>Mostrar<select id="stock-view"><option value="all">Todos</option><option value="soon">Hoy a +7 días</option><option value="expired">Caducados</option><option value="empty">Agotados</option><option value="usable">Disponibles</option></select></label>
             <label>Orden<select id="stock-order"><option value="original">Registro</option><option value="date">Caducidad</option><option value="name">Nombre</option><option value="qty">Cantidad ↑</option></select></label>
@@ -875,8 +898,8 @@
               </div>
 
               <div class="timer-exercise-info">
-                <div id="movement" aria-hidden="true"></div><h3 id="timer-current-exercise">Elige una rutina de la lista</h3>
-                <p id="timer-exercise-cue" class="muted">Al completar el cronómetro recibirás puntos y calorías quemadas automáticamente.</p>
+                <div id="movement" aria-hidden="true"></div><h3 id="timer-current-exercise">Elige una rutina de la lista</h3><button type="button" id="guide-open" hidden>▷ Ver técnica</button>
+                <div id="lumi-set" hidden></div><p id="timer-exercise-cue" class="muted">Al completar el cronómetro recibirás puntos y calorías quemadas automáticamente.</p>
                 <div id="finish-report" hidden role="status"></div><p id="timer-next-exercise" class="next-up"></p>
               </div>
 
@@ -886,11 +909,12 @@
 
             <p><strong id="timer-total-remaining">00:00</strong> restantes en la rutina</p>
             <label id="timer-haptics-setting" hidden><input id="timer-haptics" type="checkbox"> Vibrar al cambiar de ejercicio</label>
+            <div id="rest-tools" hidden><button type="button" id="less-rest">−15 s</button><button type="button" id="more-rest">+15 s</button></div>
             <div class="timer-controls">
                 <button id="workout-start-btn" class="btn btn-primary" type="button" disabled>▶ Iniciar</button>
-                <button id="workout-pause-btn" class="btn btn-secondary" type="button" disabled>⏸ Pausar</button>
+                <button id="workout-pause-btn" class="btn btn-secondary" type="button" disabled>Pausar</button>
                 <button id="workout-skip-btn" class="btn btn-ghost" type="button" disabled>⏭ Siguiente</button>
-                <button id="workout-reset-btn" class="btn btn-ghost" type="button" disabled>⏹ Reiniciar</button>
+                <button id="workout-reset-btn" class="btn btn-ghost" type="button" disabled>Reiniciar</button>
               </div>
             <div class="routine-steps-preview">
               <h4>Secuencia de ejercicios</h4>
@@ -960,7 +984,7 @@
             <!-- Custom Routine Builder -->
             <article class="card hidden" id="routine-builder-card">
               <div class="card-header">
-                <h3>🛠️ Nueva Rutina Cronometrada</h3>
+                <h3>Nueva rutina</h3>
                 <button id="close-builder-btn" class="btn btn-ghost btn-sm" type="button">✕</button>
               </div>
               <form id="routine-builder-form">
@@ -970,15 +994,18 @@
                     <input type="text" id="rb-name" placeholder="Ej. Abdominales Express" required />
                   </label>
                   <label>
-                    Descanso entre ejercicios (seg)
-                    <input type="number" id="rb-rest" min="5" max="120" value="15" required />
+                    Modalidad<select id="rb-mode"><option value="time">Por tiempo</option><option value="sets">Gimnasio · series libres</option></select>
+                  </label>
+                  <label>
+                    Descanso (segundos)
+                    <input type="number" id="rb-rest" min="5" max="300" value="15" required />
                   </label>
                   <label>Nivel<select id="rb-level"><option>Principiante</option><option>Intermedio</option><option>Avanzado</option><option>Suave</option></select></label>
                   <label>Equipo<select id="rb-equipment"><option value="none">Sin equipo</option><option value="chair">Silla</option><option value="mat">Colchoneta</option><option value="weights">Mancuernas</option></select></label>
                 </div>
 
                 <div class="builder-exercises-header">
-                  <span>Ejercicios</span>
+                  <span id="rb-units">Ejercicios · segundos</span>
                   <button id="rb-add-ex-btn" class="btn btn-ghost btn-sm" type="button">+ Añadir ejercicio</button>
                 </div>
                 <div id="rb-exercises-list" class="builder-ex-list"></div>
@@ -1295,7 +1322,7 @@
       <ol id="level-tree"></ol><div class="month-nav"><button id="month-back" aria-label="Mes anterior">‹</button><h3 id="month-title" aria-live="polite"></h3><button id="month-next" aria-label="Mes siguiente">›</button></div><div class="month-grid" aria-hidden="true"><span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span></div><div class="month-grid" id="month-days"></div><p id="day-sessions" role="status"></p>
     </details>
     <h3><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21c0-9 16-9 16 0M8 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0"/></svg>Cuenta</h3>
-    <small id="client-edition">VitaQuest QA · web 89</small><strong id="identity-account"></strong>
+    <small id="client-edition">VitaQuest QA · web 90</small><strong id="identity-account"></strong>
     <details class="more" id="versions"><summary>Versión y recuperación</summary>
       <strong id="edition-platform"></strong>
       <p id="edition-help"></p>
@@ -1443,6 +1470,7 @@
   <script defer src="js/pilot.js"></script>
   <script defer src="js/supabase-client.js"></script>
   <script defer src="js/leaderboard.js"></script>
+<dialog id="tech" aria-labelledby="tech-name"><form method="dialog"><button aria-label="Cerrar">×</button></form><small>TÉCNICA · DOS POSICIONES</small><h2 id="tech-name"></h2><p id="tech-area"></p><div id="tech-motion" hidden></div><div id="poses"></div><p id="tech-tip"></p><button type="button" id="tech-play">Ver movimiento</button><button type="button" id="alternate">Alternar posición</button></dialog>
 </body>
 </html>
 
