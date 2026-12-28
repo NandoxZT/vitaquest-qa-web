@@ -66,7 +66,8 @@
   function recoveryFetch(input,options={}) {
     const url=new URL(typeof input==="string"?input:input.url||input.href);
     const method=(options.method||input.method||"GET").toUpperCase();
-    const auth=method==="GET" && url.pathname==="/auth/v1/user" ||
+    const auth=method==="POST" && passkeyOrigin() && /^\/auth\/v1\/passkeys\/(registration|authentication)\/(options|verify)$/.test(url.pathname) ||
+      method==="GET" && url.pathname==="/auth/v1/user" ||
       method==="POST" && /^\/auth\/v1\/(otp|verify|token|logout)$/.test(url.pathname);
     const query=url.searchParams;
     const state=method==="GET" && url.pathname==="/rest/v1/"+TABLE &&
@@ -288,7 +289,7 @@
     if (!redirectUri || !event?.url || currentUser || leaving || !freshIntent()) return;
     let url;
     try {url=new URL(event.url);} catch {return;}
-    if (url.href.split("?")[0]!==redirectUri || url.hash || url.searchParams.getAll("code").length!==1) return;
+    if (url.href.split("?")[0]!==redirectUri || url.hash || [...url.searchParams.keys()].some(k=>k!=="code") || url.searchParams.getAll("code").length!==1) return;
     const code=url.searchParams.get("code");
     if (!code || code===lastCode || code.length>2048) return;
     lastCode=code;
@@ -1063,6 +1064,106 @@
     await loadCloudState(user,verifiedIdentity);
   }
 
+  // Only the QA clients with a fixed return address can request additional methods.
+  const pagesReturn="https://nandoxzt.github.io/vitaquest-qa-web/";
+  const linuxReturn="http://127.0.0.1:48672/";
+  const passkeyOrigin=()=>nexus && !nativeApp && redirectUri===pagesReturn &&
+    global.isSecureContext && !!global.PublicKeyCredential;
+  function bindSecurity(isSending){
+    const el=id=>document.getElementById(id);
+    if(!nexus || !el("security-center"))return;
+    const center=el("security-center"), msg=el("security-message");
+    center.hidden=false;
+    const signInOnly=el("enter-signup").hidden;
+    if(signInOnly)el("profile-access").textContent="Iniciar sesión";
+    if(signInOnly)el("backup-access").textContent="Entrar con mi cuenta";
+    el("cloud-signout-btn").textContent="Cerrar sesión aquí";
+    let busy=false, google=false, passkey=false;
+    const supported=nativeApp || [pagesReturn,linuxReturn].includes(redirectUri);
+    async function providers(){
+      if(!supported || !navigator.onLine)return;
+      try{
+        const res=await global.fetch(PROJECT_URL+"/auth/v1/settings",{
+          headers:{apikey:PUBLISHABLE_KEY},redirect:"error",cache:"no-store",
+          signal:AbortSignal.timeout(7000)
+        });
+        if(!res.ok)throw Error();
+        const data=await res.json();
+        google=data.external?.google===true;
+        passkey=data.passkeys_enabled===true && passkeyOrigin();
+      }catch{google=passkey=false}
+      el("login-google").hidden=!google;
+      el("login-passkey").hidden=!passkey;
+      el("register-passkey").hidden=!passkey;
+      el("alternative-login").hidden=!(google || passkey);
+    }
+    el("access-dialog").addEventListener("identity:access",()=>{if(!currentUser)void providers()});
+    center.ontoggle=async()=>{
+      if(!center.open || !currentUser)return;
+      const owner=currentUser;
+      msg.textContent="Comprobando la sesión…";
+      if(!onlineSession()){msg.textContent="Conéctate para verificar la sesión.";return}
+      void providers();
+      try{
+        const {data,error}=await client.auth.getUser();
+        if(owner!==currentUser || leaving)return;
+        if(error || data?.user?.id!==owner.id)throw Error();
+        const user=data.user;
+        const methods=user.identities?.map(i=>({google:"Google",email:"Correo"})[i.provider]).filter(Boolean);
+        const last=Date.parse(user.last_sign_in_at);
+        const factor=user.factors?.some(f=>f.factor_type==="totp" && f.status==="verified");
+        msg.textContent=[methods?.length?methods.join(" · "):"Cuenta verificada",
+          Number.isFinite(last)?"Último acceso registrado el "+new Date(last).toLocaleString("es"):null,
+          factor?"Autenticador vinculado":null].filter(Boolean).join(" · ");
+      }catch{msg.textContent="No se pudo verificar la sesión."}
+    };
+    async function run(button,task){
+      if(busy || leaving)return;
+      const owner=currentUser;
+      const say=t=>{if(owner)msg.textContent=t;else status(t,"warning")};
+      if(!navigator.onLine)return say("Conéctate a internet para continuar.");
+      busy=true;button.disabled=true;
+      try{await task(owner,say)}
+      catch{if(!leaving && owner===currentUser)say("No se completó la solicitud. Puedes volver a intentarlo o usar tu correo.")}
+      finally{button.disabled=false;busy=false}
+    }
+    el("close-others").onclick=e=>run(e.currentTarget,async(owner,say)=>{
+      if(!owner || !onlineSession() || !global.confirm("¿Cerrar las demás sesiones? Este dispositivo seguirá conectado. Los accesos ya emitidos pueden durar hasta que caduquen."))return;
+      const {data,error}=await client.auth.getUser();
+      if(error || data?.user?.id!==owner.id || currentUser!==owner)throw Error();
+      const result=await client.auth.signOut({scope:"others"});
+      if(result.error)throw Error();
+      say("Las otras sesiones no se renovarán. Este dispositivo sigue conectado.");
+    });
+    el("login-google").onclick=e=>run(e.currentTarget,async owner=>{
+      if(!google || owner || isSending())return;
+      const {data,error}=await client.auth.signInWithOAuth({provider:"google",options:{
+        redirectTo:redirectUri,skipBrowserRedirect:true,queryParams:{prompt:"select_account"}
+      }});
+      if(error || currentUser || leaving)throw Error();
+      const url=new URL(data.url);
+      if(url.origin!==PROJECT_URL || url.pathname!=="/auth/v1/authorize" ||
+        url.searchParams.get("provider")!=="google" || url.searchParams.get("redirect_to")!==redirectUri ||
+        url.searchParams.get("code_challenge_method")?.toLowerCase()!=="s256" ||
+        !url.searchParams.get("code_challenge"))throw Error();
+      localStorage.setItem(intentKey,String(Date.now()));
+      global.location.assign(url.href);
+    });
+    el("login-passkey").onclick=e=>run(e.currentTarget,async owner=>{
+      if(!passkey || owner || isSending())return;
+      const {data,error}=await client.auth.signInWithPasskey();
+      if(error || !data?.session)throw Error();
+      unlock();
+      await handleSession(data.session);
+    });
+    el("register-passkey").onclick=e=>run(e.currentTarget,async(owner,say)=>{
+      if(!passkey || !owner || !onlineSession())return;
+      const {error}=await client.auth.registerPasskey();
+      if(error || currentUser!==owner)throw Error();
+      say("Llave de acceso registrada. Conserva el correo como respaldo.");
+    });
+  }
+
   async function init() {
     updateAccountUi(null);
     const form = document.getElementById("cloud-login-form");
@@ -1212,12 +1313,19 @@
       locked=localStorage.getItem(lockKey)==="yes";
       if(locked) purgeSession(freshIntent());
     }catch{}
-    const incomingLink=!nativeApp && freshIntent() && global.location?.search?.includes("code=");
+    const callback=!nativeApp && global.location?.search ? new URL(global.location.href) : null;
+    const incomingLink=callback && freshIntent() && !callback.hash &&
+      callback.searchParams.getAll("code").length===1 && !!callback.searchParams.get("code") &&
+      [...callback.searchParams.keys()].every(key=>key==="code") &&
+      !!localStorage.getItem(sessionKey+"-code-verifier");
+    if(callback && !incomingLink && (callback.searchParams.has("code") || callback.searchParams.has("error")))
+      global.history.replaceState(null,"",callback.pathname);
     client = global.supabase.createClient(endpoint,publicKey,{
       ...(endpoint===PROJECT_URL?{global:{fetch:recoveryFetch}}:{}),
       auth: { persistSession: true, autoRefreshToken: true, flowType:"pkce", storageKey:sessionKey, detectSessionInUrl: Boolean(incomingLink) }
     });
 
+    bindSecurity(()=>sending);
     const signout = document.getElementById("cloud-signout-btn");
     if (signout) signout.addEventListener("click",logout);
 
@@ -1270,6 +1378,7 @@
       global.dispatchEvent(new CustomEvent("vitaquest:realtime-status", { detail: { connected: false } }));
     });
     const { data } = await client.auth.getSession();
+    if(incomingLink)global.history.replaceState(null,"",global.location.pathname);
     if (locked && incomingLink && data.session) unlock();
     if (locked) data.session=null;
     let identity;

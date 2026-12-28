@@ -41,8 +41,9 @@
     $("access-title").textContent=otp?"Verifica tu correo":signup?"Crea tu cuenta":"Inicia sesión";
     $("access-copy").textContent=otp?"Código enviado a "+$("cloud-email").value:
       signup?"Crea una aventura independiente. El perfil de invitado se conserva aparte.":
-      "Recupera el progreso de tu cuenta con un código de un solo uso.";
+      "Vuelve a tu aventura con tu cuenta de siempre.";
     $("cloud-login-form").hidden=otp;
+    if(!otp)$("access-dialog").dispatchEvent(new Event("identity:access"));
     $("cloud-code-form").hidden=!otp;
     $("access-switch").hidden=true;
     $("access-resume").hidden=otp;
@@ -127,12 +128,21 @@
         $("close-profile").click();
       }
     };
+    $("profile-security").onclick=()=>{
+      const panel=$("security-center");
+      if(!window.VitaCloud.getUser() || panel.hidden)return;
+      $("profile-backup").click();
+      panel.open=true;
+      panel.querySelector("summary").focus();
+      panel.scrollIntoView({block:"center"});
+    };
     $("profile-logout").onclick=()=>window.VitaCloud.logout();
     $("profile-notify").onclick=()=>$("request-notif-btn").click();
     $("open-profile").onclick=()=>{
       const s=read(), p=s.personalProfile||{}, user=window.VitaCloud.getUser();
       $("profile-access").hidden=!!user || !!document.documentElement.dataset.localPilot;
       $("profile-logout").hidden=!user;
+      $("profile-security").hidden=!user || $("security-center").hidden;
       $("identity-account").textContent=user?.email || "Invitado · solo en este dispositivo";
       $("profile-status").textContent=$("cloud-status").textContent;
       $("identity-name").value=p.name||"";

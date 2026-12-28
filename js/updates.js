@@ -51,7 +51,9 @@
     }catch(error){
       if(action==="settings")display(state);
       if(action==="check")offer=null;
-      text(error.message||"Sin conexión. Tu versión sigue disponible.");
+      if(action==="check" && error.message==="Versión nativa incompatible")
+        text("La actualización del canal es para otra versión de la APK. Puedes seguir usando la app instalada.");
+      else text(error.message||"Sin conexión. Tu versión sigue disponible.");
     }finally{busy=false;buttons();}
   }
   $("open-updates").onclick=()=>center.showModal();

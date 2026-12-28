@@ -3921,3 +3921,29 @@ html.still-world .tab-panel.active,html.still-world .tab-panel.active .hall-art{
  #ce-stage:active #ce-pet{transform:translateY(-6px)}
  #ce-pet{transition:transform .18s}
 }
+
+/* The pilot uses light Android status icons, including with a light app theme. */
+html[data-android] body::before{background:#172039}
+html[data-android] dialog[open]::backdrop{background:linear-gradient(#172039 0 var(--safe-t),#08081d99 var(--safe-t) 100%)}
+html[data-android] #updates[open]::backdrop{
+ background:linear-gradient(#172039 0 var(--safe-t,24px),var(--bg,#172039) var(--safe-t,24px) 100%)
+}
+
+/* Identity */
+.vq-access-list:not([hidden]) {display:grid; gap:8px; margin-block:8px; min-width:0}
+.vq-access-list [hidden],#alternative-login[hidden],#security-center[hidden]{display:none!important}
+.vq-access-list small,#security-message {font-size:.875rem;line-height:1.45;overflow-wrap:anywhere}
+.vq-access-list span {display:flex;align-items:center;gap:8px; font-size:.8125rem}
+.vq-access-list span::before,.vq-access-list span::after {content:"";flex:1;border-top:1px solid currentColor;opacity:.3}
+#security-center summary {padding:14px 0;cursor:pointer;font-weight:600}
+.vq-access-list button {min-height:48px;white-space:normal}
+html[data-skin] #access-dialog .identity-stack {
+  background:var(--bg-elev); gap:12px;
+}
+#access-dialog .lumi-seal {width:56px;height:56px;margin:0 auto}
+#access-dialog :is(p,h2) {margin:0}
+#access-dialog #access-status:empty {display:none}
+#access-dialog #cloud-login-form {gap:8px}
+#access-dialog #access-copy {font-size:.9375rem}
+html[data-skin] #access-dialog[open]::backdrop {background:var(--bg)}
+html[data-skin] #access-dialog[open] {background:var(--bg)}
