@@ -72,6 +72,8 @@
     const targets=[
       ["Pecho","M32 38Q42 32 49 38V50L33 48ZM51 38Q59 33 68 38L67 48 51 50Z"],
       ["Hombros","M34 30L22 35 19 47 31 42ZM66 30L78 35 81 47 69 42Z"],
+      ["Tríceps","M120 49L130 45 125 65 115 66ZM182 49L172 45 177 65 187 66Z"],
+      ["Pantorrillas","M134 131Q142 126 146 131L144 151H138ZM168 131Q160 126 156 131L158 151H164Z"],
       ["Bíceps","M19 49L29 45 24 65 14 66ZM81 49L71 45 76 65 86 66Z"],
       ["Cuádriceps","M30 86L48 90 43 126 33 126ZM70 86L52 90 57 126 67 126Z"],
       ["Espalda","M137 37L151 43 165 37 162 62 151 71 140 62Z"],
@@ -242,6 +244,69 @@
       (stage>=5?'<path d="M19 67Q0 55 1 35L27 51M101 67Q120 55 119 35L93 51" opacity=".7"/>':'')+
       rays+'</svg>';
   }
+  // Decorations belong to the destination, not the selected skin.
+  function roomDetails(){
+    const details={
+      workouts:'<path fill="#ffcc74" d="M0 0Q9-9 5-16Q16-10 13 0Q20-4 20-10Q27 3 13 11Q5 14 0 0"/><path fill="#fff8c4" d="M7 5Q14-4 12-7Q20 2 13 9Z"/>',
+      calories:'<path d="M0 10Q-7 5 0-2T2-14M9 11Q4 6 10 0T12-9M17 10Q14 4 20 0" fill="none" stroke="#fff6db" stroke-width="2" stroke-linecap="round"/>',
+      habits:'<g stroke="#aefff8" fill="#64dcec55"><circle r="4"/><circle cx="9" cy="-12" r="2"/><circle cx="-8" cy="-19" r="3"/></g>',
+      companion:'<path d="M0-10L3-2 10 0 3 2 0 10-3 2-10 0-3-2ZM13-19L15-14 20-12 15-10 13-5 11-10 6-12 11-14Z" fill="#ffe29a"/>'
+    };
+    for(const [room,art] of Object.entries(details)){
+      const hall=$("tab-"+room).querySelector(".hall-art");
+      if(!hall)continue;
+      const g=document.createElementNS("http://www.w3.org/2000/svg","g");
+      g.setAttribute("class","room-detail");
+      g.innerHTML=art;
+      hall.append(g);
+    }
+  }
+  function valleyWeather(root,valley){
+    const key=()=>"ecos-weather:"+VitaStore.localScope();
+    const pick=$("weather-choice"),dialog=$("weather-room"),toggle=$("weather-open");
+    const names={bloom:"Floración",sun:"Verano",amber:"Otoño",snow:"Invierno",rain:"Lluvia",clear:"Despejado"};
+    const icons={bloom:"✿",sun:"☀",amber:"❧",snow:"❄",rain:"☂",clear:"◇"};
+    const layer=document.createElement("div");
+    layer.className="season-art";
+    layer.setAttribute("aria-hidden","true");
+    valley.insertBefore(layer,$("world-sign"));
+    function paint(){
+      const phase=pick.value||["snow","bloom","sun","amber"][Math.floor(((new Date().getMonth()+1)%12)/3)];
+      root.dataset.season=phase;
+      toggle.textContent=icons[phase];
+      toggle.setAttribute("aria-label","Paisaje · "+names[phase]);
+      $("weather-status").textContent=names[phase]+(pick.value?" · elegido por ti":" · calendario del valle");
+      layer.replaceChildren();
+      if(phase==="clear")return;
+      const colors={bloom:["#82405d","#ff95bb","#ffe3da"],sun:["#285944","#8ccc63","#fff8a2"],amber:["#913b36","#f88b39","#ffdb67"],snow:["#426596","#addefe","#fff"],rain:["#21495a","#468b8c","#b4e8df"]}[phase];
+      // Fixed positions keep the canopy stable when a profile redraws.
+      let branches="";
+      for(let i=0;i<36;i++){
+        const x=(i*37)%86,y=8+((i*23)%33)+x*.55;
+        branches+=`<g transform="translate(${x} ${y}) rotate(${i*67})"><ellipse rx="11" ry="5" fill="${colors[i%2]}"/><path d="M-9 0Q1-8 11 0Q1 0-9 0" fill="${colors[2]}" opacity=".68"/></g>`;
+      }
+      const edge=`<path d="M-4 12Q23 39 90 72M8 26L37 70M43 53L68 41" fill="none" stroke="#412f47" stroke-width="5"/>${branches}`;
+      layer.innerHTML=`<svg viewBox="0 0 360 110" preserveAspectRatio="none"><g>${edge}</g><g transform="translate(360 4) scale(-.87 .89)">${edge}</g></svg>`;
+      for(let i=0;i<(phase==="rain"?30:15);i++){
+        const dot=document.createElement("i");
+        dot.style.cssText=`left:${(i*37+4)%100}%;top:${(i*29+13)%78}%;background:${colors[2]};animation-delay:-${i*.73}s;--tilt:${i%2?18:-17}px`;
+        layer.append(dot);
+      }
+    }
+    function restore(){
+      try{pick.value=localStorage.getItem(key())||""}catch{pick.value=""}
+      if(pick.selectedIndex<0)pick.value="";
+      paint();
+    }
+    restore();
+    toggle.onclick=()=>dialog.showModal();
+    pick.onchange=()=>{
+      paint();
+      try{localStorage.setItem(key(),pick.value)}catch{$("weather-status").textContent+=" · solo esta sesión"}
+    };
+    global.addEventListener("vitaquest:profile-selected",restore);
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!pick.value)paint()});
+  }
   function bind(){
     tour();
     wardrobe();
@@ -254,6 +319,8 @@
     };
     const root=document.documentElement, valley=document.querySelector(".valley");
     const reduce=matchMedia("(prefers-reduced-motion: reduce)");
+    valleyWeather(root,valley);
+    roomDetails();
     const energy=$("eco-mode"),key=()=>"lumina-eco:"+VitaStore.localScope();
     function update(){
       root.classList.toggle("still-world",energy.checked||document.hidden||reduce.matches||root.dataset.motion==="reduced"||!!navigator.connection?.saveData);

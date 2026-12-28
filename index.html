@@ -133,7 +133,7 @@
  <path id="way-bed"/><path id="way-dots"/>
 </svg>
 <button type="button" id="routes" aria-haspopup="dialog">◇ Rutas</button>
-<div class="wayfinder">
+<button type="button" id="weather-open" aria-haspopup="dialog">◇</button><div class="wayfinder">
 
  <button type="button" id="follow" aria-expanded="false"><span aria-hidden="true">✧</span> Guíame</button>
  <button type="button" id="stop-way" aria-label="Cerrar ruta" hidden>×</button>
@@ -154,7 +154,11 @@
 <div class="map-foot"><div class="asc-copy"><span id="asc-level"></span><div id="asc-xp"></div><progress id="asc-progress" max="100" aria-label="Experiencia de Lumi"></progress></div>
 <button type="button" id="log-now" aria-haspopup="dialog">＋ Registrar</button></div>
           </article>
-          <nav id="valley-paths" aria-label="Destinos del valle" hidden></nav><div class="home-tools"><button type="button" id="explore" aria-haspopup="dialog"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 1l5 5-5 5-5-5zM6 9l5 5-5 5-5-5zm12 0 5 5-5 5-5-5zm-6 8 3 3-3 3-3-3z"/></svg> Todas las funciones <span aria-hidden="true">→</span></button>
+          <nav id="cel-path" aria-label="Refugio del valle">
+<button id="ce-home" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 17 16 4l14 13M6 14v14h20V14M12 28v-7a4 4 0 018 0v7M23 4v6"/></svg>Santuario</button>
+<button id="ce-book" type="button"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 9Q10 4 2 6v19q8-2 14 3 6-5 14-3V6q-8-2-14 3v19M6 12l6 1m-6 5 6 1m8-6 6-1m-6 7 6-1"/></svg>Diario</button>
+</nav>
+<nav id="valley-paths" aria-label="Destinos del valle" hidden></nav><div class="home-tools"><button type="button" id="explore" aria-haspopup="dialog"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 1l5 5-5 5-5-5zM6 9l5 5-5 5-5-5zm12 0 5 5-5 5-5-5zm-6 8 3 3-3 3-3-3z"/></svg> Todas las funciones <span aria-hidden="true">→</span></button>
           <button id="asc-line" type="button" aria-label="Hablar con Lumi">✦ Lumi</button></div>
           <nav id="shortcuts" aria-label="Favoritos" hidden></nav><div class="asc-head"><h2>Tu día</h2><button id="week-link" type="button">Mi semana →</button></div>
           <div class="asc-trio"><button type="button" data-go-tab="habits"><span class="asc-ring" id="ring-0"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3C11 6 5 11 5 15a7 7 0 0 0 14 0C19 11 13 6 12 3Zm-3 12q0 2 2 3"/></svg></span><strong id="number-0"></strong><small>Agua · ml</small></button><button type="button" id="see-energy"><span class="asc-ring" id="ring-1"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V11M12 16Q3 16 3 7q9 0 9 9Zm0-5q0-8 9-8 0 9-9 8Z"/></svg></span><strong id="number-1"></strong><small>kcal</small></button><button type="button" id="see-habits"><span class="asc-ring" id="ring-2"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 6"/></svg></span><strong id="number-2"></strong><small>Hábitos</small></button>
@@ -735,7 +739,7 @@
         <section id="food-section-recipes" class="food-view-panel premium-stack hidden">
           <article class="card coach-intro">
             <span class="eyebrow">Lumi Nutrition · 7 días</span><h2>Mi cocina</h2>
-            <p id="recipe-tip"></p>
+            <p id="recipe-tip"></p><div id="recipe-ready"></div>
             <details id="recipe-new"><summary>＋ Crear receta con mi despensa</summary>
               <form id="recipe-form" class="premium-stack">
                 <label>Nombre<input id="recipe-name" required maxlength="64" placeholder="Ej. Bolón de verde"></label>
@@ -758,13 +762,16 @@
             <label>Registro de hoy<select id="recipe-meal"><option>Desayuno</option><option>Almuerzo</option><option>Cena</option><option>Snack</option></select></label>
             <label class="consume-option"><input id="recipe-consume" type="checkbox"> Descontar ingredientes de la despensa</label>
             <button class="btn btn-primary" id="recipe-log" type="button">Registrar una porción</button>
-            <small>El registro y el plan no descuentan existencias. Ajusta la despensa después de cocinar.</small>
+            <small>Planificar no cambia las existencias. Para descontarlas al registrar, marca la casilla anterior.</small>
             <div class="premium-pair"><label>Día<select id="recipe-date"></select></label><label>Porciones<input id="recipe-qty" type="number" min="1" max="30" value="1" inputmode="numeric"></label></div>
-            <button type="button" class="btn btn-secondary" id="recipe-plan">Añadir al plan</button>
+            <small>Repetir en otros días · porciones por día</small>
+<details class="more"><summary>Repartir entre dos</summary><label>Porciones por día para ti<input type="number" id="recipe-mine" min="0" step="0.5" value="1"></label><p id="recipe-division" aria-live="polite"></p><small>Estimación por día. No registra comidas ni cambia el plan de otra persona.</small></details>
+<div id="recipe-days"></div><p id="recipe-forecast" aria-live="polite"></p>
+<button type="button" class="btn btn-secondary" id="recipe-plan">Añadir al plan</button>
             <button type="button" class="btn btn-ghost" id="recipe-remove">Eliminar receta</button>
           </article>
           <article class="card"><h2>Próximos siete días</h2><div id="recipe-week"></div>
-            <h3>Falta comprar</h3><p id="recipe-needs"></p><small>Contamos solo lotes con el mismo nombre y vigentes el día previsto.</small>
+            <h3>Falta comprar</h3><div id="recipe-needs"><p id="recipe-message"></p><div id="recipe-goods"></div></div><button id="recipe-copy" type="button" class="chip-btn" hidden>Copiar pendientes</button><small>Contamos solo lotes con el mismo nombre y vigentes el día previsto.</small>
           </article>
         </section>
         <!-- Logged Meals Today -->
@@ -856,6 +863,7 @@
             <p id="coach-advice" class="coach-advice" aria-live="polite"></p>
             <small>RPE aproximado de la serie más exigente según reserva de 0 a 4 repeticiones. Puedes descansar sin perder XP.</small>
           </article>
+            <section id="week-track" class="card"><h3>Últimos siete días</h3><div id="week-days"></div><p role="status" id="training-day-detail"></p><p id="week-muscles"></p><small>Las zonas son aproximadas. El tiempo transcurrido no determina si ya te recuperaste.</small></section>
           <article class="card"><span class="eyebrow">Desde el lunes</span><h2>Distribución muscular</h2>
             <div id="coach-volume"></div><small>Carga por repeticiones. Grupo principal estimado por el nombre del ejercicio.</small>
           </article>
@@ -909,7 +917,12 @@
 
             <p><strong id="timer-total-remaining">00:00</strong> restantes en la rutina</p>
             <label id="timer-haptics-setting" hidden><input id="timer-haptics" type="checkbox"> Vibrar al cambiar de ejercicio</label>
-            <div id="rest-tools" hidden><button type="button" id="less-rest">−15 s</button><button type="button" id="more-rest">+15 s</button></div>
+            <fieldset id="live-set" hidden><legend>Registrar al terminar · opcional</legend>
+<label><span id="live-unit">Reps</span><input type="number" inputmode="numeric" min="1" max="9999" step="1" id="live-reps"></label>
+<label>kg<input type="number" inputmode="decimal" min="0" max="1000" step="0.01" id="live-kg"></label>
+<label>RIR<input type="number" inputmode="numeric" min="0" max="10" step="1" id="live-rir"></label>
+<small id="live-reference"></small></fieldset>
+<small id="ce-recovery" hidden></small><div id="rest-tools" hidden><button type="button" id="less-rest">−15 s</button><button type="button" id="more-rest">+15 s</button></div>
             <div class="timer-controls">
                 <button id="workout-start-btn" class="btn btn-primary" type="button" disabled>▶ Iniciar</button>
                 <button id="workout-pause-btn" class="btn btn-secondary" type="button" disabled>Pausar</button>
@@ -1046,7 +1059,54 @@
             </div>
 
 
-            <div class="companion-arena" id="companion-arena">
+            <details id="lumi-pair" class="more">
+ <summary>✦ Lumi Together · Valle compartido</summary>
+ <small>QA · Sol y Luna representan a las dos cuentas. Solo se comparte lo registrado aquí.</small>
+ <label id="tg-switch">Probar como <select id="tg-user"><option value="0">Sol</option><option value="1">Luna</option></select></label>
+ <div id="tg-content"></div>
+ <p role="status" id="tg-status"></p>
+</details>
+<style>
+#lumi-pair :is(button,input,select){min-height:48px;min-width:0;width:100%;margin:0}
+#lumi-pair :is(form,section,#tg-content){display:grid;gap:8px;min-width:0}
+#lumi-pair :is(form,section){padding-block:10px;border-top:1px solid color-mix(in srgb,currentColor 16%,transparent)}
+#tg-switch,.tg-row{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:8px;margin:8px 0}
+#tg-content h3,#tg-content p{margin:0;overflow-wrap:anywhere}
+#tg-content .tg-scene{display:grid;place-items:center;position:relative;border-radius:18px;background:linear-gradient(transparent,#141130bd),url("icons/valley.webp") center/cover;overflow:hidden;color:white}
+#tg-content .tg-scene svg{width:142px;height:118px;filter:drop-shadow(0 5px 7px #190c37aa)}
+.tg-scene strong{background:#18132ade;border-radius:20px;padding:6px 12px;margin-bottom:8px}
+.tg-scene i{position:absolute;right:18%;top:18%;font-size:2rem;color:#ffdf8e;text-shadow:0 2px 6px #391749}
+#lumi-pair .tg-light{background:color-mix(in srgb,currentColor 7%,transparent);color:inherit;border:0;box-shadow:none}
+#lumi-pair .tg-item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;overflow-wrap:anywhere}
+#lumi-pair .tg-item button{padding-inline:12px}
+#lumi-pair button{border-radius:14px;font-weight:600;padding:8px}
+#lumi-pair button:not(.tg-light){background:var(--primary);color:var(--game-ink);border:none}
+#lumi-pair .tg-tools{display:flex;gap:8px}
+#lumi-pair .tg-tools button{font-size:.85rem}
+#lumi-pair #tg-status:empty{display:none}
+.tg-friends{display:flex;width:100%;justify-content:center;align-items:end;gap:0}
+#tg-content .tg-friends svg{width:44%;height:auto}
+#tg-content details summary{padding:14px 0;cursor:pointer}
+#tg-content details input{max-width:100%}
+</style>
+<details class="more" id="post-office">
+<summary>✦ Visita otro valle</summary>
+<p>Intercambia una postal por mensaje. Incluye especie, paisaje, regalo, misión y un identificador aleatorio. No vincula cuentas ni comprueba la identidad del remitente.</p>
+<div id="post-view" aria-hidden="true"></div>
+<label>Regalo decorativo<select id="post-gift"><option>Flor de luna</option><option>Estrella dorada</option><option>Hoja de jade</option></select></label>
+<label>Misión compartida<select id="post-quest"><option>Compartir una receta favorita</option><option>Tomar un descanso juntos</option><option>Elegir una actividad para mañana</option></select></label>
+<button type="button" class="btn btn-secondary" id="post-new">Preparar invitación</button>
+<div id="post-out" hidden>
+<label>Postal para compartir<textarea id="post-token" readonly rows="2"></textarea></label>
+<button type="button" class="chip-btn" id="post-copy">Copiar postal</button></div>
+<label>Postal recibida<textarea id="post-in" rows="2" maxlength="160" placeholder="Pega aquí la invitación o respuesta"></textarea></label>
+<button type="button" class="chip-btn" id="post-open">Ver postal</button>
+<p role="status" id="post-note"></p>
+<button type="button" class="btn btn-primary" id="post-accept" hidden>Aceptar y preparar respuesta</button>
+<button type="button" class="chip-btn" id="post-clear">Cerrar visita y borrar postal local</button>
+<small>Solo se guarda tu invitación pendiente durante 48 horas en este dispositivo. No modifica XP. Las copias que envíes seguirán en el otro dispositivo.</small>
+</details>
+<div class="companion-arena" id="companion-arena">
               <div class="arena-top-bar">
                 <span class="badge badge-cyan" id="comp-mood-badge">😊 Feliz</span>
                 <span class="muted" id="comp-affection-label">Cariño: 0</span>
@@ -1217,11 +1277,11 @@
   <!-- Appearance / Style Modal -->
   <dialog id="guide" class="modal travel" aria-label="Hablar con Lumi">
     <form method="dialog"><span id="guide-avatar" data-pose="hello" aria-hidden="true"></span><b id="guide-name">Lumi · Tu guía</b><button aria-label="Cerrar">×</button></form>
-    <button type="button" class="chip-btn" id="walk">✦ Descubre el valle</button><small id="guide-hello"></small><button type="button" id="guide-alert" class="chip-btn" hidden></button>
+    <button type="button" id="it-open">✧ Plan de hoy</button><button type="button" class="chip-btn" id="walk">✦ Descubre el valle</button><small id="guide-hello"></small><button type="button" id="guide-alert" class="chip-btn" hidden></button>
     <p role="status" id="advice"></p>
-    <button class="btn btn-primary" id="guide-go"></button>
+    <form id="portion-review"></form><button class="btn btn-primary" id="guide-go"></button>
     <button id="guide-way" type="button" hidden>Mostrar camino en el mapa</button>
-    <div id="prompts"><button>Mi evolución</button><button>Lista de compras</button><button>¿Cómo voy?</button><button>¿Qué hago ahora?</button><button>Agua</button><button>¿Qué vence pronto?</button><button>Entrenar</button><button>Descansar</button></div>
+    <div id="prompts"><button>Cambiar paisaje</button><button>Mis récords</button><button>¿Qué es RIR?</button><button>Mi evolución</button><button>Lista de compras</button><button>¿Cómo voy?</button><button>¿Qué hago ahora?</button><button>Agua</button><button>¿Qué vence pronto?</button><button>Entrenar</button><button>Descansar</button></div>
     <form id="ask"><input aria-label="Pregunta a Lumi" maxlength="150" placeholder="Desayuné 60 g de avena" autocomplete="off"><button aria-label="Preguntar">➜</button></form>
     <details id="guide-options"><summary>Personalizar mi guía</summary><label>Estilo <select id="guide-tone"><option value="warm">Cercano</option><option value="short">Directo</option><option value="quest">Aventurero</option></select></label><label><input id="guide-memory" type="checkbox"> Recordar tema, tiempo y equipo en este perfil</label><small>Solo en este dispositivo. Prueba «como siempre». Al desactivar se olvidan estas preferencias. No se guarda el texto.</small></details>
   </dialog>
@@ -1322,7 +1382,7 @@
       <ol id="level-tree"></ol><div class="month-nav"><button id="month-back" aria-label="Mes anterior">‹</button><h3 id="month-title" aria-live="polite"></h3><button id="month-next" aria-label="Mes siguiente">›</button></div><div class="month-grid" aria-hidden="true"><span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span></div><div class="month-grid" id="month-days"></div><p id="day-sessions" role="status"></p>
     </details>
     <h3><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21c0-9 16-9 16 0M8 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0"/></svg>Cuenta</h3>
-    <small id="client-edition">VitaQuest QA · web 90</small><strong id="identity-account"></strong>
+    <small id="client-edition">VitaQuest QA · web 91</small><strong id="identity-account"></strong>
     <details class="more" id="versions"><summary>Versión y recuperación</summary>
       <strong id="edition-platform"></strong>
       <p id="edition-help"></p>
@@ -1338,7 +1398,7 @@
       <div class="probe-tools"><button type="button" id="probe-only" class="chip-btn">Comprobar conexión</button><button id="probe-diff" class="chip-btn" type="button">Revisar diferencias</button></div>
       <p id="probe-result" role="status"></p><small id="pending-topics"></small>
       <details><summary>Seguimiento de cambios locales</summary><ol id="queue-lines"></ol></details><strong id="pair-proof"></strong><p id="pair-step"></p>
-      <small id="pair-stats"></small><ol id="pair-events" aria-label="Últimos eventos de esta sesión"></ol>
+      <p id="ce-sync"></p><small id="pair-stats"></small><ol id="pair-events" aria-label="Últimos eventos de esta sesión"></ol>
       <p>Comprueba que ambos muestran el mismo correo y la misma edición de la app. Sincroniza primero donde hiciste el registro. Después pulsa Sincronizar ahora en el otro dispositivo y compara la revisión UTC.</p>
       <p>Si hay cambios pendientes o un conflicto, exporta una copia en cada equipo antes de cerrar sesión. Los favoritos de Inicio se guardan en cada dispositivo.</p></details></div>
       <button type="button" id="sync-now" class="btn btn-secondary">Sincronizar ahora</button>
@@ -1470,7 +1530,41 @@
   <script defer src="js/pilot.js"></script>
   <script defer src="js/supabase-client.js"></script>
   <script defer src="js/leaderboard.js"></script>
+<dialog id="itinerary" class="modal travel" aria-labelledby="it-title">
+<form method="dialog"><h2 id="it-title">Plan de hoy</h2><button aria-label="Cerrar">×</button></form>
+<p id="it-message"></p><div class="it-controls">
+<label>Tiempo para entrenar<select id="it-minutes"><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="20">20 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option><option value="90">90 min</option></select></label>
+<label>Equipo<select id="it-gear"><option value="none">Sin equipo</option><option value="weights">Mancuernas</option><option value="chair">Silla</option><option value="mat">Colchoneta</option></select></label></div>
+<label class="it-pause"><input type="checkbox" id="it-rest"> Hoy prefiero descansar</label>
+<div id="it-list"></div></dialog>
+<dialog id="weather-room" class="modal travel" aria-labelledby="weather-title">
+<form method="dialog"><h2 id="weather-title">Tu rincón del valle</h2><button aria-label="Cerrar">×</button></form>
+<p id="weather-status" role="status"></p>
+<label>Paisaje<select id="weather-choice"><option value="">Según el mes</option><option value="bloom">Floración</option><option value="sun">Verano</option><option value="amber">Otoño</option><option value="snow">Invierno</option><option value="rain">Lluvia suave</option><option value="clear">Despejado</option></select></label>
+<p class="muted">El clima es imaginario. Se guarda para este perfil en este dispositivo.</p>
+<form method="dialog"><button class="btn btn-primary">Volver al valle</button></form></dialog>
 <dialog id="tech" aria-labelledby="tech-name"><form method="dialog"><button aria-label="Cerrar">×</button></form><small>TÉCNICA · DOS POSICIONES</small><h2 id="tech-name"></h2><p id="tech-area"></p><div id="tech-motion" hidden></div><div id="poses"></div><p id="tech-tip"></p><button type="button" id="tech-play">Ver movimiento</button><button type="button" id="alternate">Alternar posición</button></dialog>
+<dialog id="cel" aria-labelledby="ce-title">
+<form method="dialog"><h2 id="ce-title"></h2><button aria-label="Cerrar">×</button></form>
+<section id="ce-room">
+<button id="ce-stage" type="button" aria-label="Saludar a tu mascota">
+<span id="ce-pet"></span>
+<svg viewBox="0 0 320 180" aria-hidden="true" preserveAspectRatio="xMidYMax slice">
+<path fill="#211c38" d="M0 0h320v9H0zm0 143h320v37H0Z"/>
+<path fill="#61404b" d="M0 147h320v33H0Z"/><path stroke="#d6956855" d="M0 155h320M0 167h320M65 148l-38 32m228-32 38 32M160 148v32"/>
+<ellipse cx="160" cy="157" rx="91" ry="17" fill="#433356" stroke="#dbad77" stroke-width="3"/>
+<path stroke="#ffde9c" fill="#ffbf55" d="M40 0v48m-12 0h24l-4 23H32zm240-48v16m-7 3 7-3 7 3-7 14z"/>
+<g id="ce-plant" transform="translate(40 144)"><path fill="#79d8ae" d="M0 0Q-38-16-27-43Q-5-41 0-12Q-6-51 10-57Q23-43 5-19Q26-38 31-28Q35-7 0 0"/><path fill="#e69d75" d="M-18-10h36l-6 26h-24Z"/></g>
+<g id="ce-gems" transform="translate(269 153)" fill="#b6a1ff" stroke="#fbddff"><path d="M0 0l-23-29 9-8 14 13 8-34 12 17-9 38 17-16 4 12-12 9Z"/><path d="M0 0l8-58"/></g>
+</svg></button>
+<p id="ce-talk" role="status"></p>
+<label>Iluminación<select id="ce-light"><option>Según la hora</option><option>Amanecer</option><option>Luz de luna</option></select></label>
+<label>Decoración<select id="ce-deco"><option>Jardín de cristal</option><option>Helecho</option><option>Cristales</option><option>Despejado</option></select></label>
+<small>Se guarda en este dispositivo para este perfil.</small>
+</section>
+<section id="ce-journal"><label>Mostrar<select id="ce-filter"><option>Todo</option><option>Entrenamiento</option><option>Alimentación</option><option>Hábitos y agua</option><option>Misiones</option></select></label>
+<div id="ce-entries"></div><button id="ce-more" type="button">Ver días anteriores</button></section>
+</dialog>
 </body>
 </html>
 

@@ -3785,3 +3785,139 @@ html[data-sky=dawn] #pet-link .lumi-grove{color:#ffe0f2}
  html[data-motion=system]:not(.still-world) .tab-panel.active[data-travel=return]{animation:trail-out .26s ease-out}
 }
 html.still-world .tab-panel.active,html.still-world .tab-panel.active .hall-art{animation:none}
+
+/* Ecos · clima ilustrado */
+#tab-dashboard #weather-open{position:absolute;inset:6px auto auto calc(50% - 22px);width:44px;height:44px;border-radius:50%;z-index:4;background:#13152bc9;border:1px solid #ffdfaa99;color:#fff2c4;font-size:1.35rem;cursor:pointer}
+#weather-room{max-width:min(92vw,390px);padding:20px}
+#weather-room form{display:flex;align-items:center;justify-content:space-between}
+#weather-room form:first-child button{font:inherit;background:var(--wash);border:0;min-width:44px;min-height:44px;color:inherit;border-radius:50%}
+#weather-room h2{font-size:1.25rem}
+#weather-room p{font-size:.9rem;margin:12px 0}
+#weather-room select,#weather-room form:last-child button{width:100%}
+.season-art{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.season-art svg{width:100%;height:27%}
+.season-art i{position:absolute;display:block;width:5px;height:7px;border-radius:80% 15%;opacity:.74}
+[data-season=rain] .season-art{background:linear-gradient(#4e779446,#1424493a)}
+[data-season=rain] .season-art i{width:1px;height:14px;opacity:.48}
+:is([data-season=snow],[data-season=sun]) .season-art i{border-radius:50%;height:4px;width:4px;box-shadow:0 0 6px #fff}
+[data-season=snow] .season-art{background:linear-gradient(160deg,#b3dff526,transparent 50%,#d5f3ff30)}
+[data-season=amber] .season-art{background:linear-gradient(170deg,#ff914835,transparent 75%)}
+@keyframes drift-leaf{0%{opacity:0;transform:translate(0,-40px)}30%,70%{opacity:.88}100%{opacity:0;transform:translate(var(--tilt),80px) rotate(170deg)}}
+@keyframes soft-rain{0%{opacity:0;transform:translate(6px,-28px) rotate(12deg)}40%{opacity:.5}100%{opacity:0;transform:translate(-19px,90px) rotate(12deg)}}
+@media(prefers-reduced-motion:no-preference){
+ html[data-motion=system]:not(.still-world) .tab-panel.active .season-art i{animation:drift-leaf 8s ease-in-out infinite}
+ html[data-motion=system][data-season=rain]:not(.still-world) .tab-panel.active .season-art i{animation:soft-rain 1.6s linear infinite}
+}
+#live-set:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px auto;padding:8px 0;max-width:420px;border:0;min-width:0}
+#live-set legend,#live-set label{font-size:.8rem;color:var(--muted)}
+#live-set input{width:100%;min-width:0;min-height:46px;padding:8px;text-align:center;font-size:1rem}
+#live-reference{grid-column:1/-1;color:var(--primary)}
+#live-reference:empty{display:none}
+
+/* Ecos · itinerario */
+#it-open{background:var(--primary);color:var(--game-ink);border:0;border-radius:14px;padding:0 14px;min-height:46px;font:650 .92rem system-ui}
+#itinerary{width:min(94vw,440px);padding:16px;max-height:90dvh;overflow:auto}
+#itinerary form{position:relative;display:flex;align-items:center;justify-content:space-between;border-radius:18px;padding:8px 10px 8px 16px;overflow:hidden;background:#252144;color:#fff}
+#itinerary form:before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,#19142f 12%,#261c4480),url("icons/valley.webp") center 32%/cover}
+#itinerary form>*{position:relative}
+#itinerary h2{font-size:1.3rem;color:white}
+#itinerary form button{background:#1d193dbd;color:white;border:1px solid #fff6;border-radius:50%;width:44px;height:44px;font-size:1.2rem}
+#it-message{font-size:.94rem;margin:14px 0}
+.it-controls{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.it-controls label{font-size:.8rem;min-width:0}
+.it-controls select{width:100%;padding:8px}
+#itinerary .it-pause{display:flex;align-items:center;gap:8px;min-height:48px;font-size:.92rem}
+#itinerary .it-pause input{width:19px;height:19px}
+#it-list{counter-reset:step}
+#it-list button{display:grid;width:100%;grid-template-columns:34px 1fr 16px;column-gap:10px;text-align:left;align-items:center;min-height:62px;padding:10px 4px;background:none;color:inherit;border:none;border-top:1px solid var(--card-border);font:650 .94rem system-ui}
+#it-list button:before{counter-increment:step;content:counter(step,decimal-leading-zero);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--wash);color:var(--primary);font-size:.8rem;grid-row:span 2}
+#it-list button:after{content:"›";grid-column:3;grid-row:1/3;font-size:1.4rem;color:var(--primary)}
+#it-list small{grid-column:2;color:var(--muted);font-weight:400}
+#it-list span,#it-list small{overflow-wrap:anywhere}
+#week-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin:12px 0}
+#week-days button{position:relative;min-height:64px;padding:0;border-radius:14px;background:var(--wash);border:0;color:inherit;font:inherit;font-size:.8rem}
+#week-days b{display:block;font-size:.96rem}
+#week-days button[data-logged=true]:after{content:"◆";font-size:.56rem;position:absolute;bottom:1px;left:50%;transform:translateX(-50%)}
+#week-days [aria-pressed=true]{background:var(--primary);color:var(--game-ink)}
+#week-track p{font-size:.9rem;margin:9px 0}
+#week-muscles{color:var(--primary)}
+#itinerary label.it-pause{flex-direction:row;justify-content:flex-start;margin:5px 0}
+#itinerary label.it-pause input{flex:none;margin:0}
+#portion-review:empty{display:none}
+#guide form#portion-review:not(:empty){display:grid;gap:10px;padding:12px;background:var(--wash);border-radius:16px;margin-bottom:12px;position:static}
+#portion-review label{display:grid;gap:4px;font-size:.88rem;min-width:0}
+#portion-review :is(input,select){min-width:0;width:100%}
+#guide #portion-review button,#weather-room form:last-child button{width:100%;height:auto;min-height:48px;border-radius:14px;padding:10px;font:650 .9rem system-ui;background:var(--primary);color:var(--game-ink)}
+#guide #portion-review{grid-template-columns:minmax(0,1fr)}
+.room-detail{pointer-events:none;transform-box:fill-box;transform-origin:center}
+#tab-workouts .room-detail{translate:178px 69px;filter:drop-shadow(0 0 6px #ff753f)}
+#tab-calories .room-detail{translate:211px 41px;opacity:.7}
+#tab-companion .room-detail{translate:211px 32px;filter:drop-shadow(0 0 5px #ffc17e)}
+#tab-habits .room-detail{translate:244px 64px}
+#guide-avatar[data-character=explorer]{box-shadow:0 0 0 2px #dcb777}
+#guide-avatar[data-character=calm]{box-shadow:0 0 0 2px #74c4ae}
+@keyframes camp-light{from{opacity:.6;transform:rotate(-5deg)}to{opacity:1;transform:rotate(6deg)}}
+@keyframes room-mist{0%{opacity:0;transform:translateY(5px)}45%{opacity:.72}100%{opacity:0;transform:translateY(-10px)}}
+@media(prefers-reduced-motion:no-preference){
+ html[data-motion=system]:not(.still-world) .tab-panel.active .room-detail{animation:camp-light 2.4s ease-in-out infinite alternate}
+ html[data-motion=system]:not(.still-world) :is(#tab-calories,#tab-habits).active .room-detail{animation:room-mist 4s ease-in-out infinite}
+}
+
+/* Posada · plan semanal */
+#recipe-ready{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(195px,100%),1fr));gap:8px;margin:12px 0}
+#recipe-ready:empty{display:none}
+#recipe-ready button{display:grid;grid-template-columns:42px 1fr;align-items:center;column-gap:10px;background:linear-gradient(115deg,color-mix(in srgb,var(--primary) 14%,var(--card)),var(--card));border:1px solid var(--card-border);color:inherit;border-radius:16px;text-align:left;padding:10px;font:650 .92rem system-ui;overflow-wrap:anywhere}
+#recipe-ready .food-art{grid-row:1/3;width:40px;height:40px}
+#recipe-ready small{grid-column:2;color:var(--muted);font-weight:400}
+#recipe-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin:8px 0}
+#recipe-days button{background:var(--wash);border:0;color:inherit;padding:2px;border-radius:12px;min-height:54px;font:inherit;font-size:.76rem}
+#recipe-days b{display:block;font-size:.95rem}
+#recipe-days [aria-pressed=true]{background:var(--primary);color:var(--game-ink);opacity:1}
+#recipe-days :disabled{box-shadow:inset 0 -4px #0003}
+#recipe-forecast{font-size:.88rem;padding:10px 12px;background:var(--wash);border-radius:14px;overflow-wrap:anywhere}
+#recipe-goods label{display:flex;flex-direction:row;align-items:center;gap:10px;min-height:46px;border-bottom:1px solid var(--card-border)}
+#recipe-goods input{width:20px;min-height:20px;height:20px}
+#recipe-goods label:has(:checked){text-decoration:line-through;color:var(--muted)}
+#post-office[open]{padding:12px;margin-bottom:12px}
+#post-office p,#post-office small{display:block;line-height:1.48;font-size:.87rem;margin:10px 0}
+#post-office label{display:grid;gap:6px;margin:12px 0;font-size:.88rem}
+#post-office :is(select,textarea){width:100%;min-width:0}
+#post-office textarea{font: .82rem monospace;overflow-wrap:anywhere;padding:10px;border-radius:12px;background:var(--wash);color:inherit}
+#post-view:not(:empty){position:relative;display:grid;place-items:center;isolation:isolate;overflow:hidden;background:linear-gradient(transparent,#100c289c),url("icons/valley.webp") center 40%/cover;border-radius:18px;min-height:164px}
+#post-view[data-place=bloom]{--veil:#fb71cb59}
+#post-view[data-place=sun]{--veil:#fecd4545}
+#post-view[data-place=amber]{--veil:#ee692e61}
+#post-view[data-place=snow]{--veil:#b2ecff85}
+#post-view[data-place=rain]{--veil:#5470bd87}
+#post-view:not(:empty):before{content:"";position:absolute;inset:0;background:var(--veil,transparent);z-index:-1}
+#post-view svg{height:132px;width:148px;filter:drop-shadow(0 4px 8px #25144288)}
+#post-view span{font-size:.8rem;color:white;background:#171430db;padding:5px 12px;border-radius:15px;margin-bottom:8px}
+#post-view b{position:absolute;top:12%;right:18%;color:#fff5b9;font-size:2.2rem;text-shadow:0 0 15px #fc9d31}
+#cel-path{display:flex;gap:8px;grid-column:1/-1;order:5;margin-block:4px}
+#cel-path button,#cel button{min-height:48px;border:0;border-radius:16px;background:var(--wash);color:inherit;font:inherit;cursor:pointer}
+#cel-path button{display:flex;align-items:center;justify-content:center;gap:8px;flex:1;min-width:0;font-size:.88rem;font-weight:650;background:linear-gradient(125deg,color-mix(in srgb,var(--primary) 14%,var(--card)),var(--card))}
+#cel-path svg{width:23px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
+#cel{background:var(--card);color:var(--text);border:none;width:min(94vw,460px);padding:16px;max-height:84dvh;border-radius:24px;overflow:auto}
+#cel::backdrop{background:#08081dc4}
+#cel form,#cel label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+#cel form button{width:48px;font-size:1.4rem}
+#cel h2{font-size:1.18rem;margin:0}
+#cel select{max-width:100%;width:auto;min-height:48px}
+#cel #ce-stage{display:block;position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;background:radial-gradient(circle at 13% 32%,#ffd76e99,transparent 22%),linear-gradient(var(--glaze,#53207622),#2f134642),url("icons/valley.webp") center/cover}
+#ce-stage[data-light="1"]{--glaze:#ff9f5b78}
+#ce-stage[data-light="2"]{--glaze:#14124ccc}
+#ce-stage>svg{position:absolute;inset:0;width:100%;height:100%}
+#ce-stage [hidden],#cel [hidden]{display:none}
+#ce-pet{position:absolute;bottom:9%;left:26%;width:48%;z-index:1;filter:drop-shadow(0 6px 4px #1c122a80)}
+#ce-pet svg{display:block;width:100%;height:auto}
+#ce-talk{font-size:.92rem;line-height:1.5;margin:12px 0}
+#ce-entries article{padding:4px 0 12px 18px;margin-left:6px;border-left:2px solid var(--card-border);overflow-wrap:anywhere}
+#ce-entries time{font-size:.82rem;font-weight:700}
+#ce-entries time:before{content:"✦";margin-left:-26px;margin-right:12px;color:var(--primary)}
+#ce-entries p{margin:6px 0;font-size:.91rem}
+#ce-more{width:100%}
+@media(prefers-reduced-motion:no-preference){
+ #cel[open]{animation:arrival .22s ease-out}
+ #ce-stage:active #ce-pet{transform:translateY(-6px)}
+ #ce-pet{transition:transform .18s}
+}

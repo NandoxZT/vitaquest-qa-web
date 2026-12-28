@@ -4,8 +4,12 @@
     [/sentadilla|zancada|prensa de pierna/i,"Cuádriceps"],
     [/peso muerto|curl femoral/i,"Cadena posterior"],
     [/hip thrust|puente de glúteo/i,"Glúteos"],
+    [/flexiones pike/i,"Hombros"],
     [/press (de )?(banca|pecho|piso)|flexiones/i,"Pecho"],
     [/dominada|remo|jalón/i,"Espalda"],
+    [/press arnold|pájaros con mancuernas/i,"Hombros"],
+    [/extensión de tríceps/i,"Tríceps"],
+    [/elevación de pantorrillas|pantorrilla de pie/i,"Pantorrillas"],
     [/press militar|press de hombro|elevaci(ón lateral|ones laterales)/i,"Hombros"],
     [/curl (de bíceps|martillo)/i,"Bíceps"]
   ];
@@ -183,15 +187,57 @@
         button.type="button";button.className="btn btn-secondary";button.dataset.prepare=x.routine;
         button.textContent="Preparar · "+x.title;
         row.append(heading,document.createTextNode(x.group+" · "+x.gear+" · "+(x.cue||"Usa un recorrido cómodo.")),button);
+        if(global.Expedition.guide(x)){
+          const preview=document.createElement("button");
+          preview.className="btn btn-secondary";preview.type="button";
+          preview.textContent="▷ Ver técnica";
+          preview.onclick=()=>global.Expedition.showGuide(x);
+          row.insertBefore(preview,button);
+        }
         list.append(row);
       }
     }
     search.oninput=group.onchange=gear.onchange=show;
     show();
   }
+  function weekTrack(state){
+    const byId=id=>document.getElementById(id);
+    const track=byId("week-track"),grid=byId("week-days"),detail=byId("training-day-detail");
+    const date=new Date();date.setHours(0,0,0,0);
+    const start=new Date(date);start.setDate(start.getDate()-6);
+    const sessions=completed(state.routineSessions).filter(s=>Date.parse(s.completedAt)>=+start);
+    const selected=track.dataset.day||date.toDateString();
+    grid.replaceChildren();
+    const groups=new Map();
+    for(const s of sessions)for(const log of s.exerciseLogs||[]){
+      if(!log.sets?.some(set=>set.reps>0))continue;
+      const label=muscle(log.exerciseName);
+      if(label!=="Sin clasificar")groups.set(label,Math.max(groups.get(label)||0,Date.parse(s.completedAt)));
+    }
+    byId("week-muscles").textContent=groups.size?"Última serie registrada · "+Array.from(groups,([label,when])=>label+" hace "+Math.floor((Date.now()-when)/3600000)+" h").join(" · "):"Registra series para consultar las zonas trabajadas.";
+    for(let i=0;i<7;i++){
+      const d=new Date(start);d.setDate(start.getDate()+i);
+      const day=d.toDateString(),rows=sessions.filter(s=>new Date(s.completedAt).toDateString()===day);
+      const button=document.createElement("button"),n=document.createElement("b");
+      button.type="button";n.textContent=d.getDate();
+      button.append(d.toLocaleDateString("es",{weekday:"short"}).slice(0,2),n);
+      button.dataset.logged=String(rows.length>0);
+      button.setAttribute("aria-label",d.toLocaleDateString("es",{dateStyle:"long"})+" · "+rows.length+" sesiones registradas");
+      button.onclick=()=>{
+        track.dataset.day=day;
+        for(const el of grid.children)el.setAttribute("aria-pressed",String(el===button));
+        detail.textContent=rows.length?rows.map(s=>s.routineName||"Entrenamiento").join(" · "):"Sin sesiones registradas para ese día.";
+      };
+      button.setAttribute("aria-pressed","false");
+      grid.append(button);
+      if(day===selected)button.click();
+    }
+    if(!grid.querySelector('[aria-pressed=true]'))grid.lastChild.click();
+  }
   function draw(state) {
     const byId=id=>document.getElementById(id);
     const {history,volume,weeks}=training(state.routineSessions);
+    if(!byId("trainer").hidden)weekTrack(state);
     if(!byId("trainer").hidden)coach(state,history,volume,weeks);
     const pick=byId("trend-exercise"), selected=pick.value;
     pick.replaceChildren(...Array.from(history.keys(),name=>new Option(name,name)));

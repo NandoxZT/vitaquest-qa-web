@@ -166,11 +166,23 @@
       return { stepIndex: 0, remainingSec: 0, stepTotalSec: 1 };
     }
 
+    let entries={};
+    function exerciseLogs(){
+      if(!gym()||!Object.keys(entries).length)return [];
+      return selectedRoutine.exercises.map((ex,index)=>{
+        const sets=timeline.filter(s=>s.type==="work"&&s.exerciseIndex===index).map(s=>{
+          const item=entries[index+"-"+s.setNumber];
+          const valid=(v,max)=>Number.isFinite(v)&&v>=0&&v<=max?v:null;
+          return {reps:valid(item?.reps,9999),loadKg:valid(item?.loadKg,1000),rir:valid(item?.rir,10)};
+        });
+        return {exerciseKey:index+":"+ex.name,exerciseName:ex.name,targetReps:ex.reps||null,techniqueOk:false,sets};
+      }).filter(log=>log.sets.some(s=>s.reps>0));
+    }
     function snapshot() {
       return {
         routineId: selectedRoutine ? selectedRoutine.id : null,
         status,
-        ...(gym()?{phaseSec}:{}),
+        ...(gym()?{phaseSec,entries:{...entries}}:{}),
         elapsedSec: Math.min(duration,elapsedSec),
         anchorAt: status === "running" ? anchorAt : null,
         sessionId,
@@ -188,7 +200,7 @@
       selectedRoutine = routine;
       timeline = buildTimeline(routine);
       duration=timeline.reduce((total,step)=>total+step.seconds,0);
-      phaseSec=0; notified=false; elapsedSec = 0;
+      entries={}; phaseSec=0; notified=false; elapsedSec = 0;
       anchorAt = null;
       status = "idle";
       sessionId = null;
@@ -238,6 +250,7 @@
         timeline,
         stepIndex,
         current,
+        restRir:gym()&&current?.type==="rest"?entries[current.exerciseIndex+"-"+current.setNumber]?.rir:null,
         nextWork,
         remainingSec,
         ready, stepTotalSec:Math.max(remainingSec,stepTotalSec),
@@ -260,7 +273,7 @@
       const points = selectedRoutine.pointsReward || 30;
       VitaAudio.victory(callbacks.isSoundEnabled());
       if (!leaderId || isLeader()) {
-        callbacks.onComplete({ routine: selectedRoutine, minutes: mins, burnedKcal: burned, points, sessionId });
+        callbacks.onComplete({ routine: selectedRoutine, minutes: mins, burnedKcal: burned, points, sessionId, exerciseLogs:exerciseLogs() });
         announceSessionChange();
       }
       emitRender();
@@ -269,7 +282,7 @@
     function start() {
       if (!selectedRoutine || timeline.length === 0) return;
       if (status === "done") {
-        phaseSec=0; notified=false; elapsedSec = 0;
+        entries={}; phaseSec=0; notified=false; elapsedSec = 0;
         sessionId = null;
       }
       if (status === "running") return;
@@ -305,12 +318,16 @@
       announceSessionChange();
     }
 
-    function skip() {
+    function skip(entry) {
       if (!selectedRoutine || status === "done") return;
       const position = positionAt(currentElapsed());
       const endOfStep = timeline.slice(0, position.stepIndex + 1).reduce((sum, step) => sum + step.seconds, 0);
       if(gym() && status!=="running")return;
       phaseSec=0;
+      const step=timeline[position.stepIndex];
+      if(gym()&&isLeader()&&step?.type==="work"&&entry?.reps>0){
+        entries[step.exerciseIndex+"-"+step.setNumber]=entry;
+      }
       elapsedSec = endOfStep;
       anchorAt = status === "running" ? Date.now() : null;
       lastStepIndex = -1;
@@ -321,7 +338,7 @@
     function reset() {
       if (!selectedRoutine) return;
       stopInterval();
-      phaseSec=0; notified=false; elapsedSec = 0;
+      entries={}; phaseSec=0; notified=false; elapsedSec = 0;
       anchorAt = null;
       status = "idle";
       sessionId = null;
@@ -341,6 +358,7 @@
       if(selectedRoutine?.id===routine.id && (gym()
         ? sessionId===remote.sessionId && leaderId===remote.leaderId && status===remote.status && anchorAt===remote.anchorAt && elapsedSec===incomingElapsed && phaseSec===phase
         : currentKey===nextKey))return;
+      entries={...remote.entries};
       phaseSec=phase;
       stopInterval();
       selectedRoutine = routine;

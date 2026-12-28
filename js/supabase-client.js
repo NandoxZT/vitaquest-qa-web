@@ -42,6 +42,27 @@
     }catch{return false}
   }
   let readOnly=true, preview=null;
+  // Injected only into the QA web and Linux builds.
+  function pairReady(){
+    return TABLE==="vitaquest_qa_user_state" && nexus && !readOnly && !locked &&
+      currentUser && verifiedOwner===currentUser && onlineSession() && !localError;
+  }
+  function pairAllowed(method,url,options){
+    if(method!=="POST"||url.pathname!=="/rest/v1/rpc/vitaquest_qa_pair"||url.search||!pairReady())return false;
+    try{
+      const body=JSON.parse(options.body);
+      return body.actor===currentUser.id && ["read","rotate","invite","accept","leave","save","gift","need","bought"].includes(body.cmd.op);
+    }catch{return false}
+  }
+  global.vqPairRequest=async cmd=>{
+    if(!pairReady())throw Error("session");
+    const user=currentUser;
+    const {data,error}=await client.rpc("vitaquest_qa_pair",{actor:user.id,cmd});
+    if(user!==currentUser||!pairReady())throw Error("session");
+    if(error)throw Error(error.code==="PGRST202"?"missing":"conflict");
+    return data;
+  };
+
   function recoveryFetch(input,options={}) {
     const url=new URL(typeof input==="string"?input:input.url||input.href);
     const method=(options.method||input.method||"GET").toUpperCase();
@@ -53,7 +74,7 @@
       query.get("user_id")==="eq."+currentUser.id && query.getAll("select").length===1 &&
       (query.get("select")==="user_id,state,updated_at" || (nexus&&query.get("select")==="user_id,updated_at")) &&
       [...query.keys()].every(key=>key==="select"||key==="user_id");
-    if(url.origin!==PROJECT_URL || !(auth||state||allowedMutation(method,url,options))) throw Error("Petición bloqueada por recuperación");
+    if(url.origin!==PROJECT_URL || !(auth||state||pairAllowed(method,url,options)||allowedMutation(method,url,options))) throw Error("Petición bloqueada por recuperación");
     return global.fetch(input,{...options,redirect:"error"});
   }
 
@@ -106,6 +127,13 @@
   function validRevision(value){
     return typeof value==="string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(value)
       && Number.isFinite(Date.parse(value));
+  }
+  // Preserve PostgreSQL microseconds without changing millisecond-only proof codes.
+  function revisionKey(value){
+    if(!validRevision(value))return null;
+    const fraction=(value.match(/\.(\d+)/)?.[1]||"").padEnd(6,"0");
+    const micros=fraction.slice(3);
+    return String(Date.parse(value))+(micros==="000"?"":"."+micros);
   }
   const archive=(key,value)=>{
       const prior=localStorage.getItem(key);
@@ -291,7 +319,7 @@
         if(!pauseOnRejection(result.status,result.error))status("No se pudo comprobar la revisión. Pulsa Sincronizar ahora.","warning");
         return;
       }
-      if(result.data?.user_id===user.id && result.data.updated_at===expected){
+      if(result.data?.user_id===user.id && revisionKey(result.data.updated_at)===revisionKey(expected) && validRevision(expected)){
         probes++;traceSync("Revisión sin cambios");checkedAt=new Date();renderSync();
       }else requestFreshCopy(user);
     }catch{
@@ -405,9 +433,11 @@
     }));
     document.getElementById("pair-stats").textContent=currentUser?
       probes+" comprobaciones sin descarga de perfil · "+sent+" envíos confirmados":"";
+    const context=document.getElementById("ce-sync");
+    if(context)context.textContent=currentUser?[syncLabel(),realtimeConnected?"Avisos activos":"Avisos en pausa",navigator.connection?.saveData?"Ahorro de datos":"",checkedAt?"Última comprobación "+checkedAt.toLocaleTimeString("es"):""].filter(Boolean).join(" · "):"";
     const step=document.getElementById("pair-step");
     const key=currentUser&&base&&validRevision(base)&&verifiedOwner===currentUser&&
-      !dirty&&!writing&&!loading&&!localError&&!unconfirmed&&onlineSession()?currentUser.id+"|"+TABLE+"|"+Date.parse(base):"";
+      !dirty&&!writing&&!loading&&!localError&&!unconfirmed&&onlineSession()?currentUser.id+"|"+TABLE+"|"+revisionKey(base):"";
     step.textContent=!currentUser?"":localError?"Exporta una copia antes de continuar.":
       !onlineSession()?"Reconecta este equipo para comparar.":dirty||unconfirmed?"Confirma el envío local primero.":
       key?"Compara los códigos en ambos equipos. Identifican la cuenta y la revisión confirmada.":"Sincroniza este equipo antes de comparar.";
@@ -697,7 +727,7 @@
         return retry(user);
       }
       if (data && !error && (data.user_id!==user.id || !validRevision(data.updated_at) ||
-          Date.parse(data.updated_at)!==Date.parse(updated_at) || !onlineSession())) {
+          revisionKey(data.updated_at)!==revisionKey(updated_at) || !onlineSession())) {
         return retry(user);
       }
       unconfirmed=null;
@@ -840,7 +870,7 @@
     }
     const receipt=unconfirmed ?? queued?.receipt;
     unconfirmed=null;
-    const confirmed=receipt && incoming && Date.parse(next)===Date.parse(receipt.updated_at) &&
+    const confirmed=receipt && incoming && revisionKey(next)===revisionKey(receipt.updated_at) &&
       stableStringify(receipt.snapshot)===stableStringify(data.state);
     const resume = dirty && previous !== undefined && previous === next;
     let common;
