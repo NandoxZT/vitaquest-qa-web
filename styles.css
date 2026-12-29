@@ -3992,7 +3992,6 @@ html[data-skin] #access-dialog[open] {background:var(--bg)}
 #identity-profile #identity-form label:has(input[type="checkbox"]){display:flex;align-items:center;gap:12px;min-height:44px}
 #identity-profile #identity-form input[type="checkbox"]{flex:none;margin:0}
 #identity-profile #identity-account{margin-bottom:8px}
-#identity-profile #choice-owner{display:block;margin-bottom:8px;color:var(--muted);overflow-wrap:anywhere}
 #identity-profile:has(#pending-choice:not([hidden])) #profile-status{display:none}
 #identity-profile:has(#sync-card:not([hidden])) #profile-status:not([data-important]){display:none}
 #identity-profile .profile-list>details>summary::before{content:none}
@@ -4203,3 +4202,19 @@ body:has(dialog[open],#identity-profile:not([hidden])) .valley *{animation-play-
  html[data-motion=system]:not(.still-world) dialog.modal[open]:not(.entry-screen,.entry-mail){animation:sheet-enter .16s ease-out}
 }
 #atlas #walk-invite button:focus-visible,#walkthrough button:focus-visible{outline:2px solid var(--primary);outline-offset:-3px}
+
+#identity-profile #pending-choice{margin:0 0 12px}
+#identity-profile #pending-choice button{width:100%}
+#identity-profile:has(#pending-choice:not([hidden])) #sync-card{display:none}
+#identity-profile #sync-card>.sync-explain{flex:1 0 100%;min-width:0;overflow-wrap:anywhere}
+#identity-profile #sync-card>.sync-explain>summary{color:var(--muted);padding:10px 0}
+#identity-profile #sync-card>div{flex:1 1 110px}
+#identity-profile #save-time:empty{display:none}
+#identity-profile #save-time{color:var(--muted);font-variant-numeric:tabular-nums}
+#identity-profile #sync-card:not([hidden]){padding-block:14px 2px;gap:2px 8px}
+#identity-profile .sync-explain summary{min-height:44px}
+#identity-profile .sync-explain button{flex:1 1 8rem}
+#tab-dashboard .asc-trio button.daily-done{--hue:#67dba0}
+#tab-dashboard .asc-trio button.daily-done small::after{content:" ✓"}
+#tab-dashboard .asc-trio button:active{background:color-mix(in srgb,var(--hue) 18%,var(--bg-elev))}
+#tab-dashboard .asc-trio button:focus-visible,#identity-profile summary:focus-visible{outline:2px solid var(--primary);outline-offset:2px}

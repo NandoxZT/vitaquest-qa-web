@@ -308,7 +308,7 @@
   let probe=null, lastProbe=0;
   async function checkRevision(user){
     if(!nexus||!user||user!==currentUser||!onlineSession()||localError||unconfirmed||document.hidden)return;
-    if(!base||dirty||writing||loading||verifiedOwner!==user)return requestFreshCopy(user);
+    if(base===undefined||dirty||writing||loading||verifiedOwner!==user)return requestFreshCopy(user);
     if(probe===user)return;
     const expected=base, epoch=networkEpoch;
     probe=user;
@@ -317,9 +317,10 @@
       const result=await client.from(TABLE).select("user_id,updated_at").eq("user_id",user.id).maybeSingle();
       if(user!==currentUser||epoch!==networkEpoch||expected!==base||dirty||writing||loading||!onlineSession()||localError)return;
       if(result.error){
-        if(!pauseOnRejection(result.status,result.error))status("No se pudo comprobar la revisión. Pulsa Sincronizar ahora.","warning");
+        if(!pauseOnRejection(result.status,result.error))status("Volveremos a comprobar la conexión.","warning");
         return;
       }
+      if(expected===null && result.data===null)return;
       if(result.data?.user_id===user.id && revisionKey(result.data.updated_at)===revisionKey(expected) && validRevision(expected)){
         probes++;traceSync("Revisión sin cambios");checkedAt=new Date();renderSync();
       }else requestFreshCopy(user);
@@ -406,13 +407,14 @@
         link.removeAttribute("role");
       }
     }
-    const owner=document.getElementById("choice-owner");
-    if(owner)owner.textContent=active ? currentUser.email || "Cuenta actual" : "";
     if(!active){panel.open=false;return}
     const {remote,canSend,areas}=pendingChoice;
+    const title=document.getElementById("choice-title");
+    if(title)title.textContent=remote?"Hay dos versiones · Revisar":"Solo en este dispositivo · Guardar";
     document.getElementById("choice-copy").textContent=remote?
-      "Las copias difieren en "+areas+". Al usar la nube se guardará primero un respaldo local.":
-      "Esta cuenta aún no tiene una copia en la nube. Puedes subir el progreso de este dispositivo o conservarlo aquí.";
+      "Diferencias en "+areas+". Si usas la nube, guardaremos antes una copia local.":
+      "Guarda tu progreso en tu cuenta para verlo en otros dispositivos.";
+    document.getElementById("choice-send").textContent=remote?"Subir y reemplazar la copia de la nube":"Guardar en mi cuenta";
     for(const id of ["choice-send","choice-restore"]){
       const btn=document.getElementById(id);
       btn.hidden=id==="choice-send"?!canSend:!remote;
@@ -430,6 +432,18 @@
     if(base===undefined)return "Sincronización en pausa";
     if(dirty)return "Pendiente";
     return base===null?"Cuenta lista":"Sincronizado";
+  }
+  function saveSummary(){
+    if(localError)return "No pude guardar los cambios. Revisa el espacio libre antes de cerrar la app.";
+    if(!currentUser)return "En modo invitado, el progreso queda en este dispositivo. Inicia sesión para usar una cuenta.";
+    if(readOnly)return "Esta copia es de solo lectura. No se envían cambios.";
+    if(pendingChoice?.owner===currentUser)return "Hay dos copias distintas. Revisa tu perfil para elegir sin perder datos.";
+    if(!navigator.onLine)return "Sin conexión. Conservamos tus datos aquí y volveremos a comprobarlos al conectar.";
+    if(loading||writing)return "Estoy comprobando tu progreso. Espera un momento.";
+    if(unconfirmed||dirty)return "Hay cambios locales que la nube aún no ha confirmado.";
+    if(base===undefined)return "No puedo confirmar el guardado. Revisa tu cuenta en Mi perfil.";
+    if(base===null)return "Tu cuenta está lista. El primer registro se guardará automáticamente.";
+    return "Tu progreso está sincronizado. Usa la misma cuenta en tus otros dispositivos.";
   }
   let diagnosticsOwner=null, proofKey="", probes=0, sent=0;
   const events=[];
@@ -504,6 +518,10 @@
       "Revisión de nube · "+new Date(base).toISOString().replace("T"," ").replace("Z"," UTC"):"";
     if(!currentUser)return;
     document.getElementById("sync-label").textContent=pendingChoice?"Copia pendiente":label;
+    const time=document.getElementById("save-time");
+    if(time)time.textContent=checkedAt && base && !localError && !dirty && !unconfirmed ?
+      "Confirmado · "+checkedAt.toLocaleString("es",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):
+      base===null && !dirty && !unconfirmed && !localError ? "Guardado automático activo" : "";
     const queue=document.getElementById("sync-queue");
     if(queue){
       let text;
@@ -539,8 +557,9 @@
       "Sin confirmación en esta sesión";
     for(const id of ["sync-now","cloud-refresh-sync"]){
       const btn=document.getElementById(id);
+      if(id==="sync-now")btn.hidden=base!==undefined && !unconfirmed && !localError;
       btn.disabled=!onlineSession() || loading || writing || localError;
-      btn.textContent=loading || writing?"Comprobando…":"Sincronizar ahora";
+      btn.textContent=loading || writing?"Comprobando…":id==="sync-now"?"Revisar":"Sincronizar ahora";
     }
   }
   const status = (message, kind = "muted") => {
@@ -719,10 +738,10 @@
   }
   function retry(user) {
     clearTimeout(saveTimer);
-    const automatic=navigator.onLine && retries < 5;
-    const delay=automatic?1000 * 2 ** retries:0;
+    const automatic=navigator.onLine && (nexus || retries < 5);
+    const delay=automatic?Math.min(300000,1000 * 2 ** Math.min(retries,9)):0;
     const hint=!navigator.onLine?"Sin conexión.":automatic?"Próximo intento en "+delay/1000+" s.":"Revisa la conexión y pulsa Sincronizar ahora.";
-    status("Sin sincronizar. Conservamos la copia local. "+hint, "warning");
+    status(nexus?"Guardado en este dispositivo. Reintentaremos automáticamente.":"Sin sincronizar. Conservamos la copia local. "+hint, "warning");
     if (automatic) {
       retries++;
       saveTimer = setTimeout(() => {
@@ -909,7 +928,7 @@
     let queued;
     try { queued=pendingRecord(user); }
     catch { return status("No se pudo comprobar la cola local. Conserva una copia antes de continuar.","warning"); }
-    if(queued?.localOnly && !(nexus && approval==="link"))return status("Perfil recuperado en solo lectura. Pulsa Sincronizar ahora para revisarlo.","warning");
+    if(queued?.localOnly && !(nexus && approval==="link"))return status("Perfil recuperado en solo lectura. Pulsa Revisar para activarlo.","warning");
     if(nexus && queued && !global.VitaStore.hasSnapshot()){
       return status("Falta el perfil local con cambios pendientes. Sincronización pausada.","warning");
     }
@@ -926,7 +945,7 @@
           decision.local!==stableStringify(local) || decision.revision!==next ||
           decision.source!==stableStringify(data?.state??null) ||
           decision.marker!==localStorage.getItem(marker(user)) || checkPending)){
-        return status("Una copia cambió. Pulsa Sincronizar ahora para revisar los datos actuales.","warning");
+        return status("Una copia cambió. Pulsa Revisar para ver los datos actuales.","warning");
       }
     }
     let common;
@@ -966,9 +985,9 @@
       }
       if(result.stockConflict)return status("Revisa la despensa. Los consumos del mismo lote no cuadran. Ambas copias se conservan.","warning");
       if (result.conflicts.length) {
-        const paused = () => status("Se conservan ambas copias. Vuelve a pulsar Sincronizar ahora para revisar las diferencias.", "warning");
+        const paused = () => status("Se conservan ambas copias. Pulsa Revisar para ver las diferencias.", "warning");
         if(!nexus||result.conflicts.length>12||!document.getElementById("copy-review")?.showModal)return paused();
-        if(approval!=="link")return status("Hay diferencias por resolver. En Mi perfil pulsa Sincronizar ahora.","warning");
+        if(approval!=="link")return status("Hay cambios distintos en ambos dispositivos. Revísalos en Mi perfil.","warning");
         const entries=[],revision=saveRevision;
         global.VitaMerge.reconcile(common.state,local,incoming,(path,a,b)=>{entries.push([path,a,b]);return a});
         loading=true;
@@ -989,6 +1008,11 @@
       dirty = result.needsWrite;
     } else if (same) dirty = false;
     else if (resume) dirty = true;
+    // Verified account snapshot only. An empty server uses INSERT, never upsert.
+    // A queued edit may resume only against the exact revision it was based on.
+    else if (nexus && !queued?.localOnly && !receipt &&
+             ((!incoming && !common && queued?.base == null) ||
+              (incoming && queued?.base === next))) dirty = true;
     else if (nexus) {
       const canSend=!incoming || (!!queued && !queued.localOnly && queued.base===next);
       if(decision && approval.action==="send" && canSend)dirty=true;
@@ -1028,8 +1052,9 @@
     global.dispatchEvent(new CustomEvent("vitaquest:cloud-ready"));
     if(!remember(user,true,null,confirmed?receipt.sentIds:[]) && nexus){base=undefined;return;}
     if (!channel || previous === undefined) subscribeToChanges(user);
+    if (!dirty) retries=0;
     if (dirty) await persistNow();
-    else status(incoming ? "Sincronizado con tu cuenta" : "Cuenta verificada. El primer cambio iniciará la sincronización.", "success");
+    else status(incoming ? "Sincronizado con tu cuenta" : "Guardado automático activo.", "success");
   }
 
   function subscribeToChanges(user) {
@@ -1056,7 +1081,7 @@
         } else if (state === "CHANNEL_ERROR" || state === "TIMED_OUT" || state==="CLOSED") {
           realtimeConnected = false;
           if(base!==undefined && !dirty && !localError && !unconfirmed)
-            status("Avisos en vivo pausados. Pulsa Sincronizar ahora para consultar cambios de otros dispositivos.", "warning");
+            status(nexus?"Actualización periódica activa.":"Avisos en vivo pausados.", "muted");
         }
         renderSync();
         global.dispatchEvent(new CustomEvent("vitaquest:realtime-status", { detail: { connected: realtimeConnected } }));
@@ -1507,7 +1532,7 @@
       void checkRevision(currentUser);
     }
     if(nexus)setInterval(()=>{
-      if(!currentUser||document.hidden||!onlineSession()||dirty||loading||writing||!base||
+      if(!currentUser||document.hidden||!onlineSession()||dirty||loading||writing||base===undefined||
          localError||unconfirmed||navigator.connection?.saveData)return;
       const delay=realtimeConnected?300000:90000;
       if(Date.now()-Math.max(lastProbe,checkedAt?.getTime()||0)>=delay)void checkRevision(currentUser);
@@ -1518,7 +1543,7 @@
 
   }
 
-  global.VitaCloud = { init, logout, syncLabel, recoveryKeys, recoveryData, getUser: () => currentUser, isReady: () => Boolean(currentUser && onlineSession() && !unconfirmed && base !== undefined), isReadOnly:()=>readOnly, getClient: () => readOnly||nexus?null:client, isNexus:()=>nexus, isConfigured: () => Boolean(client), isRealtimeConnected: () => realtimeConnected };
+  global.VitaCloud = { init, logout, syncLabel, saveSummary, recoveryKeys, recoveryData, getUser: () => currentUser, isReady: () => Boolean(currentUser && onlineSession() && !unconfirmed && base !== undefined), isReadOnly:()=>readOnly, getClient: () => readOnly||nexus?null:client, isNexus:()=>nexus, isConfigured: () => Boolean(client), isRealtimeConnected: () => realtimeConnected };
   function boot() {
     const localWeb=global.VitaPilot?.mode==="web-local";
     if(localWeb || (global.location?.hostname==="127.0.0.1" && global.VitaPilot?.mode==="desktop-local")){

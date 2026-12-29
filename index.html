@@ -40,8 +40,8 @@
 <progress id="walk-progress" aria-label="Avance del recorrido"></progress><small id="walk-step"></small><h2 id="walk-title" aria-live="polite"></h2><p id="walk-hint"></p>
 <button type="button" id="walk-open" class="btn btn-primary"></button>
 <div class="walk-actions"><button type="button" id="walk-back" class="chip-btn">Anterior</button> <button type="button" id="walk-next" class="chip-btn">Siguiente</button></div></div></dialog>
-<dialog class="modal travel" id="copy-review" aria-label="Revisar diferencias"><form method="dialog" class="compare-form">
-      <h2>Revisar diferencias</h2><p>Elige una versión por campo. Cancelar conserva ambas copias y pausa el envío.</p>
+<dialog class="modal travel" id="copy-review" aria-label="Comparar datos"><form method="dialog" class="compare-form">
+      <h2>Comparar datos</h2><p>Elige una versión por campo. Cancelar conserva ambas copias y pausa el envío.</p>
       <output id="resolution-count" aria-live="polite"></output><div id="copy-fields"></div><button class="btn btn-primary" value="apply">Aplicar selección</button>
       <button class="btn btn-secondary" formnovalidate value="cancel">Cancelar</button>
     </form></dialog>
@@ -1302,7 +1302,7 @@
     <p role="status" id="advice"></p>
     <form id="portion-review"></form><button class="btn btn-primary" id="guide-go"></button>
     <button id="guide-way" type="button" hidden>Mostrar camino en el mapa</button>
-    <div id="prompts"><button>Cambiar paisaje</button><button>Mis récords</button><button>¿Qué es RIR?</button><button>Mi evolución</button><button>Lista de compras</button><button>¿Cómo voy?</button><button>¿Qué hago ahora?</button><button>Agua</button><button>¿Qué vence pronto?</button><button>Entrenar</button><button>Descansar</button></div>
+    <div id="prompts"><button type="button" id="guide-save">¿Se guardó mi progreso?</button><button>Cambiar paisaje</button><button>Mis récords</button><button>¿Qué es RIR?</button><button>Mi evolución</button><button>Lista de compras</button><button>¿Cómo voy?</button><button>¿Qué hago ahora?</button><button>Agua</button><button>¿Qué vence pronto?</button><button>Entrenar</button><button>Descansar</button></div>
     <form id="ask"><input aria-label="Pregunta a Lumi" maxlength="150" placeholder="Desayuné 60 g de avena" autocomplete="off"><button aria-label="Preguntar">➜</button></form>
     <details id="guide-options"><summary>Personalizar mi guía</summary><label>Estilo <select id="guide-tone"><option value="warm">Cercano</option><option value="short">Directo</option><option value="quest">Aventurero</option></select></label><label><input id="guide-memory" type="checkbox"> Recordar tema, tiempo y equipo en este perfil</label><small>Solo en este dispositivo. Prueba «como siempre». Al desactivar se olvidan estas preferencias. No se guarda el texto.</small></details>
   </dialog>
@@ -1405,33 +1405,35 @@
     <div class="passport"><div class="portrait"><span id="profile-face"></span><b id="rank-medal"></b></div><div><strong id="profile-name"></strong>
       <p id="profile-goal"></p><small id="profile-level"></small><progress id="hero-xp" max="100" aria-label="Progreso de Lumi"></progress><small id="hero-next"></small></div></div>
     <div class="hero-stats"><span><b id="hero-days"></b>Días de misión</span><span><b id="hero-awards"></b>Insignias</span><span><b id="hero-points"></b>Puntos</span></div>
-    <details id="pending-choice" hidden>
-      <summary>Revisar copia pendiente</summary>
-      <small id="choice-owner"></small>
-      <p id="choice-copy"></p>
-      <button type="button" id="choice-send" class="btn btn-primary" hidden>Subir mi copia local</button>
-      <button type="button" id="choice-restore" class="btn btn-secondary" hidden>Usar la copia de la nube</button>
-      <button type="button" id="choice-later" class="btn btn-ghost">Decidir más tarde</button>
-    </details>
     <h3><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21c0-9 16-9 16 0M8 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0"/></svg>Cuenta</h3>
     <strong id="identity-account"></strong>
+    <details id="pending-choice" hidden>
+      <summary><span id="choice-title">Revisar progreso</span></summary>
+      <p id="choice-copy"></p>
+      <button type="button" id="choice-send" class="btn btn-primary" hidden>Guardar en mi cuenta</button>
+      <button type="button" id="choice-restore" class="btn btn-secondary" hidden>Usar la copia de la nube</button>
+      <button type="button" id="choice-later" class="btn btn-ghost">Ahora no</button>
+    </details>
     <p id="profile-status" role="status"></p>
     <div class="profile-list">
     <section id="sync-card" aria-label="Sincronización del perfil" hidden>
-      <div><strong id="sync-label"></strong><small id="sync-live" role="status"></small>
-      <details class="sync-explain"><summary>Detalles y comparación</summary><small id="sync-date"></small><small id="sync-queue"></small><small id="sync-revision"></small>
-      <div class="probe-tools"><button type="button" id="probe-only" class="chip-btn">Comprobar conexión</button><button id="probe-diff" class="chip-btn" type="button">Revisar diferencias</button></div>
-      <p id="probe-result" role="status"></p><small id="pending-topics"></small>
+      <div><strong id="sync-label" role="status"></strong><small id="save-time"></small></div>
+      <button type="button" id="sync-now" class="btn btn-secondary">Sincronizar</button>
+      <details class="sync-explain"><summary>Ayuda entre dispositivos</summary>
+      <p>Abre la app con la misma cuenta en ambos dispositivos y comprueba la conexión. Los cambios se envían automáticamente.</p>
+      <div class="probe-tools"><button type="button" id="probe-only" class="chip-btn">Comprobar conexión</button><button id="probe-diff" class="chip-btn" type="button">Comparar datos</button></div>
+      <p id="probe-result" role="status"></p>
+      <details><summary>Diagnóstico técnico</summary>
+      <small id="sync-live"></small><small id="sync-date"></small><small id="sync-queue"></small><small id="sync-revision"></small>
+      <small id="pending-topics"></small>
       <details><summary>Seguimiento de cambios locales</summary><ol id="queue-lines"></ol></details><strong id="pair-proof"></strong><p id="pair-step"></p>
       <p id="ce-sync"></p><small id="pair-stats"></small><ol id="pair-events" aria-label="Últimos eventos de esta sesión"></ol>
-      <p>Comprueba que ambos muestran el mismo correo y la misma edición de la app. Sincroniza primero donde hiciste el registro. Después pulsa Sincronizar ahora en el otro dispositivo y compara la revisión UTC.</p>
-      <p>Si hay cambios pendientes o un conflicto, exporta una copia en cada equipo antes de cerrar sesión. Los favoritos de Inicio se guardan en cada dispositivo.</p></details></div>
-      <button type="button" id="sync-now" class="btn btn-secondary">Sincronizar ahora</button>
+      </details></details>
     </section>
     <button class="btn btn-secondary" id="profile-access">Iniciar sesión o crear cuenta</button>
     <button type="button" id="profile-security" class="profile-row btn btn-secondary" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6ZM8 12l3 3 5-6"/></svg>Seguridad y sesiones</button>
     <button id="profile-backup" class="profile-row btn btn-secondary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18a4 4 0 0 1 0-8 7 7 0 0 1 14-1 5 5 0 0 1 0 10 M12 22V10m-4 4 4-4 4 4"/></svg>Copias de seguridad</button>
-    <small>Exporta e importa archivos JSON privados.</small>
+    <small>Guarda o recupera un archivo de progreso.</small>
     </div>
     <h3><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h5m6 0h5M4 16h8m5 0h3M9 8a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M12 16a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0"/></svg>Personalización</h3>
     <div class="profile-list">
@@ -1477,7 +1479,7 @@
     <button id="open-updates" type="button" class="profile-row btn btn-secondary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14-3l2 2m0-5v5h-5m5 7a8 8 0 0 1-14 3l-2-2m0 5v-5h5"/></svg>Actualizaciones</button>
     <button id="profile-notify" class="profile-row btn btn-ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11a7 7 0 0 1 14 0v3l2 3H3l2-3zM10 20h4"/></svg>Permitir notificaciones</button>
     <span role="status" id="notification-result"></span>
-    <details class="more" id="versions"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5m0-9v.2"/></svg>Versión y recuperación</summary><small id="client-edition">VitaQuest QA · Aetheria V · web 97</small>
+    <details class="more" id="versions"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5m0-9v.2"/></svg>Versión y recuperación</summary><small id="client-edition">VitaQuest QA · Aetheria VI · web 98</small>
       <strong id="edition-platform"></strong>
       <p id="edition-help"></p>
       <button type="button" class="chip-btn" id="edition-check" hidden>Buscar versión web</button>

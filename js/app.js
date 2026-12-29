@@ -2882,7 +2882,12 @@
     values.forEach(([v,total],i)=>{
       $("number-"+i).textContent=i===2?v+" / "+total:String(v);
       $("ring-"+i).style.setProperty("--fill",(total===null?(v?100:0):total>0?Math.min(100,Math.max(0,100*v/total)):0)+"%");
-      $("ring-"+i).parentNode.title=total===null?v+" sesiones completadas":v+" de "+total;
+      const metric=$("ring-"+i).parentNode;
+      const unit=["ml de agua","kcal","hábitos","sesiones"][i];
+      const progress=(total===null?String(v):v+" de "+total)+" "+unit;
+      metric.title=progress;
+      metric.setAttribute("aria-label",progress+". Abrir "+["hidratación","nutrición","hábitos","entrenamiento"][i]);
+      metric.classList.toggle("daily-done",i===2&&total>0&&v===total);
     });
 
   }
@@ -3520,6 +3525,14 @@
         go.onclick=id?()=>{guide.close(); if(id==="week-link")switchTab("dashboard"); (id==="guide-water"?document.querySelector("[data-tab=habits]"):id==="guide-missions"?document.querySelector("[data-tab=companion]"):$(id)).click()}:null;
       };
       if(/dolor|lesion|mareo|medicam|enferm/.test(q))return respond("No puedo evaluar síntomas. Si algo te preocupa, consulta a un profesional de salud.");
+      if(/sincroniz|en la nube|se guardo|mis datos|otro dispositivo|copia de seguridad/.test(q)){
+        return respond(window.VitaCloud?.saveSummary?.() || "Este modo guarda los datos en el dispositivo.","Ver mi cuenta","open-profile");
+      }
+      if(/cuanta agua (me )?falta|cuanto (me )?falta.*agua/.test(q)){
+        const goal=state.water.goalMl;
+        const amount=goal>water?goal-water:0;
+        return respond(goal>0?(amount?"Faltan "+amount+" ml para tu objetivo de hoy.":"Ya alcanzaste tu objetivo de agua."):"Hoy registraste "+water+" ml.","Ver hidratación","guide-water");
+      }
       if(/santuario|casa de lumi|decorar/.test(q))return respond("Elige la luz y los objetos de tu refugio.","Visitar","ce-home");
       if(/diario de aventuras|resumen (de hoy|nocturno)|como me fue hoy/.test(q)){
         return respond("Hoy llevas "+done+" hábitos completados, "+sessions+" entrenamientos y "+state.calories.foodLogs.length+" registros de comida. "+(water?water+" ml de agua anotados. ":"")+"Puedes cerrar el día a tu ritmo.","Abrir diario","ce-book");
