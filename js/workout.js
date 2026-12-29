@@ -138,11 +138,11 @@
     let phaseSec=0, notified=false;
     const gym=()=>selectedRoutine?.format==="sets";
     const drift=()=>status==="running" && anchorAt ? Math.max(0,(Date.now()-anchorAt)/1000):0;
-    function adjustRest(delta){
+    function adjustRest(delta,replace=false){
       const p=positionAt(elapsedSec);
       if(!gym() || status!=="running" || timeline[p.stepIndex]?.type!=="rest" || !Number.isFinite(delta))return;
       const left=Math.max(0,p.remainingSec-phaseSec-drift());
-      phaseSec=p.remainingSec-Math.max(0,Math.min(600,left+delta));
+      phaseSec=p.remainingSec-Math.max(0,Math.min(600,replace?delta:left+delta));
       anchorAt=Date.now();
       emitRender();
       announceSessionChange();
@@ -379,7 +379,7 @@
       selectRoutine,
       start,
       pause,
-      skip, adjustRest,
+      skip, adjustRest, setRest:seconds=>adjustRest(seconds,true),
       reset,
       syncSession,
       getTotalDurationSec,

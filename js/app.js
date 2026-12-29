@@ -570,6 +570,10 @@
     const gym=vm.routine?.format==="sets", free=gym&&vm.current?.type==="work"&&vm.status!=="done";
     $("timer-total-remaining").parentElement.hidden=gym;
     $("rest-tools").hidden=!(gym&&vm.current?.type==="rest"&&vm.status==="running");
+    if(!$("rest-tools").hidden){
+      const left=vm.ready?"Listo":formatMMSS(vm.remainingSec);
+      if($("rest-left").textContent!==left)$("rest-left").textContent=left;
+    }
     const recovery=$("ce-recovery");
     recovery.hidden=$("rest-tools").hidden||!Number.isInteger(vm.restRir);
     if(!recovery.hidden){
@@ -595,8 +599,10 @@
     const live=$("live-session");
     live.hidden=!vm.routine || !["paused","running"].includes(vm.status);
     if(!live.hidden){
-      live.firstElementChild.textContent=vm.status==="paused"?"Pausa":vm.current?.type==="rest"?"Descanso":"En curso";
-      live.lastElementChild.textContent=free?"Libre":formatMMSS(vm.remainingSec);
+      const phase=vm.status==="paused"?"Pausa":vm.current?.type==="rest"?"Descanso":"En curso";
+      if(live.firstElementChild.textContent!==phase)live.firstElementChild.textContent=phase;
+      const clock=free?"Libre":vm.ready?"Listo":formatMMSS(vm.remainingSec);
+      if(live.lastElementChild.textContent!==clock)live.lastElementChild.textContent=clock;
       live.dataset.phase=vm.current?.type==="rest"?"rest":"work";
       live.title="Volver a "+vm.routine.name;
     }
@@ -759,6 +765,24 @@
       days[days.length - 1].recorded = key===todayKey || Number.isFinite(saved?.waterMl);
     }
 
+    const activeDays=days.filter(d=>d.waterMl>0 || d.habitsDone>0 || d.workouts>0);
+    const memory=$("lumi-memory");
+    memory.querySelector("strong").textContent="✦ Memorias de "+(state.companion.name||"Lumi");
+    const milestones=activeDays.map(d=>{
+      const marks=[];
+      if(d.workouts)marks.push(d.workouts===1?"una sesión":d.workouts+" sesiones");
+      if(d.habitsDone)marks.push(d.habitsDone===1?"un hábito":d.habitsDone+" hábitos");
+      if(d.waterMl)marks.push(d.waterMl+" ml de agua");
+      return d.date.toLocaleDateString("es",{weekday:"short",day:"numeric"})+" · "+marks.join(", ");
+    });
+    memory.querySelector("p").textContent=milestones.length
+      ? "Últimos siete días · "+milestones.length+(milestones.length===1?" día con registros":" días con registros")
+      : "Aquí recordaré tus hábitos, sesiones y registros de agua de los últimos siete días.";
+    let list=memory.querySelector("ul");
+    if(!list){list=document.createElement("ul");memory.append(list)}
+    list.replaceChildren(...milestones.reverse().map(text=>{
+      const li=document.createElement("li");li.textContent=text;return li;
+    }));
     const goalDays = days.filter((day) => day.recorded && day.waterMl >= (Number(day.waterGoalMl)||2000)).length;
     const habitsDone = days.reduce((total, day) => total + (Number(day.habitsDone) || 0), 0);
     const workouts = days.reduce((total, day) => total + (Number(day.workouts) || 0), 0);
@@ -1292,6 +1316,32 @@
       ? "Disponible estimado · " + totals[0] + " kcal · " + totals[1] + " g proteína · " +
         totals[2] + " g carbohidratos · " + totals[3] + " g grasa. Se excluyen los lotes caducados."
       : "Agrega un alimento para ver los nutrientes disponibles.";
+    const cook=$("stock-cook"),recipes=state.calories.recipes||[];
+    cook.replaceChildren();
+    const candidates=Expedition.readyRecipes(recipes,items,today).slice(0,2);
+    const suggestions=candidates.map(({recipe,expiry})=>({recipe,detail:expiry?"Usar pronto":"Disponible hoy"}));
+    if(!suggestions.length && available.length){
+      for(const recipe of recipes){
+        const {missing}=VitaInsights.capacity(recipe,items,today);
+        if(missing.length===1 && recipe.items.length>1){
+          suggestions.push({recipe,detail:"Falta "+missing[0]});
+          if(suggestions.length===2)break;
+        }
+      }
+    }
+    cook.hidden=!suggestions.length;
+    for(const {recipe,detail} of suggestions){
+      const button=document.createElement("button");
+      button.type="button";button.className="chip-btn";
+      button.textContent=recipe.name+" · "+detail+" →";
+      button.onclick=()=>{
+        document.querySelector('[data-food-view="recipes"]').click();
+        $("recipe-pick").value=recipe.id;
+        $("recipe-pick").dispatchEvent(new Event("change"));
+        $("recipe-pick").focus();
+      };
+      cook.append(button);
+    }
     renderStockRows();
     $("stock-min").value=state.calories.stockMin||500;
     const {shopping}=window.VitaInsights.inventory(items,today,+$("stock-min").value);
@@ -2095,9 +2145,14 @@
     const compOpts = { gift, element: starProfile()?.[0], species: comp.species || "sprout", accessory: comp.accessory || "none" };
     window.Lumina.orbit(info.current.level);
     $("dash-companion-svg").dataset.feeling=state.workoutsCompletedToday>0?"proud":state.sharedWorkout?.status==="running"?"focus":"relaxed";
-    $("dash-companion-svg").innerHTML = renderSvg(comp.xp, comp.palette, "dash", compOpts);
-
-    $("guide-avatar").innerHTML=renderSvg(comp.xp,comp.palette,"guide",compOpts);
+    // Preserve the live SVG and its animation when only counters change.
+    const appearance=JSON.stringify([info.current.level,comp.palette,compOpts]);
+    for(const [id,prefix] of [["dash-companion-svg","dash"],["guide-avatar","guide"],["main-companion-svg","main"]]){
+      const host=$(id);
+      if(host.dataset.appearance===appearance && host.firstElementChild)continue;
+      host.innerHTML=renderSvg(comp.xp,comp.palette,prefix,compOpts);
+      host.dataset.appearance=appearance;
+    }
     $("guide-name").textContent=comp.name+" · Tu guía";
     // Main Companion tab
     $("comp-name-heading").textContent = comp.name;
@@ -2110,7 +2165,7 @@
     $("star-reading").textContent = starProfile() ? "Personalidad de " + comp.name + " · " + starProfile()[1] : "Elige tu signo para descubrir la afinidad y la personalidad de tu compañero en el juego.";
     $("comp-mood-badge").textContent = getMood(state);
     $("comp-affection-label").textContent = `Cariño: ${comp.affection || 0}`;
-    $("main-companion-svg").innerHTML = renderSvg(comp.xp, comp.palette, "main", compOpts);
+
     $("comp-speech-bubble").textContent = `"${comp.lastMessage}"`;
     $("comp-xp-label").textContent = `${comp.xp} XP · ${comp.name}`;
     $("comp-next-level-label").textContent = info.next
@@ -2556,7 +2611,8 @@
     const pick = choices[0];
     const active = running && state.routines.find(r=>r.id===state.sharedWorkout.routineId);
     $("time-name").textContent = active ? active.name : pick?.routine.name || "Sin coincidencias";
-    $("next-title").textContent=$("time-name").textContent;
+    $("next-title").textContent=running?active?.name||"Volver a mi sesión":state.workoutsCompletedToday?"Explorar rutinas":$("time-name").textContent;
+    $("next-caption").textContent=running?(state.sharedWorkout.status==="paused"?"Sesión en pausa":"Sesión en curso"):state.workoutsCompletedToday?"Para otro día":"Entrenamiento sugerido";
     $("time-detail").textContent = active ? "Ya tienes una sesión en curso." : pick ?
       formatMMSS(pick.seconds) + " con descansos · " + pick.routine.level : "Prueba con más minutos u otro equipo.";
     const btn = $("time-open");
@@ -2622,6 +2678,8 @@
         $("mine").max=String(qty);
         const split=valid&&Number.isInteger(2*mine)&&mine>=0&&mine<=qty;
         const portion=n=>n+" porciones · ≈ "+Math.round(n*VitaInsights.serving(r).kcal)+" kcal";
+        const personal=split?VitaInsights.serving(r):null;
+        $("personal").textContent=split?"Tu parte por día · "+["prot","carbs","fat"].map((key,i)=>["proteínas","carbohidratos","grasas"][i]+" "+(personal[key]*mine).toFixed(1)+" g").join(" · "):"";
         $("division").textContent=split?"Tú · "+portion(mine)+" / Otra persona · "+portion(qty-mine):"Elige entre cero y el total en pasos de media porción.";
         for(const b of tray.children){
           b.setAttribute("aria-pressed",String(datesToAdd.has(b.dataset.date)));
@@ -2682,6 +2740,19 @@
       $("card").hidden=!r;
       if(r){
         const v=window.VitaInsights.serving(r);
+        const {count,missing}=VitaInsights.capacity(r,stock,today);
+        $("availability").textContent=count?"Despensa hoy · "+count+(count===1?" porción disponible":" porciones disponibles"):"Para una porción falta "+missing.join(", ");
+        const energy=[v.prot*4,v.carbs*4,v.fat*9];
+        $("meter").replaceChildren(...energy.map(n=>{
+          const bar=document.createElement("i");
+          bar.style.flex=String(n);return bar;
+        }));
+        $("meter").hidden=!energy.some(n=>n>0);
+        const sum=energy.reduce((a,b)=>a+b,0);
+        $("key").hidden=!sum;
+        if(sum)Array.from($("key").children).forEach((el,i)=>{
+          el.textContent=["Proteínas","Carbohidratos","Grasas"][i]+" "+Math.round(100*energy[i]/sum)+"%";
+        });
         $("macros").textContent=Math.round(v.kcal)+" kcal · P "+v.prot.toFixed(1)+" g · C "+v.carbs.toFixed(1)+" g · G "+v.fat.toFixed(1)+" g";
         $("list").replaceChildren();
         for(const x of r.items)line($("list"),x.name+" · "+(x.grams/r.serves).toFixed(1)+" g");
@@ -2776,25 +2847,44 @@
     return draw;
   }
   let drawKitchen;
+  function valleyGreeting(hour){
+    const status=state.sharedWorkout?.status;
+    if(status==="paused")return "Tu sesión está en pausa";
+    if(status==="running")return "Tu entrenamiento sigue en curso";
+    if(state.workoutsCompletedToday)return "¡Entrenamiento completado!";
+    const left=state.habits.filter(h=>!h.done).length;
+    if(state.habits.length && !left)return "¡Completaste tus hábitos!";
+    if(hour>=19 || hour<5)return "¿Cerramos el día?";
+    if(left===1)return "Te queda un hábito hoy";
+    if(state.water.goalMl>0 && state.water.currentMl>=state.water.goalMl)return "¡Alcanzaste tu meta de agua!";
+    return hour<12?"¿Planeamos tu mañana?":"¿Qué ruta elegimos?";
+  }
   function homeSummary(){
     const hour=new Date().getHours(), name=state.personalProfile?.name;
     $("salute").textContent=(hour<5?"Buenas noches":hour<12?"Buenos días":hour<19?"Buenas tardes":"Buenas noches")+(name?", "+name:"");
     const info=getStageInfo(state.companion.xp);
     $("asc-level").textContent="NV. "+info.current.level+"   ·   "+$("asc-badge").textContent;
     $("asc-name").textContent=state.companion.name;
+    const invite=$("lumi-invite");
+    invite.textContent=(state.companion.name||"Lumi")+" · "+valleyGreeting(hour);
+    invite.onclick=()=>$("asc-line").click();
     $("asc-xp").textContent=$("dash-comp-xp-text").textContent;
     $("asc-progress").value=info.progressPct;
     $("connection").textContent=window.VitaCloud?.syncLabel?.() || "En este dispositivo";
     $("my-avatar").textContent=state.personalProfile?.avatar || "🌱";
     Lumina.avatar();
     const values=[[state.water.currentMl,state.water.goalMl],[Number($("dash-cal-current").textContent),Number($("dash-cal-goal").textContent)],[state.habits.filter(h=>h.done).length,state.habits.length],[state.workoutsCompletedToday,null]];
+    const beds=document.querySelectorAll("#living-garden .garden-bed");
+    const blossoms=values[2][1]?Math.ceil(beds.length*values[2][0]/values[2][1]):0;
+    beds.forEach((bed,i)=>bed.classList.toggle("lit",i<blossoms));
+    $("garden-lights").classList.toggle("lit",values[3][0]>0);
+    $("garden-spring").classList.toggle("lit",values[0][0]>0);
     values.forEach(([v,total],i)=>{
       $("number-"+i).textContent=i===2?v+" / "+total:String(v);
-      $("ring-"+i).style.setProperty("--fill",total===null?(v?100:0):Math.min(100,100*v/(total||1))+"%");
+      $("ring-"+i).style.setProperty("--fill",(total===null?(v?100:0):total>0?Math.min(100,Math.max(0,100*v/total)):0)+"%");
       $("ring-"+i).parentNode.title=total===null?v+" sesiones completadas":v+" de "+total;
     });
-    $("next-title").textContent=$("time-name").textContent;
-    $("next-caption").textContent=["paused","running"].includes(state.sharedWorkout?.status)?"Sesión en curso":"Entrenamiento sugerido";
+
   }
 
   function renderAll() {
@@ -2907,10 +2997,69 @@
       "Estas medidas son opcionales y solo ayudan a crear estimaciones personalizadas de comida.",
       "Elige dónde guardar tu avance. La cuenta por correo es opcional."
     ];
+    const entry=window.VitaCloud?.isNexus?.() && !document.documentElement.dataset.localPilot;
+    const guestKey="vitaquest.entry.guest";
+    let returningGuest=false;
+    try{ returningGuest=localStorage.getItem(guestKey)==="yes"; }catch{}
+    function rememberGuest(){
+      if(entry && !window.VitaCloud.getUser())try{localStorage.setItem(guestKey,"yes")}catch{}
+    }
     let step = 0, introMode = true;
+    if(entry){
+      const storageStep=steps.pop();
+      storageStep.hidden=storageStep.disabled=true;
+      dlg.classList.add("entry-screen");
+      $("access-dialog").classList.add("entry-mail");
+      $("welcome-title").textContent="VitaQuest";
+      intro.querySelector(".welcome-kicker").textContent="TU AVENTURA DIARIA";
+      intro.querySelector("p").textContent="Entra con la misma cuenta para continuar tu aventura en cualquier dispositivo.";
+      $("enter-login").textContent="Continuar con correo";
+      $("enter-signup").textContent="Crear cuenta con correo";
+      const methods=$("alternative-login");
+      methods.querySelector("small").hidden=true;
+      methods.querySelector("span").hidden=true;
+      $("enter-login").before(methods);
+      const more=document.createElement("details");
+      more.className="entry-more";
+      const title=document.createElement("summary");
+      title.textContent="Guía y perfil local";
+      more.append(title,$("welcome-next"),intro.querySelector(".quick-tour"));
+      form.append(more);
+      const note=document.createElement("small");
+      note.className="entry-note";
+      note.textContent="El progreso de invitado se guarda solo aquí.";
+      $("welcome-skip").after(note);
+      const hint=document.createElement("p");
+      hint.id="entry-alert";hint.setAttribute("role","status");
+      intro.append(hint);
+      function refresh(){
+        if(!dlg.open || !introMode || window.VitaCloud.getUser())return;
+        hint.textContent=navigator.onLine?"":"Sin conexión. Puedes continuar como invitado.";
+        $("enter-login").disabled=!navigator.onLine;
+        $("enter-signup").disabled=!navigator.onLine;
+        methods.hidden=true;
+        if(navigator.onLine)$("access-dialog").dispatchEvent(new Event("identity:access"));
+      }
+      window.addEventListener("online",refresh);
+      window.addEventListener("offline",refresh);
+      dlg.addEventListener("entry:open",refresh);
+      dlg.addEventListener("entry:return",()=>{if(!dlg.open && !window.VitaCloud.getUser())open()});
+      $("access-dialog").addEventListener("close",()=>{
+        if(!window.VitaCloud.getUser() && !dlg.open)open();
+      });
+      $("backup-access").hidden=true;
+      $("profile-access").textContent="Volver a la portada";
+    }
     function showStep(index) {
       step = Math.max(0, Math.min(steps.length - 1, index));
       introMode = false;
+      if(entry){
+        const more=form.querySelector(".entry-more");
+        more.hidden=true;
+        $("welcome-skip").before($("welcome-next"));
+        form.querySelector(".entry-note").hidden=true;
+      }
+      if(entry)$("welcome-skip").textContent="Cancelar";
       intro.hidden = true; flow.hidden = false;
       steps.forEach((field,i) => {field.hidden = i !== step; field.disabled = i !== step;});
       $("welcome-step").textContent = "Paso " + (step+1) + " de " + steps.length;
@@ -2919,7 +3068,7 @@
       $("welcome-progress-fill").style.width = ((step+1)/steps.length*100) + "%";
       $("welcome-profile-title").textContent = ["Tu compañero","Tu bienestar","Tu aventura"][step];
       $("welcome-back").hidden = false;
-      $("welcome-next").textContent = step === steps.length - 1 ? "Guardar y empezar" : "Continuar";
+      $("welcome-next").textContent = step === steps.length - 1 ? (entry && state.welcomeSeen ? "Guardar cambios" : "Guardar y empezar") : "Continuar";
       (steps[step].querySelector("input:not([type=radio]),select") || steps[step].querySelector("input")).focus();
     }
     function showIntro() {
@@ -2928,7 +3077,16 @@
       $("welcome-back").hidden = true;
       $("welcome-next").textContent = "Crear perfil local";
       $("welcome-skip").textContent = "Continuar como invitado";
-      $("welcome-next").focus();
+      if(entry){
+        const more=form.querySelector(".entry-more");
+        more.hidden=more.open=false;
+        more.querySelector("summary").after($("welcome-next"));
+        form.querySelector(".entry-note").hidden=false;
+        dlg.dispatchEvent(new Event("entry:open"));
+        dlg.scrollTop=0;
+        $("welcome-title").tabIndex=-1;
+        $("welcome-title").focus({preventScroll:true});
+      }else $("welcome-next").focus();
     }
     function preview() {
       const sign = $("welcome-sign").value;
@@ -2956,8 +3114,16 @@
     form.elements.storage.forEach(radio => radio.onchange = updateStorageFields);
     $("welcome-sign").onchange = preview;
     $("edit-details").onclick = () => { $("close-profile").click(); open(); showStep(0); };
-    $("welcome-back").onclick = () => introMode ? showIntro() : step === 0 ? showIntro() : showStep(step - 1);
-    function skip() { state.welcomeSeen = true; saveState(state); dlg.close(); }
+    $("welcome-back").onclick = () => {
+      if(step>0)return showStep(step-1);
+      if(entry && window.VitaCloud.getUser())dlg.close();
+      else showIntro();
+    };
+    function skip() {
+      rememberGuest();
+      if(!state.welcomeSeen){state.welcomeSeen=true;saveState(state)}
+      dlg.close();
+    }
     $("welcome-skip").onclick = skip;
     const interest=$("tour-interest");
     trailPicker(interest,state.personalProfile?.goal);
@@ -2979,7 +3145,7 @@
     form.onsubmit = e => {
       e.preventDefault();
       const weightKg = $("welcome-weight").valueAsNumber || null, heightCm = $("welcome-height").valueAsNumber || null;
-      const sync = form.elements.storage.value === "email";
+      const sync = !entry && form.elements.storage.value === "email";
       state.personalProfile = {...state.personalProfile,name:$("welcome-name").value.trim(), weightKg, heightCm};
       state.companion.sign = $("welcome-sign").value;
       $("body-weight").value = weightKg ?? ""; $("body-height").value = heightCm ?? "";
@@ -2988,20 +3154,22 @@
         state.calories.bodyPlan = null;
         $("body-plan-result").textContent = "Medidas actualizadas. Vuelve a calcular tu plan.";
       }
+      if(!sync)rememberGuest();
       state.welcomeSeen = true; dlg.close(); persistAndRender();
       if(sync && !window.VitaCloud?.getUser()) {
-        $("backup-dialog").showModal();
+        if(!entry)$("backup-dialog").showModal();
         $("cloud-email").value = $("welcome-email").value.trim();
         window.VitaIdentity.access("login");
         $("cloud-status").textContent="Elige entrar o registrarte y solicita el código. El perfil local no se vinculará automáticamente.";
       }
     };
-    if(!window.VitaCloud?.getUser() && !state.welcomeSeen && !state.calories.bodyProfile && !state.routineSessions?.length && !location.hash.includes("access_token")) open();
+    if(!window.VitaCloud?.getUser() && (entry ? !returningGuest :
+        !state.welcomeSeen && !state.calories.bodyProfile && !state.routineSessions?.length && !location.hash.includes("access_token")))open();
   }
 
   function bindEvents() {
     Expedition.bind(()=>state);
-    Lumina.bind();
+    Lumina.bind(()=>state);
     $("stock-kind").onchange=renderStockRows;
     $("stock-clear").addEventListener("click",()=>{$("stock-kind").value="";renderStockRows()});
     const food=view=>()=>{
@@ -3048,6 +3216,11 @@
       ]],
       ["Lumi y misiones","Mascota, recompensas y juegos",[
         ["Hablar con Lumi",null,"guide-menu","ayuda guía"],
+        ["Primeros pasos",()=>$("walk").click(),null,"recorrido tutorial ayuda empezar"],
+        ["Santuario",()=>$("ce-home").click(),null,"árbol de la vida decorar casa evoluciones"],
+        ["Diario de aventuras",()=>$("ce-book").click(),null,"historial recuerdos"],
+        ["Visitar otro valle",()=>{pet("evolution")();reveal("post-office")},null,"postal regalo"],
+        ...($("lumi-pair")?[["Lumi Together",()=>{pet("evolution")();reveal("lumi-pair")},null,"pareja vincular reto despensa común compartida"]]:[]),
         ["Mi mascota y accesorios",pet("evolution"),null,"refugio evolución"],
         ["Misiones y logros",pet("missions"),"companion","recompensas"],
         ["Minijuegos",pet("games")]
@@ -3528,7 +3701,20 @@
       respond("Todavía no entiendo esa pregunta. Puedo guiarte por hábitos, agua, comidas, despensa, entrenamiento y misiones.");
     }
     $("spring-guide").onclick=()=>{$("asc-line").click();advise("agua")};
+    let affection=0;
+    $("guide-avatar").onclick=()=>{
+      const pet=$("guide-avatar");
+      const messages={
+        calm:["Me quedaría aquí un ratito.","Un respiro juntos. Gracias."],
+        explorer:["¡Una caricia antes de la aventura!","¿Exploramos el valle juntos?"],
+        friend:["¡Me encanta que estés aquí!","Ese mimo me alegró el día."]
+      };
+      const voice=messages[pet.dataset.character]||messages.friend;
+      $("guide-hello").textContent="♥ "+voice[affection++%voice.length];
+      pet.dataset.pose=affection%2?"cheer":"hello";
+    };
     $("guide-menu").onclick=$("asc-line").onclick=()=>{
+      $("guide-avatar").dataset.pose="hello";
       const prefs=preferences(),hour=new Date().getHours();
       $("guide-tone").value=prefs.tone||"warm";
       $("guide-memory").checked=!!prefs.memory;
@@ -3543,7 +3729,7 @@
       };
       if($("guide-tone").value==="warm"){
         const index=(new Date().getDate()+Math.floor(hour/6)+Number(state.workoutsCompletedToday||0))%3;
-        $("guide-hello").textContent=hello+" · "+(helloLines[personality]||helloLines.friend)[index];
+        $("guide-hello").textContent=hello+(state.personalProfile?.name?", "+state.personalProfile.name:"")+" · "+(helloLines[personality]||helloLines.friend)[index];
       }
       $("guide-name").textContent=(pet.name||"Lumi")+" · Tu guía";
       $("guide-avatar").dataset.character=personality;
@@ -3575,7 +3761,7 @@
     };
     for(const dialog of [atlas,quick]){
       dialog.addEventListener("click",event=>{
-        if(!event.target.closest(".pin,#reset-search,#pin-order,#recent-places")&&event.target.closest("button[type=button],button:not([type])")&&!event.target.closest("form"))dialog.close();
+        if(!event.target.closest(".pin,#reset-search,#pin-order,#recent-places,#walk-hide")&&event.target.closest("button[type=button],button:not([type])")&&!event.target.closest("form"))dialog.close();
       },true);
     }
     document.querySelectorAll("[data-place]").forEach(point=>{
@@ -4174,6 +4360,9 @@
     // Workout player
     $("workout-start-btn").addEventListener("click", () => workoutCtrl.start());
     $("workout-pause-btn").addEventListener("click", () => workoutCtrl.pause());
+    for(const b of $("rest-presets").querySelectorAll("button")){
+      b.onclick=()=>workoutCtrl.setRest(Number(b.dataset.seconds));
+    }
     $("less-rest").onclick=()=>workoutCtrl.adjustRest(-15);
     $("more-rest").onclick=()=>workoutCtrl.adjustRest(15);
     $("live-set").oninput=()=>{$("live-reference").textContent=""};
@@ -4642,9 +4831,16 @@
     });
     window.addEventListener("vitaquest:ranking-preference",e=>{state.leaderboard=e.detail;});
     window.addEventListener("vitaquest:cloud-session", renderAll);
-    window.addEventListener("vitaquest:realtime-status", renderAll);
-    window.addEventListener("online", renderAll);
-    window.addEventListener("offline", renderAll);
+    function refreshConnection(){
+      renderSyncHints();
+      $("connection").textContent=window.VitaCloud?.syncLabel?.() || "En este dispositivo";
+    }
+    window.addEventListener("vitaquest:realtime-status",refreshConnection);
+    window.addEventListener("online",()=>{
+      refreshConnection();
+      window.VitaLeaderboard?.refresh(state);
+    });
+    window.addEventListener("offline",refreshConnection);
     addBuilderExerciseRow("Sentadillas", 30);
     addBuilderExerciseRow("Plancha abdominal", 30);
     const routineToRestore = state.routines.find((routine) => routine.id === state.sharedWorkout?.routineId) || state.routines[0];

@@ -36,9 +36,10 @@
     </dialog>
     <dialog class="modal travel" id="walkthrough" aria-labelledby="walk-label">
 <form method="dialog"><b id="walk-label">Primeros pasos con Lumi</b><button aria-label="Salir del recorrido">×</button></form>
-<div class="walk-page"><small id="walk-step"></small><h2 id="walk-title" aria-live="polite"></h2><p id="walk-hint"></p>
+<div class="walk-page"><div id="walk-scene" aria-hidden="true"><span id="walk-lumi"></span></div>
+<progress id="walk-progress" aria-label="Avance del recorrido"></progress><small id="walk-step"></small><h2 id="walk-title" aria-live="polite"></h2><p id="walk-hint"></p>
 <button type="button" id="walk-open" class="btn btn-primary"></button>
-<button type="button" id="walk-back" class="chip-btn">Anterior</button> <button type="button" id="walk-next" class="chip-btn">Siguiente</button></div></dialog>
+<div class="walk-actions"><button type="button" id="walk-back" class="chip-btn">Anterior</button> <button type="button" id="walk-next" class="chip-btn">Siguiente</button></div></div></dialog>
 <dialog class="modal travel" id="copy-review" aria-label="Revisar diferencias"><form method="dialog" class="compare-form">
       <h2>Revisar diferencias</h2><p>Elige una versión por campo. Cancelar conserva ambas copias y pausa el envío.</p>
       <output id="resolution-count" aria-live="polite"></output><div id="copy-fields"></div><button class="btn btn-primary" value="apply">Aplicar selección</button>
@@ -56,6 +57,7 @@
         </div>
       </div>
 
+      <div id="walk-invite" hidden><button id="walk-start" type="button">✦ Primeros pasos con Lumi</button><button id="walk-hide" type="button" aria-label="Ocultar sugerencia de recorrido">×</button></div>
       <input type="search" id="find-place" placeholder="Buscar una función…" aria-label="Buscar una función" autocomplete="off">
       <div id="recent-places" hidden></div><p id="pin-hint" role="status"></p><div id="pin-order" hidden></div>
       <p id="no-place" role="status" hidden>Sin resultados. Prueba con agua, recetas o rutinas. <button type="button" id="reset-search">Ver todo</button></p>
@@ -120,7 +122,7 @@
       <section id="tab-dashboard" class="tab-panel active">
         <div class="dashboard-grid">
         <section class="asc-home">
-          <div class="asc-greeting"><button type="button" id="my-avatar" aria-label="Mi perfil"></button><div><small id="current-date-label"></small><h2 id="salute"></h2></div><span class="asc-streak">✦ <b id="streak-count"></b> <span id="streak-unit"></span></span></div>
+          <div class="asc-greeting"><button type="button" id="my-avatar" aria-label="Mi perfil"></button><div><small id="current-date-label"></small><h2 id="salute"></h2><button type="button" id="lumi-invite" aria-haspopup="dialog"></button></div><span class="asc-streak">✦ <b id="streak-count"></b> <span id="streak-unit"></span></span></div>
           <article class="valley" aria-label="Mapa del valle">
 <img class="terrain" src="icons/valley.webp" fetchpriority="high" width="1024" height="1536" alt="">
 <div id="vista" aria-hidden="true"></div><div class="river-light" aria-hidden="true"></div>
@@ -138,6 +140,19 @@
  <button type="button" id="follow" aria-expanded="false"><span aria-hidden="true">✧</span> Guíame</button>
  <button type="button" id="stop-way" aria-label="Cerrar ruta" hidden>×</button>
 </div>
+<svg id="living-garden" viewBox="0 0 360 360" preserveAspectRatio="none" aria-hidden="true">
+<defs>
+<g id="valley-bloom"><path d="M0 12Q0 4 -1 0M0 10Q-7 8 -7 4Q-2 4 0 10M0 9Q6 3 7 4Q6 8 0 9" stroke="#82c68c" fill="#61b899"/>
+<path d="M0 0C-13 -3 -4 -9 0 -2C0 -13 8 -7 2 -1C13 -4 9 5 2 2C9 10 -2 11 0 2C-7 10 -10 0 0 0" fill="currentColor"/><circle r="2" fill="#fff0a0"/></g>
+<g id="valley-lamp"><path d="M0 2v20" stroke="#64423d" stroke-width="3"/><circle r="13" fill="#ffb948" opacity=".24"/><path fill="#ffdf87" stroke="#a9753f" d="M-5 -6H5L3 5H-3Z"/><path fill="#874c48" d="M-7 -6L0 -12L7 -6Z"/><path stroke="white" d="M0 -4V2"/></g>
+</defs>
+<g class="garden-bed" color="#ff9db8"><use href="#valley-bloom" x="41" y="194"/><use href="#valley-bloom" x="53" y="206"/><use href="#valley-bloom" x="66" y="198"/></g>
+<g class="garden-bed" color="#cdb1ff"><use href="#valley-bloom" x="299" y="210"/><use href="#valley-bloom" x="314" y="199"/><use href="#valley-bloom" x="327" y="209"/></g>
+<g class="garden-bed" color="#ffdb78"><use href="#valley-bloom" x="110" y="221"/><use href="#valley-bloom" x="126" y="230"/><use href="#valley-bloom" x="246" y="227"/><use href="#valley-bloom" x="260" y="219"/></g>
+<g class="garden-bed" color="#fff0fb"><use href="#valley-bloom" x="74" y="215"/><use href="#valley-bloom" x="89" y="211"/><use href="#valley-bloom" x="280" y="213"/><use href="#valley-bloom" x="292" y="225"/></g>
+<g id="garden-lights"><use href="#valley-lamp" x="89" y="170"/><use href="#valley-lamp" x="271" y="170"/></g>
+<g id="garden-spring" fill="none" stroke="#8bf6ff"><ellipse cx="64" cy="166" rx="23" ry="6"/><ellipse cx="64" cy="165" rx="14" ry="3"/></g>
+</svg>
 <div class="motes" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
 <button class="place arena" data-place="workouts"><span>Entrenar</span></button>
 <button class="place inn" data-place="calories"><span>Nutrición</span></button>
@@ -161,8 +176,8 @@
 <nav id="valley-paths" aria-label="Destinos del valle" hidden></nav><div class="home-tools"><button type="button" id="explore" aria-haspopup="dialog"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 1l5 5-5 5-5-5zM6 9l5 5-5 5-5-5zm12 0 5 5-5 5-5-5zm-6 8 3 3-3 3-3-3z"/></svg> Todas las funciones <span aria-hidden="true">→</span></button>
           <button id="asc-line" type="button" aria-label="Hablar con Lumi">✦ Lumi</button></div>
           <nav id="shortcuts" aria-label="Favoritos" hidden></nav><div class="asc-head"><h2>Tu día</h2><button id="week-link" type="button">Mi semana →</button></div>
-          <div class="asc-trio"><button type="button" data-go-tab="habits"><span class="asc-ring" id="ring-0"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3C11 6 5 11 5 15a7 7 0 0 0 14 0C19 11 13 6 12 3Zm-3 12q0 2 2 3"/></svg></span><strong id="number-0"></strong><small>Agua · ml</small></button><button type="button" id="see-energy"><span class="asc-ring" id="ring-1"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V11M12 16Q3 16 3 7q9 0 9 9Zm0-5q0-8 9-8 0 9-9 8Z"/></svg></span><strong id="number-1"></strong><small>kcal</small></button><button type="button" id="see-habits"><span class="asc-ring" id="ring-2"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 6"/></svg></span><strong id="number-2"></strong><small>Hábitos</small></button>
-<button type="button" data-go-tab="workouts"><span class="asc-ring" id="ring-3"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v4m3-8v12m12-12v12m3-8v4M6 12h12"/></svg></span><strong id="number-3"></strong><small>Sesiones</small></button></div>
+          <div class="asc-trio"><button type="button" data-go-tab="habits"><span class="asc-ring" id="ring-0"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3C11 6 5 11 5 15a7 7 0 0 0 14 0C19 11 13 6 12 3Zm-3 12q0 2 2 3"/></svg></span><strong id="number-0"></strong><small>Agua · ml</small><svg class="day-land" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path d="M0 14Q15 3 32 14T67 14T100 14V30H0Z" opacity=".46"/><path d="M0 26Q16 13 40 22T79 20L100 14V30H0Z"/></svg></button><button type="button" id="see-energy"><span class="asc-ring" id="ring-1"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V11M12 16Q3 16 3 7q9 0 9 9Zm0-5q0-8 9-8 0 9-9 8Z"/></svg></span><strong id="number-1"></strong><small>kcal</small><svg class="day-land" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path d="M0 17L12 8L30 17L55 2L89 16L100 10V30H0Z" opacity=".46"/><path d="M0 26Q16 13 40 22T79 20L100 14V30H0Z"/></svg></button><button type="button" id="see-habits"><span class="asc-ring" id="ring-2"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 6"/></svg></span><strong id="number-2"></strong><small>Hábitos</small><svg class="day-land" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path d="M0 20Q20 -4 47 13Q80 28 100 6V30H0Z" opacity=".46"/><path d="M0 26Q16 13 40 22T79 20L100 14V30H0Z"/></svg></button>
+<button type="button" data-go-tab="workouts"><span class="asc-ring" id="ring-3"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v4m3-8v12m12-12v12m3-8v4M6 12h12"/></svg></span><strong id="number-3"></strong><small>Sesiones</small><svg class="day-land" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path d="M0 10L20 16L32 6L45 16L65 8L85 17L100 6V30H0Z" opacity=".46"/><path d="M0 26Q16 13 40 22T79 20L100 14V30H0Z"/></svg></button></div>
 
           <button id="suggested" type="button"><svg class="trail" viewBox="0 0 172 90" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
 <defs>
@@ -241,7 +256,7 @@
 <fieldset><legend>Tiempo disponible</legend><div class="time-segments"><label><input type="radio" name="time-budget" value="5" checked><span>5 min</span></label><label><input type="radio" name="time-budget" value="10" ><span>10 min</span></label><label><input type="radio" name="time-budget" value="20" ><span>20 min</span></label></div></fieldset>
 <label for="time-gear">Equipo disponible</label><select id="time-gear"><option value="none">Sin equipo</option><option value="chair">Silla</option><option value="mat">Colchoneta</option><option value="weights">Mancuernas</option></select></div>
 <div class="time-result"><div aria-live="polite"><h3 id="time-name"></h3><p id="time-detail"></p></div><button class="btn btn-primary" type="button" id="time-open">Ver rutina</button></div></article>
-          </details><details class="more" id="week"><summary>Mi semana</summary><article class="card weekly-progress-card">
+          </details><details class="more" id="week"><summary>Mi semana</summary><aside id="lumi-memory"><strong></strong><p></p></aside><article class="card weekly-progress-card">
             <button type="button" class="btn btn-secondary" id="trend-link">Explorar tendencias →</button>
           <div class="card-header">
             <div>
@@ -279,7 +294,7 @@
             <div class="progress-track lg"><div class="progress-fill progress-xp" id="rank-bar" style="width:0%"></div></div>
             <div class="xp-row"><span id="rank-progress-label">0 / 2</span><span id="rank-next-label">Siguiente: Bronce</span></div>
             <div class="rank-stats-grid">
-              <div class="rank-stat"><strong id="rank-active-days">0</strong><span>Días activos</span></div>
+              <div class="rank-stat"><strong id="rank-active-days">0</strong><span>Días de misión</span></div>
               <div class="rank-stat"><strong id="rank-workouts">0</strong><span>Rutinas</span></div>
               <div class="rank-stat"><strong id="rank-water-days">0</strong><span>Días con agua</span></div>
             </div>
@@ -758,14 +773,14 @@
             <span class="eyebrow">Mis recetas</span>
             <select id="recipe-pick" aria-label="Receta"></select>
             <strong id="recipe-macros"></strong><small>Estimación por porción según tus ingredientes. Comprueba la etiqueta.</small>
-            <div id="recipe-list"></div>
+            <div id="recipe-meter" aria-hidden="true"></div><div id="recipe-key"><span>Proteínas</span><span>Carbohidratos</span><span>Grasas</span></div><div id="recipe-availability"></div><div id="recipe-list"></div>
             <label>Registro de hoy<select id="recipe-meal"><option>Desayuno</option><option>Almuerzo</option><option>Cena</option><option>Snack</option></select></label>
             <label class="consume-option"><input id="recipe-consume" type="checkbox"> Descontar ingredientes de la despensa</label>
             <button class="btn btn-primary" id="recipe-log" type="button">Registrar una porción</button>
             <small>Planificar no cambia las existencias. Para descontarlas al registrar, marca la casilla anterior.</small>
             <div class="premium-pair"><label>Día<select id="recipe-date"></select></label><label>Porciones<input id="recipe-qty" type="number" min="1" max="30" value="1" inputmode="numeric"></label></div>
             <small>Repetir en otros días · porciones por día</small>
-<details class="more"><summary>Repartir entre dos</summary><label>Porciones por día para ti<input type="number" id="recipe-mine" min="0" step="0.5" value="1"></label><p id="recipe-division" aria-live="polite"></p><small>Estimación por día. No registra comidas ni cambia el plan de otra persona.</small></details>
+<details class="more"><summary>Repartir entre dos</summary><label>Porciones por día para ti<input type="number" id="recipe-mine" min="0" step="0.5" value="1"></label><p id="recipe-division" aria-live="polite"></p><small id="recipe-personal"></small><small>Estimación por día. No registra comidas ni cambia el plan de otra persona.</small></details>
 <div id="recipe-days"></div><p id="recipe-forecast" aria-live="polite"></p>
 <button type="button" class="btn btn-secondary" id="recipe-plan">Añadir al plan</button>
             <button type="button" class="btn btn-ghost" id="recipe-remove">Eliminar receta</button>
@@ -816,7 +831,7 @@
           </form>
           </details>
           <label class="find">Buscar en mi despensa<input type="search" id="stock-query" placeholder="Nombre del producto"></label>
-          <div id="shelves"></div><button id="stock-priority" type="button" class="chip-btn" hidden></button>
+          <div id="shelves"></div><div id="stock-cook" hidden></div><button id="stock-priority" type="button" class="chip-btn" hidden></button>
           <div class="stock-tools">
             <label>Mostrar<select id="stock-view"><option value="all">Todos</option><option value="soon">Hoy a +7 días</option><option value="expired">Caducados</option><option value="empty">Agotados</option><option value="usable">Disponibles</option></select></label>
             <label>Orden<select id="stock-order"><option value="original">Registro</option><option value="date">Caducidad</option><option value="name">Nombre</option><option value="qty">Cantidad ↑</option></select></label>
@@ -922,7 +937,7 @@
 <label>kg<input type="number" inputmode="decimal" min="0" max="1000" step="0.01" id="live-kg"></label>
 <label>RIR<input type="number" inputmode="numeric" min="0" max="10" step="1" id="live-rir"></label>
 <small id="live-reference"></small></fieldset>
-<small id="ce-recovery" hidden></small><div id="rest-tools" hidden><button type="button" id="less-rest">−15 s</button><button type="button" id="more-rest">+15 s</button></div>
+<small id="ce-recovery" hidden></small><div id="rest-tools" hidden><div id="rest-presets"><div id="rest-readout"><strong id="rest-left"></strong><small>Ajustar desde ahora</small></div><button type="button" data-seconds="60">1 min</button><button type="button" data-seconds="90">90 s</button><button type="button" data-seconds="120">2 min</button><button type="button" data-seconds="180">3 min</button></div><button type="button" id="less-rest">−15 s</button><button type="button" id="more-rest">+15 s</button></div>
             <div class="timer-controls">
                 <button id="workout-start-btn" class="btn btn-primary" type="button" disabled>▶ Iniciar</button>
                 <button id="workout-pause-btn" class="btn btn-secondary" type="button" disabled>Pausar</button>
@@ -1088,11 +1103,17 @@
 #tg-content .tg-friends svg{width:44%;height:auto}
 #tg-content details summary{padding:14px 0;cursor:pointer}
 #tg-content details input{max-width:100%}
+#lumi-pair .tg-mission{padding:15px;border-radius:18px;background:linear-gradient(135deg,#252142,#3b3056);color:#fff6ee;line-height:1.45}
+.tg-mission strong{color:#ffdf97}
+.tg-mission .tg-row span{text-align:center;padding:6px 2px;border-radius:14px;background:#ffffff16}
+.tg-mission small{color:#ded4ef}
+#lumi-pair .tg-mission button.tg-light{color:white;background:#ffffff1f}
 </style>
 <details class="more" id="post-office">
 <summary>✦ Visita otro valle</summary>
 <p>Intercambia una postal por mensaje. Incluye especie, paisaje, regalo, misión y un identificador aleatorio. No vincula cuentas ni comprueba la identidad del remitente.</p>
 <div id="post-view" aria-hidden="true"></div>
+<section id="post-duo" hidden><strong></strong><p></p><button type="button" class="chip-btn" id="post-finish">Marcar en este dispositivo</button><small>Solo durante esta visita. El otro jugador decide cuándo terminar.</small></section>
 <label>Regalo decorativo<select id="post-gift"><option>Flor de luna</option><option>Estrella dorada</option><option>Hoja de jade</option></select></label>
 <label>Misión compartida<select id="post-quest"><option>Compartir una receta favorita</option><option>Tomar un descanso juntos</option><option>Elegir una actividad para mañana</option></select></label>
 <button type="button" class="btn btn-secondary" id="post-new">Preparar invitación</button>
@@ -1276,7 +1297,7 @@
 
   <!-- Appearance / Style Modal -->
   <dialog id="guide" class="modal travel" aria-label="Hablar con Lumi">
-    <form method="dialog"><span id="guide-avatar" data-pose="hello" aria-hidden="true"></span><b id="guide-name">Lumi · Tu guía</b><button aria-label="Cerrar">×</button></form>
+    <form method="dialog"><button type="button" id="guide-avatar" data-pose="hello" aria-label="Acariciar a mi compañero"></button><b id="guide-name">Lumi · Tu guía</b><button aria-label="Cerrar">×</button></form>
     <button type="button" id="it-open">✧ Plan de hoy</button><button type="button" class="chip-btn" id="walk">✦ Descubre el valle</button><small id="guide-hello"></small><button type="button" id="guide-alert" class="chip-btn" hidden></button>
     <p role="status" id="advice"></p>
     <form id="portion-review"></form><button class="btn btn-primary" id="guide-go"></button>
@@ -1383,24 +1404,22 @@
     <div class="card-header"><h2 id="identity-title">Mi perfil</h2><button id="close-profile" class="btn btn-ghost" aria-label="Cerrar perfil">✕</button></div>
     <div class="passport"><div class="portrait"><span id="profile-face"></span><b id="rank-medal"></b></div><div><strong id="profile-name"></strong>
       <p id="profile-goal"></p><small id="profile-level"></small><progress id="hero-xp" max="100" aria-label="Progreso de Lumi"></progress><small id="hero-next"></small></div></div>
-    <div class="hero-stats"><span><b id="hero-days"></b>Días de misión</span><span><b id="hero-awards"></b>Insignias de Lumi</span><span><b id="hero-points"></b>Puntos</span></div>
-    <details class="more" id="journey-record"><summary>Evolución y calendario</summary>
-      <ol id="level-tree"></ol><div class="month-nav"><button id="month-back" aria-label="Mes anterior">‹</button><h3 id="month-title" aria-live="polite"></h3><button id="month-next" aria-label="Mes siguiente">›</button></div><div class="month-grid" aria-hidden="true"><span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span></div><div class="month-grid" id="month-days"></div><p id="day-sessions" role="status"></p>
+    <div class="hero-stats"><span><b id="hero-days"></b>Días de misión</span><span><b id="hero-awards"></b>Insignias</span><span><b id="hero-points"></b>Puntos</span></div>
+    <details id="pending-choice" hidden>
+      <summary>Revisar copia pendiente</summary>
+      <small id="choice-owner"></small>
+      <p id="choice-copy"></p>
+      <button type="button" id="choice-send" class="btn btn-primary" hidden>Subir mi copia local</button>
+      <button type="button" id="choice-restore" class="btn btn-secondary" hidden>Usar la copia de la nube</button>
+      <button type="button" id="choice-later" class="btn btn-ghost">Decidir más tarde</button>
     </details>
     <h3><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21c0-9 16-9 16 0M8 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0"/></svg>Cuenta</h3>
-    <small id="client-edition">VitaQuest QA · web 91</small><strong id="identity-account"></strong>
-    <details class="more" id="versions"><summary>Versión y recuperación</summary>
-      <strong id="edition-platform"></strong>
-      <p id="edition-help"></p>
-      <button type="button" class="chip-btn" id="edition-check" hidden>Buscar versión web</button>
-      <output id="edition-result" role="status"></output>
-      <p id="edition-session"></p>
-      <button type="button" class="chip-btn" id="edition-copy">Abrir respaldos</button>
-    </details>
+    <strong id="identity-account"></strong>
     <p id="profile-status" role="status"></p>
+    <div class="profile-list">
     <section id="sync-card" aria-label="Sincronización del perfil" hidden>
-      <div><strong id="sync-label"></strong><small id="sync-live" role="status"></small><small id="sync-date"></small><small id="sync-queue"></small><small id="sync-revision"></small>
-      <details class="sync-explain"><summary>Comparar con otro dispositivo</summary>
+      <div><strong id="sync-label"></strong><small id="sync-live" role="status"></small>
+      <details class="sync-explain"><summary>Detalles y comparación</summary><small id="sync-date"></small><small id="sync-queue"></small><small id="sync-revision"></small>
       <div class="probe-tools"><button type="button" id="probe-only" class="chip-btn">Comprobar conexión</button><button id="probe-diff" class="chip-btn" type="button">Revisar diferencias</button></div>
       <p id="probe-result" role="status"></p><small id="pending-topics"></small>
       <details><summary>Seguimiento de cambios locales</summary><ol id="queue-lines"></ol></details><strong id="pair-proof"></strong><p id="pair-step"></p>
@@ -1410,23 +1429,25 @@
       <button type="button" id="sync-now" class="btn btn-secondary">Sincronizar ahora</button>
     </section>
     <button class="btn btn-secondary" id="profile-access">Iniciar sesión o crear cuenta</button>
-    <button type="button" id="profile-security" class="btn btn-secondary" hidden>Seguridad y sesiones</button>
-    <button id="profile-logout" class="btn btn-ghost">Cerrar sesión</button>
+    <button type="button" id="profile-security" class="profile-row btn btn-secondary" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6ZM8 12l3 3 5-6"/></svg>Seguridad y sesiones</button>
+    <button id="profile-backup" class="profile-row btn btn-secondary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18a4 4 0 0 1 0-8 7 7 0 0 1 14-1 5 5 0 0 1 0 10 M12 22V10m-4 4 4-4 4 4"/></svg>Copias de seguridad</button>
+    <small>Exporta e importa archivos JSON privados.</small>
+    </div>
     <h3><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h5m6 0h5M4 16h8m5 0h3M9 8a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M12 16a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0"/></svg>Personalización</h3>
-    <details class="more" id="wardrobe"><summary>Retrato y equipamiento</summary>
-      <div id="hero-preview"></div>
-      <label><input type="checkbox" id="hero-enable"> Usar retrato de aventura</label>
-      <div class="wardrobe-grid"><label>Piel<select id="hero-skin"><option>Marfil</option><option>Miel</option><option>Cobre</option><option>Ébano</option></select></label><label>Cabello<select id="hero-hair"><option>Noche</option><option>Castaño</option><option>Trigo</option><option>Lila</option><option>Jade</option></select></label><label>Peinado<select id="hero-cut"><option>Flequillo</option><option>Corto</option><option>Largo</option></select></label><label>Capa<select id="hero-coat"><option>Violeta</option><option>Bosque</option><option>Frambuesa</option><option>Azul</option><option>Canela</option></select></label><label>Accesorio<select id="hero-gear"><option>Ninguno</option><option>Corona</option><option>Gafas</option><option>Flor</option></select></label></div><small id="hero-note">Guardado en este dispositivo. Tu avatar original se conserva.</small></details>
-    <details class="more" id="edit-personal"><summary>Identidad, objetivos y preferencias</summary>
+    <div class="profile-list">
+    <details class="more" id="edit-personal"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l4 4M4 20l5-1L21 7l-4-4L5 15z"/></svg>Editar perfil y objetivos</summary>
       <form id="identity-form" class="identity-stack">
       <label>Avatar<select id="identity-avatar"><option>🌱</option><option>🐉</option><option>🌙</option><option>🦊</option><option>🪷</option><option>⚡</option></select></label>
       <label>Nombre o apodo<input id="identity-name" maxlength="30"></label>
       <label>Mi objetivo<input id="identity-goal" maxlength="80" placeholder="Ej. Caminar tres días a la semana"></label>
+      <h4>Lumi</h4>
       <label>Nombre de Lumi<input id="lumi-name" maxlength="20" placeholder="Lumi"></label>
       <label>Color de Lumi<select id="lumi-color"></select></label>
+      <h4>Sonido y accesibilidad</h4>
       <label><input type="checkbox" id="identity-sound"> Sonidos</label>
       <label><input type="checkbox" id="identity-haptic"> Vibración en hitos (si está disponible)</label>
       <label><input type="checkbox" id="identity-motion"> Animaciones · según el sistema</label>
+      <h4>Valle y recordatorios</h4>
       <label>Personalidad de Lumi<select id="pet-style"><option value="friend">Cercana</option><option value="explorer">Exploradora</option><option value="calm">Serena</option></select></label>
       <label>Luz del valle<select id="world-time"><option value="">Según la hora local</option><option value="dawn">Amanecer</option><option value="day">Día</option><option value="sunset">Atardecer</option><option value="night">Noche</option></select></label>
       <label><input type="checkbox" id="quiet-valley"> Valle despejado · accesos debajo del paisaje</label>
@@ -1435,20 +1456,38 @@
       <button class="btn btn-primary">Guardar perfil</button>
     </form>
     </details>
-    <button class="btn btn-secondary" id="profile-theme">Personalizar tema</button>
-    <label><input type="checkbox" id="density">Vista compacta en este dispositivo</label>
+    <button class="profile-row btn btn-secondary" id="profile-theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c4 0-3-6 4-6 8 0 6-12-4-12M7 12h.5M10 7h.5m4 1h.5"/></svg>Tema y colores</button>
+    <details class="more" id="wardrobe"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4l-6 3 3 6 2-1v9h10v-9l2 1 3-6-6-3a4 4 0 0 1-8 0Z"/></svg>Retrato y equipamiento</summary>
+      <div id="hero-preview"></div>
+      <label><input type="checkbox" id="hero-enable"> Usar retrato de aventura</label>
+      <div class="wardrobe-grid"><label>Piel<select id="hero-skin"><option>Marfil</option><option>Miel</option><option>Cobre</option><option>Ébano</option></select></label><label>Cabello<select id="hero-hair"><option>Noche</option><option>Castaño</option><option>Trigo</option><option>Lila</option><option>Jade</option></select></label><label>Peinado<select id="hero-cut"><option>Flequillo</option><option>Corto</option><option>Largo</option></select></label><label>Capa<select id="hero-coat"><option>Violeta</option><option>Bosque</option><option>Frambuesa</option><option>Azul</option><option>Canela</option></select></label><label>Accesorio<select id="hero-gear"><option>Ninguno</option><option>Corona</option><option>Gafas</option><option>Flor</option></select></label></div><small id="hero-note">Guardado en este dispositivo. Tu avatar original se conserva.</small></details>
+    <label><input type="checkbox" id="density">Vista compacta</label>
     <small id="density-status" role="status"></small>
-    <h3><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>Bienestar</h3>
-    <button id="edit-details" class="btn btn-secondary">Medidas y afinidad</button>
-    <button id="profile-notify" class="btn btn-ghost">Permitir notificaciones del sistema</button>
-    <span role="status" id="notification-result"></span>
-    <h3><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6q0 5-8 9-8-4-8-9V6Zm-3 9 2 2 4-5"/></svg>Datos y privacidad</h3>
-    <button id="profile-backup" class="btn btn-secondary">Exportar o importar JSON</button>
-    <small>Guarda tu copia en un lugar privado. El archivo contiene datos personales.</small>
+    </div>
+    <h3><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>Bienestar y progreso</h3>
+    <div class="profile-list">
+    <button id="edit-details" class="profile-row btn btn-secondary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20 3 11a5 5 0 0 1 9-5 5 5 0 0 1 9 5Z"/></svg>Medidas y afinidad</button>
+    <details class="more" id="journey-record"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v15H3ZM7 3v5m10-5v5M3 11h18"/></svg>Evolución y calendario</summary>
+      <ol id="level-tree"></ol><div class="month-nav"><button id="month-back" aria-label="Mes anterior">‹</button><h3 id="month-title" aria-live="polite"></h3><button id="month-next" aria-label="Mes siguiente">›</button></div><div class="month-grid" aria-hidden="true"><span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span></div><div class="month-grid" id="month-days"></div><p id="day-sessions" role="status"></p>
+    </details>
+<details class="more"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM8 15l-1 7 5-3 5 3-1-7"/></svg>Recompensas</summary><ol id="reward-log"></ol></details>
+    </div>
     <h3><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5zM10 16h4"/></svg>Aplicación</h3>
-    <button id="open-updates" type="button" class="btn btn-secondary">Ajustes · Actualizaciones</button>
+    <div class="profile-list">
+    <button id="open-updates" type="button" class="profile-row btn btn-secondary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14-3l2 2m0-5v5h-5m5 7a8 8 0 0 1-14 3l-2-2m0 5v-5h5"/></svg>Actualizaciones</button>
+    <button id="profile-notify" class="profile-row btn btn-ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11a7 7 0 0 1 14 0v3l2 3H3l2-3zM10 20h4"/></svg>Permitir notificaciones</button>
+    <span role="status" id="notification-result"></span>
+    <details class="more" id="versions"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5m0-9v.2"/></svg>Versión y recuperación</summary><small id="client-edition">VitaQuest QA · Aetheria V · web 97</small>
+      <strong id="edition-platform"></strong>
+      <p id="edition-help"></p>
+      <button type="button" class="chip-btn" id="edition-check" hidden>Buscar versión web</button>
+      <output id="edition-result" role="status"></output>
+      <p id="edition-session"></p>
+      <button type="button" class="chip-btn" id="edition-copy">Abrir respaldos</button>
+    </details>
     <button type="button" class="btn btn-secondary" id="install-app-btn">Instalar app</button>
-    <h3>Historial de recompensas</h3><ol id="reward-log"></ol>
+    </div>
+    <button id="profile-logout" class="btn btn-ghost">Cerrar sesión aquí</button>
   </div>
 </section>
 <dialog id="appearance-dialog" class="modal">
@@ -1556,10 +1595,12 @@
 <dialog id="weather-room" class="modal travel" aria-labelledby="weather-title">
 <form method="dialog"><h2 id="weather-title">Tu rincón del valle</h2><button aria-label="Cerrar">×</button></form>
 <p id="weather-status" role="status"></p>
+<label><input type="checkbox" id="garden-choice" checked> Mostrar el progreso en el valle</label>
+<p id="garden-note">Cada día los hábitos hacen florecer el camino, el agua ilumina el manantial y una sesión enciende los faroles.</p>
 <label>Paisaje<select id="weather-choice"><option value="">Según el mes</option><option value="bloom">Floración</option><option value="sun">Verano</option><option value="amber">Otoño</option><option value="snow">Invierno</option><option value="rain">Lluvia suave</option><option value="clear">Despejado</option></select></label>
 <p class="muted">El clima es imaginario. Se guarda para este perfil en este dispositivo.</p>
 <form method="dialog"><button class="btn btn-primary">Volver al valle</button></form></dialog>
-<dialog id="tech" aria-labelledby="tech-name"><form method="dialog"><button aria-label="Cerrar">×</button></form><small>TÉCNICA · DOS POSICIONES</small><h2 id="tech-name"></h2><p id="tech-area"></p><div id="tech-motion" hidden></div><div id="poses"></div><p id="tech-tip"></p><button type="button" id="tech-play">Ver movimiento</button><button type="button" id="alternate">Alternar posición</button></dialog>
+<dialog id="tech" aria-labelledby="tech-name"><form method="dialog"><button aria-label="Cerrar">×</button></form><small>TÉCNICA · DOS POSICIONES</small><h2 id="tech-name"></h2><p id="tech-area"></p><div id="tech-motion" hidden></div><div id="poses"></div><p id="tech-tip"></p><p id="tech-avoid"></p><div id="tech-controls" hidden><button type="button" id="tech-pause">Pausar</button><button type="button" id="tech-slow" aria-pressed="false">Cámara lenta</button></div><button type="button" id="tech-play">Ver movimiento</button><button type="button" id="alternate">Alternar posición</button></dialog>
 <dialog id="cel" aria-labelledby="ce-title">
 <form method="dialog"><h2 id="ce-title"></h2><button aria-label="Cerrar">×</button></form>
 <section id="ce-room">
@@ -1574,6 +1615,22 @@
 <g id="ce-gems" transform="translate(269 153)" fill="#b6a1ff" stroke="#fbddff"><path d="M0 0l-23-29 9-8 14 13 8-34 12 17-9 38 17-16 4 12-12 9Z"/><path d="M0 0l8-58"/></g>
 </svg></button>
 <p id="ce-talk" role="status"></p>
+<section id="ce-grove">
+<svg viewBox="0 0 146 152" aria-hidden="true">
+<defs><linearGradient id="leaf-glow" x2="0" y2="1"><stop stop-color="#bcffce"/><stop offset="1" stop-color="#33928e"/></linearGradient>
+<g id="leaf-cloud"><path d="M-30 3Q-35 -10 -20 -11Q-14 -29 0 -19Q17 -27 21 -9Q39 -5 28 8Q15 22 0 14Q-22 22 -30 3" fill="url(#leaf-glow)"/><path d="M-23 -6Q-12 -18 1 -12M8 -15Q15 -15 16 -9" fill="none" stroke="#e1ffcf" stroke-width="3" stroke-linecap="round"/></g></defs>
+<circle cx="72" cy="68" r="58" fill="#9883eb" opacity=".15" stroke="#fee7b8"/>
+<ellipse cx="73" cy="132" rx="59" ry="11" fill="#100e2a"/><ellipse cx="73" cy="127" rx="52" ry="10" fill="#568478"/>
+<g id="ce-trunk"><path d="M44 131Q72 122 66 87L37 60 68 78 74 40 81 82 107 64 83 92Q76 123 103 130Q78 125 74 134L68 127Z" fill="#bc7659" stroke="#693d45" stroke-width="3"/><path d="M59 126Q78 112 72 83" stroke="#ffd498" stroke-width="3" fill="none"/>
+<use href="#leaf-cloud" x="72" y="51"/><g data-growth="2"><use href="#leaf-cloud" x="41" y="66"/><use href="#leaf-cloud" x="104" y="65"/></g>
+<g data-growth="3"><use href="#leaf-cloud" x="53" y="44"/><use href="#leaf-cloud" x="92" y="43"/></g>
+<use data-growth="4" href="#leaf-cloud" x="73" y="29"/>
+<path data-growth="5" fill="#ffa9ca" d="M36 58l4 6 7 2-7 2-4 7-3-7-7-2 7-2zm47-30 4 7 7 2-7 3-4 6-3-6-7-3 7-2z"/>
+<g data-growth="6" fill="#ffe396"><circle cx="105" cy="61" r="6"/><circle cx="50" cy="39" r="5"/><circle cx="61" cy="74" r="5"/></g>
+<path data-growth="7" fill="#fff3a1" d="M72 1l5 10 11 2-8 8 2 11-10-5-10 5 2-11-8-8 11-2z"/></g></svg>
+<div><small>ÁRBOL DE LA VIDA</small><strong id="ce-level"></strong><progress id="ce-growth" max="100" aria-label="Progreso de evolución"></progress><span id="ce-goal"></span></div></section>
+<details id="ce-evo"><summary>Explorar evoluciones</summary>
+<label>Etapa<select id="ce-phase"></select></label><div id="ce-preview" aria-hidden="true"></div><p id="ce-story"></p></details>
 <label>Iluminación<select id="ce-light"><option>Según la hora</option><option>Amanecer</option><option>Luz de luna</option></select></label>
 <label>Decoración<select id="ce-deco"><option>Jardín de cristal</option><option>Helecho</option><option>Cristales</option><option>Despejado</option></select></label>
 <small>Se guarda en este dispositivo para este perfil.</small>

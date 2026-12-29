@@ -206,16 +206,21 @@
     load();
     global.addEventListener("vitaquest:profile-selected",load);
   }
-  function tour(){
+  function tour(read){
     const pages=[
-      ["Tu mapa","Desde Todas las funciones puedes buscar un destino o explorar cada zona del valle.","Ver destinos","explore"],
+      ["Tu mapa","Toca un lugar del valle para entrar. En Menú puedes buscar una función y fijarla como favorita.","Ver destinos","explore"],
       ["Tu despensa","Añade alimentos y revisa los lotes que vencen pronto. Registrar una compra y consumirla son acciones distintas.","Abrir despensa","direct-stock"],
-      ["A tu ritmo","Consulta las rutinas antes de empezar. También puedes pedirme «15 minutos sin equipo».","Ver rutinas","today-workout"]
+      ["A tu ritmo","En fuerza tú terminas cada serie y el reloj mide el descanso. En los circuitos el reloj marca los cambios.","Ver rutinas","today-workout"],
+      ["Un registro rápido","Con Registrar puedes anotar agua, comida o un hábito. Abrir el menú no cambia tu progreso.","Ver opciones","log-now"],
+      ["El hogar de Lumi","En Santuario puedes decorar el refugio y explorar las siete evoluciones. El árbol crece con la experiencia de tu mascota.","Ir al santuario","ce-home"]
     ];
     const dialog=$("walkthrough");
     let i=0;
     function draw(){
       const [title,hint,label]=pages[i];
+      $("walk-progress").max=pages.length;
+      $("walk-progress").value=i+1;
+      $("walk-scene").dataset.stop=String(i);
       $("walk-title").textContent=title;
       $("walk-step").textContent=(i+1)+" de "+pages.length;
       $("walk-hint").textContent=hint;
@@ -223,9 +228,23 @@
       $("walk-back").disabled=i===0;
       $("walk-next").textContent=i===pages.length-1?"Terminar":"Siguiente";
     }
-    $("walk").onclick=()=>{
-      $("walk").closest("dialog").close();
-      i=0;draw();dialog.showModal();
+    const invite=$("walk-invite"),key=()=>"vq.walk.v2."+global.VitaStore.localScope();
+    function restore(){
+      try{invite.hidden=localStorage.getItem(key())==="seen"}catch{invite.hidden=false}
+    }
+    function dismiss(){
+      invite.hidden=true;
+      try{localStorage.setItem(key(),"seen")}catch{}
+    }
+    restore();
+    global.addEventListener("vitaquest:profile-selected",()=>{dialog.close();restore()});
+    $("walk-hide").onclick=()=>{dismiss();$("find-place").focus()};
+    $("walk-start").onclick=$("walk").onclick=()=>{
+      dismiss();
+      $("guide").close();$("atlas").close();
+      const c=read().companion;
+      $("walk-lumi").innerHTML=global.VitaCompanion.renderSvg(c.xp,c.palette,"walk",{species:c.species,accessory:c.accessory});
+      i=0;draw();dialog.showModal();dialog.scrollTop=0;
     };
     $("walk-open").onclick=()=>{dialog.close();$(pages[i][3]).click()};
     $("walk-back").onclick=()=>{if(i>0)i--;draw()};
@@ -293,7 +312,15 @@
         layer.append(dot);
       }
     }
+    const garden=$("garden-choice");
+    garden.onchange=()=>{
+      $("living-garden").classList.toggle("concealed",!garden.checked);
+      try{localStorage.setItem(key()+":garden",garden.checked?"on":"off")}
+      catch{$("weather-status").textContent+=" · solo esta sesión"}
+    };
     function restore(){
+      try{garden.checked=localStorage.getItem(key()+":garden")!=="off"}catch{garden.checked=true}
+      $("living-garden").classList.toggle("concealed",!garden.checked);
       try{pick.value=localStorage.getItem(key())||""}catch{pick.value=""}
       if(pick.selectedIndex<0)pick.value="";
       paint();
@@ -307,8 +334,8 @@
     global.addEventListener("vitaquest:profile-selected",restore);
     document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!pick.value)paint()});
   }
-  function bind(){
-    tour();
+  function bind(read){
+    tour(read);
     wardrobe();
     muscles();
     for(const [,name] of foods)$("stock-kind").add(new Option(name,name));

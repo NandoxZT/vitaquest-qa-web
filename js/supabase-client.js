@@ -51,7 +51,7 @@
     if(method!=="POST"||url.pathname!=="/rest/v1/rpc/vitaquest_qa_pair"||url.search||!pairReady())return false;
     try{
       const body=JSON.parse(options.body);
-      return body.actor===currentUser.id && ["read","rotate","invite","accept","leave","save","gift","need","bought"].includes(body.cmd.op);
+      return body.actor===currentUser.id && ["read","rotate","invite","accept","leave","save","gift","need","bought","mission","receive"].includes(body.cmd.op);
     }catch{return false}
   }
   global.vqPairRequest=async cmd=>{
@@ -379,6 +379,46 @@
   let applyingRemote = false;
 
   let checkedAt=null, localError=false;
+  // An explicit choice applies only to the two snapshots actually reviewed.
+  let pendingChoice=null;
+  function renderChoice(){
+    const panel=document.getElementById("pending-choice");
+    if(!panel)return;
+    const active=pendingChoice && currentUser && pendingChoice.owner===currentUser;
+    panel.hidden=!active;
+    const link=document.getElementById("connection");
+    if(link?.setAttribute){
+      if(active){
+        link.setAttribute("role","button");
+        link.tabIndex=0;
+        link.onclick=()=>{
+          if(!pendingChoice || pendingChoice.owner!==currentUser)return;
+          document.getElementById("open-profile").click();
+          panel.open=true;
+          panel.querySelector("summary").focus();
+        };
+        link.onkeydown=e=>{
+          if(e.key==="Enter" || e.key===" "){e.preventDefault();link.click()}
+        };
+      }else{
+        link.onclick=link.onkeydown=null;
+        link.removeAttribute("tabindex");
+        link.removeAttribute("role");
+      }
+    }
+    const owner=document.getElementById("choice-owner");
+    if(owner)owner.textContent=active ? currentUser.email || "Cuenta actual" : "";
+    if(!active){panel.open=false;return}
+    const {remote,canSend,areas}=pendingChoice;
+    document.getElementById("choice-copy").textContent=remote?
+      "Las copias difieren en "+areas+". Al usar la nube se guardará primero un respaldo local.":
+      "Esta cuenta aún no tiene una copia en la nube. Puedes subir el progreso de este dispositivo o conservarlo aquí.";
+    for(const id of ["choice-send","choice-restore"]){
+      const btn=document.getElementById(id);
+      btn.hidden=id==="choice-send"?!canSend:!remote;
+      btn.disabled=loading || writing || !onlineSession() || localError;
+    }
+  }
   function syncLabel(){
     if(localError)return "Sin guardar";
     if(!navigator.onLine)return dirty?"Pendiente · sin red":"Sin conexión";
@@ -386,6 +426,7 @@
     if(readOnly)return "Nube · solo lectura";
     if(unconfirmed)return writing?"Guardando…":"Sin confirmar";
     if(loading)return "Comprobando…";
+    if(pendingChoice?.owner===currentUser)return "Revisar copia";
     if(base===undefined)return "Sincronización en pausa";
     if(dirty)return "Pendiente";
     return base===null?"Cuenta lista":"Sincronizado";
@@ -456,12 +497,13 @@
     const label=syncLabel(),card=document.getElementById("sync-card");
     document.getElementById("connection").textContent=label;
     card.hidden=!currentUser;
+    renderChoice();
     diagnostics();
     const revision=document.getElementById("sync-revision");
     if(revision)revision.textContent=currentUser&&base&&validRevision(base)?
       "Revisión de nube · "+new Date(base).toISOString().replace("T"," ").replace("Z"," UTC"):"";
     if(!currentUser)return;
-    document.getElementById("sync-label").textContent=label;
+    document.getElementById("sync-label").textContent=pendingChoice?"Copia pendiente":label;
     const queue=document.getElementById("sync-queue");
     if(queue){
       let text;
@@ -509,7 +551,9 @@
     node.dataset.kind = kind;
     for(const id of ["access-status","profile-status"]){
       const target=document.getElementById(id);
-      if(target) target.textContent=message;
+      if(!target)continue;
+      target.textContent=message;
+      if(id==="profile-status")target.toggleAttribute?.("data-important",kind==="warning" || (kind==="pending" && base===undefined));
     }
   };
 
@@ -517,7 +561,7 @@
     const form = document.getElementById("cloud-login-form");
     const controls = document.getElementById("cloud-account-controls");
     const link=document.getElementById("backup-access");
-    if(link) link.hidden=Boolean(user);
+    if(link) link.hidden=nexus || Boolean(user);
     const email = document.getElementById("cloud-user-email");
     if (form) form.classList.toggle("hidden", Boolean(user));
     document.getElementById("cloud-code-form")?.classList.toggle("hidden", Boolean(user));
@@ -874,6 +918,17 @@
     const confirmed=receipt && incoming && revisionKey(next)===revisionKey(receipt.updated_at) &&
       stableStringify(receipt.snapshot)===stableStringify(data.state);
     const resume = dirty && previous !== undefined && previous === next;
+    const decision=approval?.choice;
+    if(nexus){
+      pendingChoice=null;
+      renderChoice();
+      if(decision && (decision.owner!==user || decision.epoch!==networkEpoch ||
+          decision.local!==stableStringify(local) || decision.revision!==next ||
+          decision.source!==stableStringify(data?.state??null) ||
+          decision.marker!==localStorage.getItem(marker(user)) || checkPending)){
+        return status("Una copia cambió. Pulsa Sincronizar ahora para revisar los datos actuales.","warning");
+      }
+    }
     let common;
     try { common = JSON.parse(localStorage.getItem(anchor(user))); } catch {}
     if(queued?.localOnly){
@@ -911,8 +966,9 @@
       }
       if(result.stockConflict)return status("Revisa la despensa. Los consumos del mismo lote no cuadran. Ambas copias se conservan.","warning");
       if (result.conflicts.length) {
-        const paused = () => status("Conflicto pendiente. Exporta la copia local y vuelve a conectar para resolver.", "warning");
+        const paused = () => status("Se conservan ambas copias. Vuelve a pulsar Sincronizar ahora para revisar las diferencias.", "warning");
         if(!nexus||result.conflicts.length>12||!document.getElementById("copy-review")?.showModal)return paused();
+        if(approval!=="link")return status("Hay diferencias por resolver. En Mi perfil pulsa Sincronizar ahora.","warning");
         const entries=[],revision=saveRevision;
         global.VitaMerge.reconcile(common.state,local,incoming,(path,a,b)=>{entries.push([path,a,b]);return a});
         loading=true;
@@ -933,6 +989,19 @@
       dirty = result.needsWrite;
     } else if (same) dirty = false;
     else if (resume) dirty = true;
+    else if (nexus) {
+      const canSend=!incoming || (!!queued && !queued.localOnly && queued.base===next);
+      if(decision && approval.action==="send" && canSend)dirty=true;
+      else if(decision && approval.action==="restore" && incoming){
+        try{protectLocal(user,local);applyRemoteState(incoming)}
+        catch{return status("No se pudo proteger la copia local. Se conservan ambas.","warning")}
+      }else{
+        pendingChoice={owner:user,epoch:networkEpoch,revision:next,marker:localStorage.getItem(marker(user)),
+          local:stableStringify(local),source:stableStringify(data?.state??null),
+          remote:!!incoming,canSend,areas:incoming?changedAreas(local,incoming).join(", "):""};
+        return status("Tus datos siguen aquí. Revisa la copia pendiente en Mi perfil.","pending");
+      }
+    }
     else if (queued && !queued.localOnly && queued.base === next && window.confirm("Hay cambios pendientes. ¿Subir la copia de este dispositivo a tu cuenta?")) dirty = true;
     else if (incoming && window.confirm("Las copias difieren. ¿Reemplazar los datos locales con la nube? Cancelar conserva ambas y cierra la sesión local.")) {
       try {
@@ -1018,9 +1087,13 @@
     clearTimeout(expiryTimer);
     expiresAt=session?.expires_at == null ? Infinity : Number(session.expires_at)*1000;
     const user = session?.user?.id && expiresAt>Date.now() ? session.user : null;
-    if(user) checkExpiry();
+    if(user){
+      checkExpiry();
+      if(nexus)try{localStorage.removeItem("vitaquest.entry.guest")}catch{}
+    }
     const nextId = user ? user.id : null;
     if (selected && (currentUser?.id ?? null) === nextId) return;
+    pendingChoice=null;
     clearTimeout(saveTimer);
     base = undefined;
     ++channelGeneration;
@@ -1074,9 +1147,8 @@
     if(!nexus || !el("security-center"))return;
     const center=el("security-center"), msg=el("security-message");
     center.hidden=false;
-    const signInOnly=el("enter-signup").hidden;
-    if(signInOnly)el("profile-access").textContent="Iniciar sesión";
-    if(signInOnly)el("backup-access").textContent="Entrar con mi cuenta";
+
+    el("profile-access").textContent="Volver a la portada";
     el("cloud-signout-btn").textContent="Cerrar sesión aquí";
     let busy=false, google=false, passkey=false;
     const supported=nativeApp || [pagesReturn,linuxReturn].includes(redirectUri);
@@ -1095,7 +1167,7 @@
       el("login-google").hidden=!google;
       el("login-passkey").hidden=!passkey;
       el("register-passkey").hidden=!passkey;
-      el("alternative-login").hidden=!(google || passkey);
+      el("alternative-login").hidden=!navigator.onLine || !(google || passkey);
     }
     el("access-dialog").addEventListener("identity:access",()=>{if(!currentUser)void providers()});
     center.ontoggle=async()=>{
@@ -1120,7 +1192,11 @@
     async function run(button,task){
       if(busy || leaving)return;
       const owner=currentUser;
-      const say=t=>{if(owner)msg.textContent=t;else status(t,"warning")};
+      const say=t=>{
+        if(owner)msg.textContent=t;
+        else if(el("entry-alert") && el("welcome").open)el("entry-alert").textContent=t;
+        else status(t,"warning");
+      };
       if(!navigator.onLine)return say("Conéctate a internet para continuar.");
       busy=true;button.disabled=true;
       try{await task(owner,say)}
@@ -1297,6 +1373,15 @@
       const manual=()=>loadCloudState(currentUser,null,"link");
       document.getElementById("cloud-refresh-sync").onclick=manual;
       document.getElementById("sync-now").onclick=manual;
+      for(const action of ["send","restore"]){
+        const button=document.getElementById("choice-"+action);
+        if(button)button.onclick=()=>{
+          if(!pendingChoice || pendingChoice.owner!==currentUser || button.hidden)return;
+          void loadCloudState(currentUser,null,{choice:pendingChoice,action});
+        };
+      }
+      const later=document.getElementById("choice-later");
+      if(later)later.onclick=()=>{document.getElementById("pending-choice").open=false};
       for(const id of ["probe-only","probe-diff"]){
         const btn=document.getElementById(id);if(btn)btn.onclick=()=>inspectCloud(id==="probe-diff");
       }

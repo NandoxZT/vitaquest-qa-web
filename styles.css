@@ -3947,3 +3947,259 @@ html[data-skin] #access-dialog .identity-stack {
 #access-dialog #access-copy {font-size:.9375rem}
 html[data-skin] #access-dialog[open]::backdrop {background:var(--bg)}
 html[data-skin] #access-dialog[open] {background:var(--bg)}
+
+/* Perfil */
+#identity-profile .profile-page{gap:0;max-width:38rem}
+#identity-profile .passport{
+  background:linear-gradient(100deg,#101229f5,#15132ec9 65%,#12162b99),url("icons/valley.webp") center 56%/cover;
+  padding:16px;gap:12px;border-radius:18px
+}
+#identity-profile .passport :is(p,strong,small){color:white;line-height:1.4}
+#identity-profile #hero-xp{width:100%;height:6px;margin:6px 0 0;accent-color:#86e5d0}
+#identity-profile .hero-stats{margin:12px 0 0;gap:0;font-size:.78rem}
+#identity-profile .hero-stats span+span{border-inline-start:var(--edge)}
+#identity-profile .hero-stats b{font-size:1rem}
+#identity-profile .profile-page>h3{margin:20px 0 8px;letter-spacing:.06em;font-size:.78rem}
+#identity-account{font-size:.95rem}
+#profile-status{margin:4px 0 10px;color:var(--muted);line-height:1.4}
+.profile-list{background:var(--bg-elev);border-radius:16px;padding-inline:14px;min-width:0}
+.profile-list>details.more{padding:0;margin:0;background:none;border:none;box-shadow:none}
+#identity-profile .profile-list>:is(.btn,label):not([hidden]),#identity-profile .profile-list>details>summary{
+  display:flex;align-items:center;justify-content:flex-start;gap:12px;
+  min-height:50px;text-align:left;color:var(--text);font-size:.9375rem;line-height:1.35;
+  font-weight:540;background:none;box-shadow:none;padding:8px 0;border:0;border-radius:0;white-space:normal
+}
+#identity-profile .profile-list>details>summary{list-style:none;cursor:pointer}
+.profile-list summary::-webkit-details-marker{display:none}
+#identity-profile .profile-list>:is(details,.btn,label):not(:first-child):not([hidden]){border-top:1px solid color-mix(in srgb,var(--text) 10%,transparent)}
+.profile-list :is(summary,.profile-row)>svg{width:20px;height:20px;flex:none;stroke:var(--primary);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#identity-profile .profile-list>button::after,#identity-profile .profile-list>details>summary::after{
+  content:"";flex:none;width:7px;height:7px;border:solid var(--muted);border-width:1.5px 1.5px 0 0;transform:rotate(45deg);margin-inline: auto 4px
+}
+#identity-profile .profile-list>details[open]>summary::after{transform:rotate(135deg)}
+#identity-profile .profile-list>details[open]{padding-bottom:12px}
+#identity-profile .profile-list>small:not(:empty){display:block;font-size:.8rem;color:var(--muted);padding:0 0 12px}
+#identity-profile .profile-list>label input{width:20px;height:20px;accent-color:var(--primary)}
+#identity-profile #sync-card{border:none}
+#identity-profile #sync-card>div{min-width:0}
+#identity-profile #sync-card:has(.sync-explain[open])>div{flex-basis:100%}
+#identity-profile #profile-logout{margin-top:12px;color:var(--text)}
+#pending-choice{margin-top:14px;background:color-mix(in srgb,var(--primary) 12%,var(--bg-elev));padding-inline:14px;border-radius:14px}
+#pending-choice summary{padding:14px 0;cursor:pointer;font-weight:650}
+#pending-choice p{margin:0 0 10px;line-height:1.45}
+#pending-choice button{margin-bottom:8px}
+#identity-profile #identity-form h4{font-size:.9rem;margin:6px 0 0;color:var(--primary)}
+#identity-profile #identity-form label:has(input[type="checkbox"]){display:flex;align-items:center;gap:12px;min-height:44px}
+#identity-profile #identity-form input[type="checkbox"]{flex:none;margin:0}
+#identity-profile #identity-account{margin-bottom:8px}
+#identity-profile #choice-owner{display:block;margin-bottom:8px;color:var(--muted);overflow-wrap:anywhere}
+#identity-profile:has(#pending-choice:not([hidden])) #profile-status{display:none}
+#identity-profile:has(#sync-card:not([hidden])) #profile-status:not([data-important]){display:none}
+#identity-profile .profile-list>details>summary::before{content:none}
+#connection[role=button]{cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+
+/* Horizon · portada y acceso en una superficie independiente. */
+html[data-skin] dialog.modal:is(#welcome.entry-screen,#access-dialog.entry-mail)[open] {
+  inset:0; margin:0; padding:0; width:100%; max-width:none;
+  height:100%; height:100dvh; max-height:none; border:0; border-radius:0;
+  background:var(--bg); color:var(--text); box-shadow:none; animation:none!important;transform:none!important;
+}
+html[data-skin] dialog:is(.entry-screen,.entry-mail)::backdrop {background:var(--bg)}
+body:has(dialog:is(.entry-screen,.entry-mail)[open]){overflow:hidden}
+html[data-skin] .entry-screen #welcome-form,html[data-skin] #access-dialog.entry-mail .identity-stack{
+  width:min(100%,30rem); max-width:100%; margin:auto; min-height:100%; overflow:visible;
+  display:grid;align-content:center;gap:12px;
+  padding:calc(var(--safe-t) + 20px) max(22px,var(--safe-r)) calc(var(--safe-b) + 20px) max(22px,var(--safe-l));
+  border:0;box-shadow:none;background:none
+}
+html[data-skin] #welcome.entry-screen:has(#welcome-intro:not([hidden]))::before{
+  content:"";position:absolute;inset:0 0 auto;height:45dvh;z-index:-1;pointer-events:none;
+  background:linear-gradient(0deg,var(--bg) 0%,transparent 80%),url('icons/valley.webp') center 40%/cover no-repeat
+}
+html[data-skin] #welcome.entry-screen:has(#welcome-intro:not([hidden])) #welcome-form{
+  padding-top:calc(var(--safe-t) + clamp(80px,23dvh,230px));text-align:center;
+}
+#welcome.entry-screen #welcome-intro{display:flex;flex-direction:column;align-items:center;gap:10px}
+#welcome.entry-screen #welcome-intro .lumi-seal{
+  margin:0 auto 4px; width:clamp(76px,12dvh,108px);height:auto;
+  filter:drop-shadow(0 4px 14px #10062677)
+}
+#welcome.entry-screen .welcome-kicker{display:none}
+#welcome.entry-screen #welcome-title{margin:0;font-size:2rem;letter-spacing:-.045em;line-height:1.15;color:var(--text);outline:0}
+#welcome.entry-screen #welcome-intro>p{font-size:.95rem;line-height:1.45;margin:0 0 8px;max-width:34ch;color:var(--text)}
+#welcome.entry-screen #alternative-login{width:100%;margin:4px 0 0}
+#welcome.entry-screen #welcome-intro button,#welcome.entry-screen .welcome-actions button{
+  min-height:50px;margin:0;display:flex;align-items:center;justify-content:center;gap:10px;border-radius:16px;font-size:.95rem
+}
+#welcome.entry-screen #login-google{background:#fff;color:#202124;border:1px solid #c9cbd1;box-shadow:0 2px 7px #15153210}
+#welcome.entry-screen #login-google:before{content:"G";font:bold 1.3rem system-ui;color:#245bb8}
+#welcome.entry-screen .welcome-actions {position:static;background:none;margin:0;padding:0;gap:4px}
+#welcome.entry-screen #welcome-skip{color:var(--text);background:none;border:0;box-shadow:none}
+#welcome.entry-screen .entry-note{font-size:.8rem;color:var(--muted)}
+#welcome.entry-screen .entry-more{border-top:1px solid var(--card-border);margin-top:8px}
+#welcome.entry-screen .entry-more>summary{padding:15px 0;color:var(--muted);font-size:.875rem;cursor:pointer}
+#welcome.entry-screen .entry-more button{width:100%}
+#welcome.entry-screen #entry-alert:empty{display:none}
+html[data-skin] #access-dialog.entry-mail #access-back{width:fit-content;justify-self:start}
+@media(orientation:landscape) and (max-height:520px){
+  html[data-skin] #welcome.entry-screen:has(#welcome-intro:not([hidden]))::before{display:none}
+  html[data-skin] #welcome.entry-screen:has(#welcome-intro:not([hidden])) #welcome-form{padding-top:calc(var(--safe-t) + 12px)}
+}
+
+/* Horizon · saludo y paso entre portada, valle y perfil */
+#tab-dashboard #lumi-invite{
+ display:block;text-align:left;padding:3px 0;margin:0;min-height:30px;
+ background:transparent;border:0;box-shadow:none;color:var(--primary);
+ font-size:.82rem;font-weight:600;line-height:1.35;overflow-wrap:anywhere
+}
+#lumi-invite::before{content:"✦ ";color:currentColor}
+#lumi-invite::after{content:" ›"}
+@keyframes lumi-greet{
+ 0%,100%{opacity:0;transform:rotate(0)}
+ 20%,58%,85%{opacity:1;transform:rotate(33deg)}
+ 40%,72%{opacity:1;transform:rotate(9deg)}
+}
+@keyframes lumi-arrive{
+ 0%{transform:translateY(0)}
+ 34%{transform:translateY(-7px)}
+ 61%{transform:translateY(1px)}
+ 80%{transform:translateY(-2px)}
+}
+@keyframes horizon-open{
+ from{opacity:.55;transform:translateY(7px)}
+ to{opacity:1;transform:translateY(0)}
+}
+@media(prefers-reduced-motion:no-preference){
+ html[data-motion=system]:not(.still-world) body:not(:has(:is(#welcome,#access-dialog)[open])) #tab-dashboard.active .valley:not([data-way]) #dash-companion-svg .wave{
+  display:block;opacity:0;animation:lumi-greet 1.45s .2s ease-in-out
+ }
+ html[data-motion=system]:not(.still-world) body:not(:has(:is(#welcome,#access-dialog)[open])) #tab-dashboard.active .valley:not([data-way]) #dash-companion-svg{
+  animation:lumi-arrive .65s ease-out
+ }
+ html[data-motion=system]:not(.still-world) :is(#identity-profile:not([hidden]),#welcome[open] #welcome-intro:not([hidden]),#access-dialog[open] .identity-stack,#guide[open] #guide-avatar){
+  animation:horizon-open .22s ease-out
+ }
+}
+
+/* Aetheria */
+#living-garden{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}
+#living-garden>g{opacity:0}
+#living-garden>g.lit{opacity:1}
+#garden-lights,#garden-spring{filter:drop-shadow(0 0 4px currentColor)}
+#garden-spring{color:#7bfaff}
+#garden-lights{color:#ffb642}
+#guide #guide-avatar{position:relative;width:58px;height:58px;border:0;padding:0;border-radius:50%;cursor:pointer}
+#guide-avatar::after{content:"♥";position:absolute;right:0;bottom:0;color:#fca6c8;background:#402541;border-radius:50%;font-size:14px;line-height:20px;width:20px}
+#guide-avatar[data-pose=cheer]::after{color:#fff;background:#bc3462}
+#lumi-memory{background:linear-gradient(125deg,#272140,#432d58);color:#fff6ec;padding:18px;border-radius:18px;margin:12px 0}
+#lumi-memory strong{color:#ffe4a3;overflow-wrap:anywhere}
+#lumi-memory p{font-size:.9rem;margin:6px 0;color:#e3daf8}
+#lumi-memory ul{list-style:none;margin:0;padding:0}
+#lumi-memory li{padding:8px 0;border-top:1px solid #ffffff24;font-size:.85rem}
+#tab-dashboard .asc-trio{gap:7px;background:none;box-shadow:none;padding:0}
+#tab-dashboard .asc-trio button{
+ --hue:#48cbd6;overflow:hidden;isolation:isolate;border-radius:17px;
+ background:linear-gradient(150deg,color-mix(in srgb,var(--hue) 17%,var(--card)),var(--card) 82%);
+ box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--hue) 26%,transparent);
+ padding:9px 1px 17px;gap:4px
+}
+#tab-dashboard .asc-trio button:nth-child(2){--hue:#b396ff}
+#tab-dashboard .asc-trio button:nth-child(3){--hue:#fcae69}
+#tab-dashboard .asc-trio button:nth-child(4){--hue:#72ce99}
+#tab-dashboard .asc-trio button+button::before{display:none}
+#tab-dashboard .day-land{position:absolute;inset:auto 0 0;width:100%;height:19px;z-index:-1;fill:var(--hue);opacity:.45;pointer-events:none}
+#tab-dashboard .asc-trio .asc-ring{--ink:color-mix(in srgb,var(--hue) 67%,var(--text));width:40px;height:40px}
+#tab-dashboard .asc-trio small{font-size:clamp(.69rem,3vw,.8rem);color:var(--text)}
+@media(max-width:360px){#tab-dashboard .asc-trio{gap:4px}}
+@media(prefers-reduced-motion:no-preference){
+ html[data-motion=system]:not(.still-world) #living-garden>g{transition:opacity .6s}
+ html[data-motion=system]:not(.still-world) #garden-spring.lit{animation:spring-glow 3s ease-in-out infinite alternate}
+ html[data-motion=system]:not(.still-world) #guide-avatar[data-pose=cheer]::after{animation:heart-rise .7s ease-out}
+}
+@keyframes spring-glow{to{opacity:.4}}
+@keyframes heart-rise{50%{transform:translateY(-13px) scale(1.35)}}
+body:has(dialog[open],#identity-profile:not([hidden])) .valley *{animation-play-state:paused!important}
+#living-garden.concealed{display:none}
+#weather-room #garden-note{color:var(--muted);font-size:.84rem;line-height:1.45}
+
+/* Aetheria · santuario y visitas */
+#ce-grove{display:grid;grid-template-columns:39% 1fr;align-items:center;background:radial-gradient(ellipse at 15% 80%,#3e5665,transparent 60%),linear-gradient(135deg,#282143,#413457);border-radius:19px;color:#fff6ef;padding:6px 13px 6px 4px;gap:8px}
+#ce-grove svg{width:100%;max-height:144px}
+#ce-grove div{min-width:0;padding:8px 0}
+#ce-grove small{font-size:.67rem;letter-spacing:.09em;color:#f6d594}
+#ce-level{display:block;line-height:1.25;margin:4px 0}
+#ce-growth{width:100%;height:8px;accent-color:#89edcb}
+#ce-goal{display:block;font-size:.8rem;color:#e6dff7}
+#ce-evo{margin:4px 0 14px;border-bottom:1px solid var(--card-border)}
+#ce-evo summary{padding:14px 0;cursor:pointer;color:var(--primary);font-weight:650}
+#cel #ce-phase{width:100%}
+#ce-preview{display:grid;place-items:center;background:radial-gradient(ellipse closest-side,#ac9df655,transparent)}
+#ce-preview svg{width:146px;height:146px}
+#ce-story{font-size:.87rem;line-height:1.5;margin:8px 0 16px}
+#post-view.visiting{grid-template-columns:repeat(2,minmax(0,1fr))}
+#post-view.visiting svg{width:100%;max-width:150px}
+#post-view.visiting span{grid-column:1/-1}
+#post-view.visiting b{right:50%;transform:translateX(50%)}
+#post-duo:not([hidden]){display:grid;gap:10px;background:var(--wash);padding:14px;border-radius:16px;margin:10px 0}
+#post-duo p{margin:0}
+#post-finish[aria-pressed=true]{color:var(--primary)}
+
+/* Aetheria · práctica y cocina */
+#rest-presets{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#rest-presets small{grid-column:1/-1;text-align:center;color:var(--muted)}
+#rest-tools #rest-presets button{padding:4px;font-size:.82rem;font-weight:700}
+#tech-controls:not([hidden]){display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+#tech-controls button{flex:1}
+#tech #tech-slow[aria-pressed=true]{background:var(--primary);color:var(--game-ink)}
+#tech #tech-avoid{border-left:3px solid #e8aa67;background:var(--wash);padding:9px 12px;border-radius:6px 12px 12px 6px;font-size:.86rem}
+#recipe-meter:not([hidden]){display:flex;gap:2px;border-radius:12px;overflow:hidden;height:9px;margin:10px 0}
+#recipe-meter i{background:#38b7ad}
+#recipe-meter i:nth-child(2){background:#ac89ed}
+#recipe-meter i:last-child{background:#efac53}
+#recipe-personal,#recipe-availability{display:block;font-size:.88rem;line-height:1.5;padding:10px 12px;background:var(--wash);border-radius:13px;margin:8px 0;overflow-wrap:anywhere}
+#recipe-personal:empty{display:none}
+#stock-cook:not([hidden]){display:grid;gap:6px;margin:8px 0 14px}
+#stock-cook button{white-space:normal;overflow-wrap:anywhere;text-align:left;height:auto;min-height:46px}
+#rest-readout{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0}
+#rest-left{color:var(--cyan);font-size:1.55rem;font-variant-numeric:tabular-nums}
+#recipe-key:not([hidden]){display:flex;flex-wrap:wrap;gap:5px 12px;font-size:.78rem}
+#recipe-key span::before{content:"";display:inline-block;border-radius:50%;width:8px;height:8px;margin-right:5px;background:#38b7ad}
+#recipe-key span:nth-child(2)::before{background:#ac89ed}
+#recipe-key span:last-child::before{background:#efac53}
+
+/* Aetheria V · recorrido opcional */
+#walk-invite:not([hidden]):not(.searching){display:flex;align-items:center;background:var(--wash);margin:8px 0;border-radius:16px;overflow:hidden}
+#walk-invite.searching,#walk-invite[hidden]{display:none}
+#atlas #walk-invite button{min-height:46px;padding:8px 12px;border:none;color:var(--primary);font:650 .92rem system-ui;background:none}
+#atlas #walk-start{flex:1;text-align:left}
+#atlas #walk-invite #walk-hide{font-size:1.3rem;min-width:46px}
+#walkthrough{width:min(94vw,430px);padding:0;overflow:auto}
+#walkthrough .walk-page{padding:14px 18px 20px}
+#walk-scene{position:relative;display:grid;place-items:end center;height:clamp(105px,22dvh,184px);border-radius:17px;overflow:hidden;background:linear-gradient(0deg,#130e3899,transparent 60%),url(icons/valley.webp) center 41%/cover}
+#walk-scene[data-stop="1"]{background-position:85% 28%}
+#walk-scene[data-stop="2"]{background-position:15% 25%}
+#walk-scene[data-stop="3"]{background-position:10% 73%}
+#walk-scene[data-stop="4"]{background-position:80% 65%}
+#walk-lumi{height:100%;width:min(48%,150px);min-height:0;filter:drop-shadow(0 5px 6px #110f40a6)}
+#walk-lumi svg{display:block;width:100%;height:100%}
+#walk-progress{display:block;width:100%;height:7px;accent-color:var(--primary);margin:13px 0 5px}
+#walk-step{font-weight:700;color:var(--primary)}
+#walk-hint{color:var(--muted);margin:6px 0;font-size:.96rem}
+#walkthrough .walk-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#walkthrough .walk-actions button{min-height:46px;margin:0}
+#walkthrough .walk-actions button:disabled{opacity:.5}
+@media(max-height:500px){#walk-scene{display:none}}
+@media(prefers-reduced-motion:no-preference){
+ html[data-motion=system]:not(.still-world) #walk-scene{transition:background-position .4s ease-out}
+}
+#walkthrough>form{padding:8px 10px 0 18px;gap:6px}
+#walkthrough #walk-label{font-size:1rem;line-height:1.3}
+#walk-progress{appearance:none;border:none;border-radius:8px;overflow:hidden;background:var(--wash)}
+#walk-progress::-webkit-progress-bar{background:var(--wash)}
+#walk-progress::-webkit-progress-value{background:var(--primary);border-radius:8px}
+#walk-progress::-moz-progress-bar{background:var(--primary);border-radius:8px}
+@keyframes sheet-enter{from{transform:translateY(6px)}to{transform:translateY(0)}}
+@media(prefers-reduced-motion:no-preference){
+ html[data-motion=system]:not(.still-world) dialog.modal[open]:not(.entry-screen,.entry-mail){animation:sheet-enter .16s ease-out}
+}
+#atlas #walk-invite button:focus-visible,#walkthrough button:focus-visible{outline:2px solid var(--primary);outline-offset:-3px}

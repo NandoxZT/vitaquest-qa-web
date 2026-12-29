@@ -43,7 +43,8 @@
       signup?"Crea una aventura independiente. El perfil de invitado se conserva aparte.":
       "Vuelve a tu aventura con tu cuenta de siempre.";
     $("cloud-login-form").hidden=otp;
-    if(!otp)$("access-dialog").dispatchEvent(new Event("identity:access"));
+    if(!otp && !$("welcome").classList.contains("entry-screen"))$("access-dialog").dispatchEvent(new Event("identity:access"));
+    if($("welcome").classList.contains("entry-screen") && $("welcome").open)$("welcome").close();
     $("cloud-code-form").hidden=!otp;
     $("access-switch").hidden=true;
     $("access-resume").hidden=otp;
@@ -65,7 +66,12 @@
     $("access-switch").onclick=()=>access($("cloud-mode").value==="login"?"signup":"login");
     $("access-dialog").onclose=()=>{ $("cloud-code").value=""; };
     $("access-back").onclick=()=>$("cloud-code-form").hidden ? $("access-dialog").close():access($("cloud-mode").value);
-    $("profile-access").onclick=$("backup-access").onclick=()=>access("login");
+    $("profile-access").onclick=$("backup-access").onclick=()=>{
+      if(!$("welcome").classList.contains("entry-screen"))return access("login");
+      if(!profile.hidden)$("close-profile").click();
+      $("backup-dialog").close();
+      $("welcome").dispatchEvent(new Event("entry:return"));
+    };
     const commit=id=>{
       preview=null;
       read().visualTheme=id;
@@ -167,7 +173,7 @@
       $("profile-goal").textContent=p.goal||"Define tu objetivo";
       $("rank-medal").textContent=$("rank-name").textContent;
       $("profile-face").textContent=p.avatar||"🌱";
-      $("profile-level").textContent="Lumi · "+$("asc-level").textContent+" · Constancia "+$("rank-name").textContent;
+      $("profile-level").textContent="Lumi · "+$("asc-level").textContent;
       const stage=window.VitaCompanion.getStageInfo(s.companion.xp);
       const journey=window.VitaCompanion.ascension(s.companion);
       $("hero-xp").value=stage.progressPct;
@@ -177,7 +183,8 @@
       $("hero-days").textContent=journey.days;
       $("hero-awards").textContent=journey.awards.filter(a=>a.earned).length+" / "+journey.awards.length;
       $("hero-points").textContent=s.pointsBank;
-      $("edit-personal").open=false;
+      for(const panel of profile.querySelectorAll("details"))panel.open=false;
+      $("rank-medal").setAttribute("aria-label","Constancia "+$("rank-name").textContent);
       previous=document.activeElement;
       shell.inert=true;
       profile.hidden=false;

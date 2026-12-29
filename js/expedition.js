@@ -245,6 +245,7 @@
     function filter(){
       showRecent();
       const query=fold(search.value);
+      by("walk-invite").classList.toggle("searching",!!query);
       const terms=query.split(" ");
       const exact=query&&sections.some(s=>s.rows.some(([button])=>fold(button.getAttribute("aria-label"))===query));
       let count=0;
@@ -310,10 +311,36 @@
       gift.textContent=["✿","✦","❧"][post.gift];
       view.append(label,gift);
     }
+    function endVisit(){
+      el("duo").hidden=true;
+      el("finish").onclick=null;
+      el("view").classList.remove("visiting");
+    }
+    function together(post){
+      const c=read().companion,view=el("view"),duo=el("duo");
+      view.classList.add("visiting");
+      view.insertAdjacentHTML("afterbegin",global.VitaCompanion.renderSvg(c.xp,c.palette,"host",{species:c.species,accessory:c.accessory}));
+      duo.hidden=false;
+      duo.querySelector("strong").textContent=el("quest").options[post.quest].text;
+      duo.querySelector("p").textContent=[
+        "Cada uno propone un ingrediente. Armen una receta con los dos y compartan la idea.",
+        "Elijan una canción o un momento de silencio y descansen juntos hasta que termine.",
+        "Propongan una actividad cada uno. Elijan una y acuerden a qué hora les viene bien."
+      ][post.quest];
+      const button=el("finish");
+      button.textContent="Marcar en este dispositivo";
+      button.setAttribute("aria-pressed","false");
+      button.onclick=()=>{
+        const done=button.getAttribute("aria-pressed")!=="true";
+        button.setAttribute("aria-pressed",String(done));
+        button.textContent=done?"✓ Hecha · Deshacer":"Marcar en este dispositivo";
+      };
+    }
     function output(text){
       el("out").hidden=!text;el("token").value=text;
     }
     function reset(){
+      endVisit();
       el("accept").hidden=true;el("accept").onclick=null;
       el("in").value="";el("view").replaceChildren();note("");output("");
     }
@@ -331,7 +358,7 @@
       try{await navigator.clipboard.writeText(el("token").value);note("Postal copiada. Tú decides con quién compartirla.")}
       catch{el("token").select();note("Copia el texto seleccionado.")}
     };
-    el("in").oninput=()=>{el("accept").hidden=true;el("accept").onclick=null;note("");el("view").replaceChildren()};
+    el("in").oninput=()=>{endVisit();el("accept").hidden=true;el("accept").onclick=null;note("");el("view").replaceChildren()};
     el("open").onclick=()=>{
       el("in").oninput();
       const post=parsePost(el("in").value),own=draft(),owner=pending();
@@ -339,7 +366,7 @@
       const quest=el("quest").options[post.quest].text;
       if(post.kind==="acepta"){
         if(!own||own.id!==post.id||own.when!==post.when||post.quest!==own.quest)return note("La respuesta no corresponde a tu invitación pendiente.");
-        clear();output("");display(post);
+        clear();output("");display(post);together(post);
         return note("Misión aceptada · "+quest+". Regalo recibido · "+el("gift").options[post.gift].text+".");
       }
       if(own?.id===post.id)return note("Esta es tu propia invitación. Espera la respuesta.");
@@ -348,6 +375,7 @@
       el("accept").hidden=false;
       el("accept").onclick=()=>{
         if(owner!==pending()||!parsePost(el("in").value))return reset();
+        together(post);
         output(token("acepta",post.id,post.when,post.quest));
         el("accept").hidden=true;
         note("Devuelve la postal para confirmar la misión · "+quest+".");
@@ -411,6 +439,29 @@
     const el=n=>by("ce-"+n),panel=by("cel"),light=el("light"),deco=el("deco");
     let limit=7,owner;
     const scope=()=>"vq.sanctuary."+global.VitaStore.localScope();
+    const {STAGES,getStageInfo,renderSvg}=global.VitaCompanion;
+    const phase=el("phase");
+    for(const stage of STAGES)phase.add(new Option(stage.level+" · "+stage.name,String(stage.level)));
+    function preview(){
+      const c=read().companion,stage=STAGES[phase.selectedIndex];
+      el("preview").innerHTML=renderSvg(stage.minXp,c.palette,"future",{species:c.species,accessory:c.accessory});
+      el("story").textContent=(c.xp>=stage.minXp?"Alcanzada":"Vista previa")+" · "+stage.minXp+" XP. "+stage.desc;
+    }
+    phase.onchange=preview;
+    el("evo").ontoggle=()=>{if(el("evo").open)preview()};
+    function grow(c){
+      const {current,next,progressPct,missingXp}=getStageInfo(c.xp);
+      el("level").textContent=current.name;
+      el("growth").value=progressPct;
+      el("goal").textContent=next?missingXp+" XP para "+next.name:"Evolución máxima · "+c.xp+" XP";
+      el("trunk").setAttribute("transform","translate(73 130) scale("+(0.43+current.level*.08)+") translate(-73 -130)");
+      for(const branch of el("trunk").querySelectorAll("[data-growth]")){
+        branch.style.display=current.level>=Number(branch.dataset.growth)?"":"none";
+      }
+      el("evo").open=false;
+      phase.value=String(current.level);
+      el("preview").replaceChildren();
+    }
     function room(){
       const hour=new Date().getHours();
       el("stage").dataset.light=light.selectedIndex||(hour<6||hour>=19?2:hour<10?1:0);
@@ -438,6 +489,7 @@
       el("room").hidden=!home;el("journal").hidden=home;
       if(home){
         const c=read().companion;
+        grow(c);
         el("pet").innerHTML=global.VitaCompanion.renderSvg(c.xp,c.palette,"celestia",{species:c.species,accessory:c.accessory});
         el("talk").textContent="Toca a "+c.name+" para saludar.";
         light.selectedIndex=deco.selectedIndex=0;
@@ -625,6 +677,8 @@
     const [a,b]=panel.querySelectorAll("svg");
     const preview=document.getElementById("tech-motion");
     const play=document.getElementById("tech-play");
+    const controls=by("tech-controls"),pause=by("tech-pause"),slow=by("tech-slow");
+    controls.hidden=true;
     const root=document.documentElement;
     preview.replaceChildren();
     preview.hidden=true;
@@ -632,6 +686,8 @@
     play.textContent="Ver movimiento";
     const dialog=document.getElementById("tech");
     const stop=()=>{
+      controls.hidden=true;
+      pause.onclick=slow.onclick=null;
       preview.replaceChildren();
       preview.hidden=true;
       panel.hidden=false;
@@ -665,6 +721,22 @@
       panel.hidden=true;
       preview.hidden=false;
       preview.append(svg);
+      controls.hidden=false;
+      pause.textContent="Pausar";
+      slow.setAttribute("aria-pressed","false");
+      pause.onclick=()=>{
+        if(svg.animationsPaused())svg.unpauseAnimations();
+        else svg.pauseAnimations();
+        pause.textContent=svg.animationsPaused()?"Reanudar":"Pausar";
+      };
+      slow.onclick=()=>{
+        const on=slow.getAttribute("aria-pressed")!=="true";
+        const position=(svg.getCurrentTime()/(on?3.6:7.2))%1;
+        const duration=on?7.2:3.6;
+        svg.querySelectorAll("animate,animateTransform").forEach(a=>a.setAttribute("dur",duration+"s"));
+        svg.setCurrentTime(position*duration);
+        slow.setAttribute("aria-pressed",String(on));
+      };
       play.textContent="Volver a las posiciones";
     };
   }
@@ -674,6 +746,14 @@
     const id=name=>document.getElementById(name);
     id("tech-name").textContent=ex.name;
     id("tech-tip").textContent=entry[3];
+    const errors=[
+      "rebotar los codos contra el suelo","arquear la zona lumbar al empujar","impulsar el peso con el tronco",
+      "levantar los talones al bajar","redondear la espalda para bajar más","balancear el torso al subir",
+      "tirar con un giro del tronco","rebotar al bajar los talones","arquear la espalda al elevar la cadera",
+      "dejar caer la cadera","apoyarte en una superficie inestable","perder el equilibrio al bajar",
+      "girar el tronco al tirar","dejarte caer en la silla"
+    ];
+    id("tech-avoid").textContent="Evita "+errors[guides.indexOf(entry)]+".";
     const panel=id("poses");
     panel.innerHTML=entry.slice(1,3).map((p,i)=>`<div>${typeof p==="string"?frontPose(p):pose(p,ex.name)}${i?"02 · Movimiento":"01 · Inicio"}</div>`).join("");
     panel.dataset.focus="0";
@@ -723,9 +803,9 @@
  };
  const connected=true;
  const request=connected?cmd=>window.vqPairRequest(cmd):window.togetherQA||local;
- let epoch=0,seen='',activeId=null,revision=null;
+ let epoch=0,seen='',activeId=null,revision=null,day=null;
  function invalidate(){
-   epoch++;revision=null;seen='';activeId=null;changed=false;queued=false;
+   epoch++;day=null;revision=null;seen='';activeId=null;changed=false;queued=false;
    root.replaceChildren();by('status').textContent='';box.open=false;
  }
  function add(parent,tag,text,cls){
@@ -745,13 +825,13 @@
      const state=await request({op,...params});
      if(generation!==epoch)return;
      if(state?.unchanged)return;
-     const key=JSON.stringify([state?.id,state?.rev,state?.expired,state?.contact,state?.notes?.length]);
+     const key=JSON.stringify([state?.id,state?.rev,state?.expired,state?.contact,state?.notes?.length,state?.day]);
      if(silent&&key===seen)return;
      if(silent&&changed&&activeId===state?.id){
        by('status').textContent='Hay cambios en el valle. Revisa antes de guardar.';
        return;
      }
-     seen=key;activeId=state?.id;revision=state?.rev;by('status').textContent='';
+     day=state?.day;seen=key;activeId=state?.id;revision=state?.rev;by('status').textContent='';
      if(connected)me=state?.me??0;
      changed=false;render(state);
      if(op==='leave')by('status').textContent='Acceso cerrado. Los perfiles privados siguen intactos.';
@@ -826,6 +906,28 @@
      add(scene,'i',['✿','✦','❧'][received.gift]);
      add(root,'small',name+' te dejó '+gifts[received.gift].toLowerCase()+'.');
    }
+   if(state.day&&state.marks){
+     const tasks=[
+       'Elijan una receta que quieran preparar juntos.',
+       'Compartan un momento de descanso sin pantallas.',
+       'Cuéntense algo que les hizo sonreír hoy.',
+       'Elijan una actividad para disfrutar esta semana.',
+       'Cada uno proponga un ingrediente para la próxima comida.',
+       'Compartan una canción que les guste.',
+       'Recuerden algo que consiguieron juntos.'
+     ];
+     const mission=add(root,'section','','tg-mission');
+     const count=Number(!!state.marks[0])+Number(!!state.marks[1]);
+     add(mission,'strong',count===2?'✦ ¡Reto en pareja logrado!':'✦ Reto diario · '+count+'/2');
+     add(mission,'p',tasks[new Date(state.day+'T00:00:00Z').getUTCDay()]);
+     const trail=add(mission,'div','','tg-row');
+     names.forEach((n,i)=>add(trail,'span',(state.marks[i]?'✓ ':'○ ')+n+(me===i?' · tú':'')));
+     button(mission,state.marks[me]?'Deshacer mi marca':'Hecho por mí',()=>{
+       if(changed&&!confirm('Se descartará el formulario sin guardar. ¿Continuar?'))return;
+       call('mission',{day:state.day,done:!state.marks[me]});
+     },!!state.marks[me]);
+     add(mission,'small','Se renueva a las 00:00 UTC. Cada persona marca su parte.');
+   }else if(connected)add(root,'small','El servidor necesita la actualización de Together para habilitar los retos diarios.');
    const quest=add(root,'section','');
    add(quest,'strong','Intercambiar regalos · '+state.notes.length+'/2');
    if(!state.notes.some(n=>n.author===me)){
@@ -851,14 +953,40 @@
      const row=add(form,'div','','tg-row'),grams=add(row,'input','');
      Object.assign(grams,{type:'number',min:1,max:999999,required:true,placeholder:'Gramos',value:item?.grams||''});
      grams.setAttribute('aria-label','Cantidad en gramos');
-     add(row,'button',item?'Guardar':'Añadir').type='submit';
+     const submit=add(row,'button',item?'Guardar':'Añadir');
+     submit.type='submit';
+     let subtract=false;
+     if(item){
+       const mode=add(form,'select','');
+       mode.setAttribute('aria-label','Acción sobre el producto');
+       mode.add(new Option('Cambiar cantidad total','total'));
+       mode.add(new Option('Descontar lo utilizado','used'));
+       form.insertBefore(mode,row);
+       const preview=add(form,'small','');
+       preview.setAttribute('role','status');
+       grams.oninput=()=>{
+         preview.textContent=subtract&&grams.checkValidity()?'Quedarán '+(item.grams-grams.valueAsNumber)+' g en la despensa común.':'';
+       };
+       mode.onchange=()=>{
+         subtract=mode.value==='used';
+         grams.max=subtract?item.grams:999999;
+         grams.value=subtract?'':item.grams;
+         grams.placeholder=subtract?'Gramos usados':'Gramos';
+         grams.setAttribute('aria-label',subtract?'Gramos usados':'Cantidad en gramos');
+         submit.textContent=subtract?'Descontar':'Guardar';
+         grams.oninput();
+         grams.focus();
+       };
+     }
      form.onsubmit=e=>{
        e.preventDefault();
        const key=product.value.trim().normalize('NFC');
        if(!key||(!item&&state.goods.some(x=>x.product.toLowerCase()===key.toLowerCase()))){
          by('status').textContent='Usa un nombre nuevo o edita el producto existente.';return;
        }
-       call('save',{product:key,grams:Number(grams.value),revision:item?.revision});
+       const amount=subtract?item.grams-grams.valueAsNumber:grams.valueAsNumber;
+       if(subtract&&amount===0&&!confirm('Se agotará este producto y se quitará para ambos. ¿Continuar?'))return;
+       call('save',{product:key,grams:amount,revision:item?.revision});
      };
      if(item){
        button(form,'Quitar producto',()=>{if(confirm('¿Quitar este producto para ambos?'))call('save',{...item,grams:0})},true);
@@ -876,7 +1004,7 @@
    const wanting=state.shopping||[];
    add(shopping,'summary','Compras pendientes · '+wanting.length);
    shopping.open=wanting.length>0;
-   add(shopping,'small','Marcar comprado quita la petición para ambos. Registra el lote aparte.');
+   add(shopping,'small',state.day?'Pasar a despensa suma los gramos a las existencias comunes y quita el pedido.':'Marcar comprado quita la petición para ambos. Registra el lote aparte.');
    const ask=add(shopping,'form',''),item=add(ask,'input','');
    Object.assign(item,{placeholder:'Qué hace falta',maxLength:60,required:true});
    item.setAttribute('aria-label','Qué hace falta');
@@ -896,12 +1024,16 @@
    for(const x of wanting){
      const row=add(shopping,'div','','tg-item');
      add(row,'span',x.item+' · '+x.grams+' g');
-     button(row,'Comprado',()=>call('bought',{requestId:x.id}),true);
+     button(row,state.day?'Solo quitar':'Comprado',()=>call('bought',{requestId:x.id}),true);
+     if(state.day)button(shopping,'Pasar a despensa · '+x.grams+' g',()=>{
+       if(changed&&!confirm('Se descartará el formulario sin guardar. ¿Continuar?'))return;
+       call('receive',{requestId:x.id});
+     }).setAttribute('aria-label','Pasar a despensa · '+x.item+' · '+x.grams+' g');
    }
    const tools=add(root,'div','','tg-tools');
    button(tools,'Actualizar valle',()=>{if(!changed||confirm('¿Descartar el borrador para actualizar?'))run()},true);
    button(tools,'Desvincular',()=>{
-     if(confirm('Se borrarán la despensa compartida y los regalos de ambos. ¿Continuar?'))call('leave');
+     if(confirm('Se borrarán la despensa común, los pedidos, el reto y los regalos de ambos. ¿Continuar?'))call('leave');
    },true);
  }
  function refresh(){
@@ -921,7 +1053,7 @@
  if(connected){
    by('switch').style.display='none';
    for(const type of ['vitaquest:profile-selected','vitaquest:cloud-session','offline'])window.addEventListener(type,invalidate);
-   const poll=()=>{if(box.open&&!document.hidden&&box.getClientRects().length&&!busy)run('read',{seen:revision},true)};
+   const poll=()=>{if(box.open&&!document.hidden&&box.getClientRects().length&&!busy)run('read',{seen:revision,day},true)};
    setInterval(poll,30000);
    document.addEventListener('visibilitychange',poll);
    window.addEventListener('focus',poll);

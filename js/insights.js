@@ -357,6 +357,27 @@
     return Object.fromEntries(nutrients.map(k=>[k,recipe.items.reduce((sum,item)=>sum+item[k+"100"]*item.grams/100,0)/recipe.serves]));
   }
   // Earliest expiry first. Work on copies so planning never consumes stock.
+  // Whole servings available today, pooling repeated ingredients and separate lots.
+  function capacity(recipe,stock,today){
+    const available=new Map(),needed=new Map();
+    for(const lot of stock){
+      if(lot.expiry && lot.expiry<today || !(lot.qtyG>0))continue;
+      const key=lot.name.trim().toLowerCase();
+      available.set(key,(available.get(key)||0)+Number(lot.qtyG));
+    }
+    for(const item of recipe.items){
+      const key=item.name.trim().toLowerCase();
+      needed.set(key,(needed.get(key)||0)+item.grams/recipe.serves);
+    }
+    let count=Infinity;
+    const missing=[];
+    for(const [key,grams] of needed){
+      const qty=available.get(key)||0;
+      count=Math.min(count,Math.floor((qty+1e-7)/grams));
+      if(grams-qty>1e-7)missing.push(key+" · "+Math.ceil(grams-qty-1e-7)+" g");
+    }
+    return {count:Number.isFinite(count)?count:0,missing};
+  }
   function allocation(entries,recipes,stock,today){
     const lots=stock.map(x=>({...x})).sort((a,b)=>(a.expiry||"9999").localeCompare(b.expiry||"9999"));
     const need=new Map();
@@ -380,5 +401,5 @@
   function supplies(...args){
     return allocation(...args).missing;
   }
-  global.VitaInsights={stockView,completed,timed,loaded,timeline,allocation,supplies,serving,training,advice,compare,draw,inventory,library,prescription};
+  global.VitaInsights={capacity,stockView,completed,timed,loaded,timeline,allocation,supplies,serving,training,advice,compare,draw,inventory,library,prescription};
 })(window);
