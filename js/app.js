@@ -570,12 +570,38 @@
     const gym=vm.routine?.format==="sets", free=gym&&vm.current?.type==="work"&&vm.status!=="done";
     $("timer-total-remaining").parentElement.hidden=gym;
     $("rest-tools").hidden=!(gym&&vm.current?.type==="rest"&&vm.status==="running");
+    $("timer-next-exercise").hidden=!$("rest-tools").hidden;
     if(!$("rest-tools").hidden){
+      const series=$("rest-series");
+      if(series.max!==vm.current.setCount)series.max=vm.current.setCount;
+      if(series.value!==vm.current.setNumber)series.value=vm.current.setNumber;
+      const upcoming=vm.nextWork;
+      const nextLabel=upcoming?"Sigue · "+upcoming.title+" · Serie "+upcoming.setNumber+"/"+upcoming.setCount:"";
+      if($("rest-next").textContent!==nextLabel)$("rest-next").textContent=nextLabel;
+      const last=vm.lastSet;
+      const summary=last?[last.reps!=null?last.reps+(VitaInsights.timed(vm.routine.exercises[vm.current.exerciseIndex]?.reps||"")?" s":" reps"):"",last.loadKg!=null?last.loadKg+" kg":""].filter(Boolean).join(" · "):"";
+      const label=summary?"Serie "+vm.current.setNumber+" · "+summary:"";
+      if($("rest-last").textContent!==label)$("rest-last").textContent=label;
+      $("rest-last").hidden=!label;
+      const end=$("rest-end");
+      const stamp=String(vm.restEndsAt);
+      if(end.dataset.stamp!==stamp){
+        end.dataset.stamp=stamp;
+        end.textContent=vm.ready?"Sigue a tu ritmo":vm.restEndsAt?"Fin a las "+new Date(vm.restEndsAt).toLocaleTimeString("es",{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"Ajustar desde ahora";
+      }
       const left=vm.ready?"Listo":formatMMSS(vm.remainingSec);
       if($("rest-left").textContent!==left)$("rest-left").textContent=left;
     }
     const recovery=$("ce-recovery");
     recovery.hidden=$("rest-tools").hidden||!Number.isInteger(vm.restRir);
+    const smart=$("rest-smart");
+    smart.hidden=recovery.hidden||!vm.isSessionLeader;
+    if(!smart.hidden){
+      const duration=VitaInsights.restTarget(vm.routine.exercises[vm.current.exerciseIndex]?.name,vm.restRir);
+      const caption="Desde ahora · "+duration+" s sugeridos";
+      if(smart.textContent!==caption)smart.textContent=caption;
+      smart.onclick=()=>workoutCtrl.setRest(duration);
+    }
     if(!recovery.hidden){
       const tip=vm.restRir<=1?"Serie exigente. Puedes ampliar el descanso si aún te falta recuperar.":"Retoma cuando puedas mantener la técnica.";
       const text="RIR "+vm.restRir+" · "+tip;
@@ -598,13 +624,28 @@
     renderSyncHints();
     const live=$("live-session");
     live.hidden=!vm.routine || !["paused","running"].includes(vm.status);
-    if(!live.hidden){
+    const training=$("quick-training");
+    if(live.hidden && training.dataset.active==="true"){
+      training.dataset.active="false";
+      training.firstElementChild.textContent="Entrenamiento";
+      training.lastElementChild.textContent="→";
+      training.removeAttribute("aria-label");
+    }else if(!live.hidden){
+      if(training.dataset.active!=="true")training.dataset.active="true";
       const phase=vm.status==="paused"?"Pausa":vm.current?.type==="rest"?"Descanso":"En curso";
       if(live.firstElementChild.textContent!==phase)live.firstElementChild.textContent=phase;
       const clock=free?"Libre":vm.ready?"Listo":formatMMSS(vm.remainingSec);
       if(live.lastElementChild.textContent!==clock)live.lastElementChild.textContent=clock;
       live.dataset.phase=vm.current?.type==="rest"?"rest":"work";
       live.title="Volver a "+vm.routine.name;
+      const resume="Volver · "+phase;
+      if(training.firstElementChild.textContent!==resume)training.firstElementChild.textContent=resume;
+      if(training.lastElementChild.textContent!==clock)training.lastElementChild.textContent=clock;
+      const description=live.title+". "+phase+". "+clock;
+      if(training.getAttribute("aria-label")!==description){
+        training.setAttribute("aria-label",description);
+        live.setAttribute("aria-label",description);
+      }
     }
     const stage = $("timer-stage");
     const report=$("finish-report");
@@ -709,19 +750,15 @@
       $("water-realtime-hint").textContent="Avisos locales. Pueden detenerse si el sistema suspende la app.";
       return;
     }
-    const statusText = !signedIn
-      ? "Inicia sesión para compartir los horarios entre tus dispositivos."
-      : !navigator.onLine
-        ? "Sin conexión: el cronómetro y los avisos siguen en este dispositivo; se sincronizarán al reconectar."
-        : !connected
-          ? "Conectando con tu cuenta para actualizar los tiempos…"
-          : "Sincronización activa. Mantén VitaQuest abierta para recibir los avisos de agua.";
     const workoutHint = $("workout-realtime-hint");
     const waterHint = $("water-realtime-hint");
-    if (workoutHint) workoutHint.textContent = signedIn && connected && navigator.onLine
-      ? "Sincronización activa: inicio, pausas y tiempo restante se comparten en tiempo real."
-      : statusText;
-    if (waterHint) waterHint.textContent = `${statusText} Los avisos pueden detenerse si el sistema suspende la app.`;
+    const issue=signedIn&&!navigator.onLine?"Sin conexión. El cronómetro sigue en este dispositivo.":
+      signedIn&&!connected?"Sin actualización en vivo.":"";
+    if(workoutHint){
+      workoutHint.hidden=!issue;
+      if(workoutHint.textContent!==issue)workoutHint.textContent=issue;
+    }
+    if(waterHint)waterHint.textContent="Mantén VitaQuest abierta para recibir los avisos de agua.";
   }
 
   // ---------------- RENDER FUNCTIONS ----------------
@@ -994,6 +1031,9 @@
     const curr = state.water.currentMl || 0;
     const pct = Math.min(100, Math.round((curr / goal) * 100));
 
+    $("quick-total").textContent=curr+" / "+goal+" ml";
+    $("quick-progress").max=goal;
+    $("quick-progress").value=Math.min(curr,goal);
     $("dash-water-current").textContent = curr;
     $("dash-water-goal").textContent = goal;
     $("dash-water-bar").style.width = `${pct}%`;
@@ -1318,7 +1358,42 @@
       : "Agrega un alimento para ver los nutrientes disponibles.";
     const cook=$("stock-cook"),recipes=state.calories.recipes||[];
     cook.replaceChildren();
-    const candidates=Expedition.readyRecipes(recipes,items,today).slice(0,2);
+    const ready=Expedition.readyRecipes(recipes,items,today);
+    const candidates=ready.slice(0,2);
+    const week=$("use-week"),plan=week.querySelector("div");
+    const soon=VitaInsights.stockView(items,today,"soon","date");
+    week.hidden=!soon.length;
+    week.querySelector("summary").textContent="Plan de la semana · "+soon.length+(soon.length===1?" lote":" lotes");
+    plan.replaceChildren();
+    let date="";
+    for(const {item} of soon){
+      if(item.expiry!==date){
+        date=item.expiry;
+        const heading=document.createElement("strong");
+        heading.textContent=date===today?"Hoy":date===Expedition.dayOffset(today,1)?"Mañana":date.slice(5).split("-").reverse().join("/");
+        plan.append(heading);
+      }
+      const btn=document.createElement("button");
+      btn.type="button";btn.className="chip-btn";
+      const match=ready.find(row=>row.lotIds.includes(item.id));
+      btn.textContent=item.name+" · "+item.qtyG+" g → "+(match?match.recipe.name:"Ver lotes");
+      btn.onclick=()=>{
+        if(match)return showRecipe(match.recipe);
+        $("stock-query").value=item.name;
+        $("stock-kind").value="";
+        $("stock-view").value="soon";
+        $("stock-order").value="date";
+        renderStockRows();
+        $("pantry-list").scrollIntoView({block:"nearest"});
+      };
+      plan.append(btn);
+    }
+    function showRecipe(recipe){
+      document.querySelector('[data-food-view="recipes"]').click();
+      $("recipe-pick").value=recipe.id;
+      $("recipe-pick").dispatchEvent(new Event("change"));
+      $("recipe-pick").focus();
+    }
     const suggestions=candidates.map(({recipe,expiry})=>({recipe,detail:expiry?"Usar pronto":"Disponible hoy"}));
     if(!suggestions.length && available.length){
       for(const recipe of recipes){
@@ -1334,23 +1409,102 @@
       const button=document.createElement("button");
       button.type="button";button.className="chip-btn";
       button.textContent=recipe.name+" · "+detail+" →";
-      button.onclick=()=>{
-        document.querySelector('[data-food-view="recipes"]').click();
-        $("recipe-pick").value=recipe.id;
-        $("recipe-pick").dispatchEvent(new Event("change"));
-        $("recipe-pick").focus();
-      };
+      button.onclick=()=>showRecipe(recipe);
       cook.append(button);
     }
     renderStockRows();
     $("stock-min").value=state.calories.stockMin||500;
     const {shopping}=window.VitaInsights.inventory(items,today,+$("stock-min").value);
-    $("shopping").textContent=shopping.join("\n")||"Sin faltantes entre los productos registrados.";
-    $("copy-shopping").disabled=!shopping.length;
-    $("copy-result").textContent="";
+    renderCart(shopping,today);
     renderPantryPlan();
     renderPantryPhotoOptions();
     if(photoPlateItems.length)updatePlateTotals();
+  }
+  function cartMarks(lines,day){
+    try{
+      const saved=JSON.parse(localStorage.getItem("vq.cart."+VitaStore.localScope()));
+      if(saved?.day===day && Array.isArray(saved.items)){
+        const valid=new Set(saved.items);
+        return new Set(lines.filter(line=>valid.has(line)));
+      }
+    }catch{}
+    return new Set();
+  }
+  let cartSession=null;
+  function renderCart(lines,day){
+    const host=$("cart-items"),copy=$("copy-shopping"),clear=$("cart-clear");
+    const key="vq.cart."+VitaStore.localScope();
+    const checked=cartMarks(lines,day);
+    if(cartSession?.key!==key || cartSession.day!==day)cartSession={key,day,filter:false,undo:null};
+    const session=cartSession,mode=$("cart-mode"),undo=$("cart-undo");
+    const valid=()=>session===cartSession && day===VitaStore.getTodayKey() && key==="vq.cart."+VitaStore.localScope();
+    if(session.undo?.lines!==JSON.stringify(lines))session.undo=null;
+    function rememberCart(){session.undo={lines:JSON.stringify(lines),before:[...checked]}}
+    function showRows(){
+      mode.setAttribute("aria-pressed",String(session.filter));
+      for(const row of host.children)row.hidden=session.filter&&row.firstElementChild.checked;
+    }
+    function restore(items){
+      checked.clear();
+      for(const item of items)checked.add(item);
+      lines.forEach((line,i)=>host.children[i].firstElementChild.checked=checked.has(line));
+      refresh();
+    }
+    mode.onclick=()=>{
+      if(!valid())return renderPantry();
+      session.filter=!session.filter;
+      showRows();
+    };
+    undo.onclick=()=>{
+      if(!valid()||!session.undo)return renderPantry();
+      const before=session.undo.before;
+      session.undo=null;
+      restore(before);
+      mode.focus({preventScroll:true});
+    };
+    function refresh(save=true){
+      const left=lines.filter(line=>!checked.has(line));
+      $("cart-tools").hidden=!lines.length;
+      $("cart-progress").max=Math.max(1,lines.length);
+      $("cart-progress").value=checked.size;
+      undo.hidden=!session.undo;
+      showRows();
+      $("shopping").hidden=true;
+      $("shopping").textContent=left.join("\n");
+      $("cart-status").textContent=!lines.length?"Tienes la reserva prevista.":left.length?
+        checked.size+" de "+lines.length+" en el carrito · Solo hoy en este dispositivo":"Todo en el carrito. Añade la compra a tu despensa al llegar.";
+      copy.disabled=!left.length;
+      copy.textContent=checked.size?"Copiar pendientes":"Copiar lista completa";
+      clear.hidden=!checked.size;
+      $("copy-result").textContent="";
+      if(!save)return;
+      try{
+        if(checked.size)localStorage.setItem(key,JSON.stringify({day,items:[...checked]}));
+        else localStorage.removeItem(key);
+      }catch{$("cart-status").textContent+=" Marcas temporales."}
+    }
+    host.replaceChildren(...lines.map(line=>{
+      const label=document.createElement("label"),box=document.createElement("input"),name=document.createElement("span");
+      box.type="checkbox";box.checked=checked.has(line);name.textContent=line;
+      box.onchange=()=>{
+        if(!valid())return renderPantry();
+        rememberCart();
+        if(box.checked)checked.add(line);else checked.delete(line);
+        refresh();
+        if(label.hidden){
+          const next=[...host.children].find(row=>!row.hidden);
+          (next?.firstElementChild||undo).focus({preventScroll:true});
+        }
+      };
+      label.append(box,name);return label;
+    }));
+    clear.onclick=()=>{
+      if(!valid())return renderPantry();
+      rememberCart();
+      restore([]);
+      undo.focus({preventScroll:true});
+    };
+    refresh(false);
   }
   function renderStockRows(){
     const list=$("pantry-list"), items=state.calories.pantryItems||[];
@@ -2142,7 +2296,7 @@
       btn.onclick=()=>{comp.gift=gift===item.id?"":item.id;persistAndRender()};
       collection.append(btn);
     }
-    const compOpts = { gift, element: starProfile()?.[0], species: comp.species || "sprout", accessory: comp.accessory || "none" };
+    const compOpts = { gift, element: Expedition.chosenForm(comp)||starProfile()?.[0], species: comp.species || "sprout", accessory: comp.accessory || "none" };
     window.Lumina.orbit(info.current.level);
     $("dash-companion-svg").dataset.feeling=state.workoutsCompletedToday>0?"proud":state.sharedWorkout?.status==="running"?"focus":"relaxed";
     // Preserve the live SVG and its animation when only counters change.
@@ -2157,7 +2311,7 @@
     // Main Companion tab
     $("comp-name-heading").textContent = comp.name;
     $("comp-stage-chip").textContent = stageText;
-    $("comp-element-badge").textContent = `Elemento ${starProfile()?.[0] || creature.element}`;
+    $("comp-element-badge").textContent = `Elemento ${compOpts.element || creature.element}`;
     $("pet-collection-count").textContent = `Colección: ${comp.unlockedSpecies.length} criatura(s). Cada una evoluciona con su propio XP.`;
     $("companion-palettes").closest(".palette-picker").hidden = Boolean(starProfile());
     document.documentElement.dataset.element = starProfile()?.[0] || "";
@@ -2660,10 +2814,35 @@
       if(goodsOwner!==owner){completedGoods.clear();goodsOwner=owner;$("mine").value="1"}
       const shelf=$("ready");
       shelf.replaceChildren();
-      for(const {recipe,expiry} of ready){
+      const urgent=$("urgent");
+      urgent.hidden=!ready.some(x=>x.expiry);
+      urgent.setAttribute("aria-pressed","false");
+      urgent.onclick=()=>{
+        const on=urgent.getAttribute("aria-pressed")!=="true";
+        urgent.setAttribute("aria-pressed",String(on));
+        for(const button of shelf.children)button.hidden=on&&!button.dataset.expiry;
+      };
+      const focus=$("focus");
+      if(focus.dataset.owner!==owner){focus.value="";focus.dataset.owner=owner}
+      focus.onchange=()=>planView(days,week,ready);
+      $("sort").hidden=!ready.length;
+      const nutrient=focus.value;
+      const ranked=ready.map(item=>({...item,value:VitaInsights.serving(item.recipe)[nutrient]}));
+      $("match").textContent="";
+      if(nutrient&&ready.length){
+        const kcal=Math.max(1000,state.calories.goalKcal||2000);
+        const fallback={prot:.25/4,carbs:.45/4,fat:.30/9};
+        const target=state.calories.macroGoals?.[nutrient]||Math.round(kcal*fallback[nutrient]);
+        const gap=Math.max(0,target-getCalorieTotals()[nutrient]);
+        if(gap)ranked.sort((a,b)=>Math.abs(a.value-gap)-Math.abs(b.value-gap));
+        $("match").textContent=gap?"Faltan "+gap.toFixed(1)+" g · Primero la porción más cercana.":"Objetivo alcanzado · Orden por caducidad.";
+      }
+      for(const {recipe,expiry,grams,value} of ranked){
         const b=document.createElement("button"),caption=document.createElement("small");
         b.type="button"; b.textContent=recipe.name;
-        caption.textContent=expiry?"Usa primero · "+expiry.split("-").reverse().join("/"):"Ingredientes disponibles";
+        b.dataset.expiry=expiry;
+        caption.textContent=expiry?"Aprovecha "+grams+" g · "+expiry.split("-").reverse().join("/"):"Ingredientes disponibles";
+        if(nutrient)caption.textContent=value.toFixed(1)+" g por porción · "+caption.textContent;
         b.append(caption);Lumina.illustrate(b,recipe.items[0].name);
         b.onclick=()=>{$("pick").value=recipe.id;draw();$("pick").focus()};
         shelf.append(b);
@@ -2679,7 +2858,7 @@
         const split=valid&&Number.isInteger(2*mine)&&mine>=0&&mine<=qty;
         const portion=n=>n+" porciones · ≈ "+Math.round(n*VitaInsights.serving(r).kcal)+" kcal";
         const personal=split?VitaInsights.serving(r):null;
-        $("personal").textContent=split?"Tu parte por día · "+["prot","carbs","fat"].map((key,i)=>["proteínas","carbohidratos","grasas"][i]+" "+(personal[key]*mine).toFixed(1)+" g").join(" · "):"";
+        $("personal").textContent=split?"Por día (tú / otra persona) · "+["prot","carbs","fat"].map((key,i)=>["proteínas","carbohidratos","grasas"][i]+" "+(personal[key]*mine).toFixed(1)+" / "+(personal[key]*(qty-mine)).toFixed(1)+" g").join(" · "):"";
         $("division").textContent=split?"Tú · "+portion(mine)+" / Otra persona · "+portion(qty-mine):"Elige entre cero y el total en pasos de media porción.";
         for(const b of tray.children){
           b.setAttribute("aria-pressed",String(datesToAdd.has(b.dataset.date)));
@@ -2701,20 +2880,83 @@
         b.onclick=()=>{if(checked.has(date))checked.delete(date);else checked.add(date);update()};
         tray.append(b);
       }
+      $("half").onclick=()=>{if($("qty").reportValidity()){$("mine").value=String($("qty").valueAsNumber/2);update()}};
       $("mine").oninput=$("qty").oninput=update;
       $("date").onchange=()=>{checked.clear();update()};
+      const empty=days.filter(day=>!week.some(x=>x.date===day));
+      $("gaps").hidden=!r||!empty.length;
+      $("gaps").textContent="Elegir días sin plan · "+empty.length;
+      $("gaps").onclick=()=>{
+        if(!empty.length)return;
+        $("date").value=empty[0];
+        checked=new Set(empty.slice(1));
+        update();
+      };
+      const calendar=$("calendar"),info=$("day-info"),target=$("target");
+      target.hidden=true;
+      info.textContent=(days.length-empty.length)+" de 7 días con recetas. Toca un día para ver las porciones.";
+      calendar.replaceChildren(...days.map(date=>{
+        const rows=week.filter(x=>x.date===date);
+        const qty=rows.reduce((sum,row)=>sum+row.qty,0);
+        const d=new Date(date+"T12:00");
+        const b=document.createElement("button"),n=document.createElement("b");
+        b.type="button";b.textContent=d.toLocaleDateString("es",{weekday:"short"}).slice(0,2);
+        b.setAttribute("aria-label",d.toLocaleDateString("es",{dateStyle:"long"})+" · "+qty+" porciones");
+        n.textContent=qty||"–";b.append(n);b.dataset.filled=String(qty>0);
+        b.onclick=()=>{
+          target.hidden=!r;
+          target.onclick=()=>{
+            $("date").value=date;
+            checked.clear();
+            update();
+            $("qty").focus();
+            $("date").scrollIntoView({block:"center"});
+          };
+          for(const other of calendar.children)other.setAttribute("aria-pressed",String(other===b));
+          info.textContent=d.toLocaleDateString("es",{day:"numeric",month:"short"})+" · "+
+            (rows.map(row=>(recipes().find(x=>x.id===row.recipeId)?.name||"Receta no disponible")+" × "+row.qty).join(" / ")||"Sin plan");
+        };
+        return b;
+      }));
       update();
       const missing=VitaInsights.supplies(week,recipes(),state.calories.pantryItems,days[0]);
       const goods=$("goods");
       goods.replaceChildren();
+      const storageKey="vq.marked."+owner;
+      const pending=$("pending");
+      try{
+        const saved=JSON.parse(sessionStorage.getItem(storageKey));
+        if(saved?.day===days[0]&&Array.isArray(saved.items))completedGoods=new Set(saved.items);
+        else completedGoods.clear();
+      }catch{}
       completedGoods=new Set(missing.filter(x=>completedGoods.has(x)));
+      let filtered=false;
+      function showGoods(){
+        const left=missing.length-completedGoods.size;
+        if(!left)filtered=false;
+        pending.hidden=!missing.length;
+        pending.disabled=!left;
+        pending.setAttribute("aria-pressed",String(filtered));
+        pending.textContent=!left?"Lista completa":filtered?"Ver todo · "+left+" pendientes":"Solo pendientes · "+left;
+        for(const label of goods.children)label.hidden=filtered&&label.firstChild.checked;
+        $("copy").hidden=!left;
+      }
+      function saveGoods(){
+        if(owner!==VitaStore.localScope())return;
+        try{sessionStorage.setItem(storageKey,JSON.stringify({day:days[0],items:[...completedGoods]}))}catch{}
+        showGoods();
+      }
+      pending.onclick=()=>{filtered=!filtered;showGoods()};
       for(const item of missing){
         const label=document.createElement("label"),tick=document.createElement("input");
         tick.type="checkbox";tick.checked=completedGoods.has(item);
-        tick.onchange=()=>tick.checked?completedGoods.add(item):completedGoods.delete(item);
+        tick.onchange=()=>{
+          if(tick.checked)completedGoods.add(item);else completedGoods.delete(item);
+          saveGoods();
+        };
         label.append(tick,item);goods.append(label);
       }
-      $("copy").hidden=!missing.length;
+      saveGoods();
       $("copy").onclick=async()=>{
         if(owner!==VitaStore.localScope())return;
         const text=missing.filter(item=>!completedGoods.has(item)).join("\n");
@@ -2874,6 +3116,10 @@
     $("my-avatar").textContent=state.personalProfile?.avatar || "🌱";
     Lumina.avatar();
     const values=[[state.water.currentMl,state.water.goalMl],[Number($("dash-cal-current").textContent),Number($("dash-cal-goal").textContent)],[state.habits.filter(h=>h.done).length,state.habits.length],[state.workoutsCompletedToday,null]];
+    const garden=$("living-garden");
+    garden.dataset.sky=Expedition.skyFor(state.companion.xp)[0];
+    const stars=$("valley-sky").querySelectorAll("g path");
+    stars.forEach((star,i)=>star.style.opacity=i<info.current.level?"1":".18");
     const beds=document.querySelectorAll("#living-garden .garden-bed");
     const blossoms=values[2][1]?Math.ceil(beds.length*values[2][0]/values[2][1]):0;
     beds.forEach((bed,i)=>bed.classList.toggle("lit",i<blossoms));
@@ -2956,7 +3202,21 @@
     const series=document.createElement("div");
     series.className="rb-series";
     series.innerHTML='<label>Series<input type="number" min="1" max="10" value="3" required></label><label>Reps o tiempo<input type="text" value="8–12" maxlength="24" required></label>';
-    row.append(nameInput, secInput, delBtn,series);
+    const swap=document.createElement("select");
+    swap.setAttribute("aria-label","Sustituir ejercicio por equipo");
+    swap.style.gridColumn="1 / -1";
+    const refresh=()=>{
+      const options=VitaInsights.alternatives(state.routines,nameInput.value,$("rb-equipment").value);
+      swap.replaceChildren(new Option(options.length?"Cambiar según equipo":"Sin alternativa con este equipo",""),...options.map(x=>new Option(x.name+" · "+x.gear,x.name)));
+      swap.disabled=!options.length;
+    };
+    swap.onchange=()=>{if(swap.value){nameInput.value=swap.value;refresh();nameInput.focus()}};
+    nameInput.onchange=refresh;
+    swap.onfocus=refresh;
+    swap.className="swap-gear";
+    swap.refreshChoices=refresh;
+    refresh();
+    row.append(nameInput, secInput, delBtn,swap,series);
     builderMode(row);
     $("rb-exercises-list").appendChild(row);
   }
@@ -3174,6 +3434,7 @@
 
   function bindEvents() {
     Expedition.bind(()=>state);
+    window.addEventListener("vq-form",renderCompanion);
     Lumina.bind(()=>state);
     $("stock-kind").onchange=renderStockRows;
     $("stock-clear").addEventListener("click",()=>{$("stock-kind").value="";renderStockRows()});
@@ -3210,7 +3471,7 @@
         ["Despensa",food("pantry"),"direct-stock","inventario caducidad vencimiento nevera ingredientes"],
         ["Añadir desde el catálogo",()=>{food("pantry")();reveal("stock-catalog")},null,"stock"],
         ["Añadir con datos de la etiqueta",()=>{food("pantry")();reveal("stock-manual")},null,"manual granel"],
-        ["Lista de compras",()=>{food("pantry")();$("restock").scrollIntoView()}],
+        ["Lista de compras",()=>{food("pantry")();$("restock").scrollIntoView({block:"start"})},null,"carrito supermercado mercado pendientes"],
         ["Comprar juntos",()=>{food("pantry")();reveal("together")},null,"compartir lista"],
         ["Planificación",food("planner")]
       ]],
@@ -3533,6 +3794,15 @@
         const amount=goal>water?goal-water:0;
         return respond(goal>0?(amount?"Faltan "+amount+" ml para tu objetivo de hoy.":"Ya alcanzaste tu objetivo de agua."):"Hoy registraste "+water+" ml.","Ver hidratación","guide-water");
       }
+      if(/que hago ahora|que sigue|por donde empiezo/.test(q)){
+        if(active)return respond(state.sharedWorkout.status==="paused"?"Tu sesión está en pausa. Puedes volver sin activar el cronómetro.":"Tienes una rutina en curso.","Volver a mi sesión","today-workout");
+        const today=VitaStore.getTodayKey();
+        const due=state.calories.pantryItems.find(x=>x.qtyG>0&&x.expiry===today);
+        if(due)return respond(due.name+" vence hoy. Revisa la etiqueta y las opciones de tu despensa.","Ver despensa","direct-stock");
+        const habit=state.habits.find(h=>!h.done);
+        if(habit?.title)return respond("Puedes empezar por «"+habit.title+"».","Ver mis hábitos","see-habits");
+        if(done)return respond("Ya completaste tus hábitos. ¿Vemos tu progreso?","Mi semana","week-link");
+      }
       if(/santuario|casa de lumi|decorar/.test(q))return respond("Elige la luz y los objetos de tu refugio.","Visitar","ce-home");
       if(/diario de aventuras|resumen (de hoy|nocturno)|como me fue hoy/.test(q)){
         return respond("Hoy llevas "+done+" hábitos completados, "+sessions+" entrenamientos y "+state.calories.foodLogs.length+" registros de comida. "+(water?water+" ml de agua anotados. ":"")+"Puedes cerrar el día a tu ritmo.","Abrir diario","ce-book");
@@ -3615,9 +3885,16 @@
         };
         return;
       }
-      if(/lista de (la )?compras?|que (me )?falta/.test(q)){
+      if(/lista de (la )?compras?|que (me )?falta|carrito|supermercado/.test(q)){
         const {shopping}=VitaInsights.inventory(state.calories.pantryItems,day,state.calories.stockMin||500);
-        return respond(shopping.length?"Para tu reserva: "+shopping.slice(0,4).join(", ")+(shopping.length>4?" y "+(shopping.length-4)+" más.":"."):"No hay faltantes entre los productos registrados.","Ver compras","direct-stock");
+        const marks=cartMarks(shopping,day);
+        const left=shopping.filter(line=>!marks.has(line));
+        respond(left.length?"Te falta comprar "+left.slice(0,4).join(", ")+(left.length>4?" y "+(left.length-4)+" más.":"."):marks.size?"Todo está en el carrito. Recuerda actualizar la despensa.":"No hay faltantes entre los productos registrados.","Ver compras","direct-stock");
+        $("guide-go").onclick=()=>{
+          guide.close();$("direct-stock").click();
+          $("restock").scrollIntoView({block:"start"});
+        };
+        return;
       }
       if(/mi evolucion|cuanto me falta para subir|mi siguiente nivel/.test(q)){
         const xp=state.companion.xp;
@@ -3754,7 +4031,7 @@
       const alert=$("guide-alert");
       const pending=window.VitaCloud?.getUser()&&/pendiente|sin confirmar|falló/i.test($("sync-queue").textContent)&&!$("sync-queue").textContent.startsWith("Sin envíos");
       const upcoming=VitaInsights.stockView(state.calories.pantryItems||[],VitaStore.getTodayKey(),"soon","date");
-      alert.hidden=!pending&&!upcoming.length;
+      alert.hidden=!pending&&(!upcoming.length||upcoming[0].item.expiry===VitaStore.getTodayKey());
       alert.textContent=pending?"Revisar cambios locales →":upcoming.length===1?"Un lote vence pronto →":upcoming.length+" lotes vencen pronto →";
       alert.onclick=()=>advise(pending?"sincronización":"qué vence pronto");
       clearWay();
@@ -3766,7 +4043,20 @@
     $("ask").onsubmit=e=>{e.preventDefault();advise(question.value);question.value=""};
 
     $("go-map").onclick=()=>switchTab("dashboard");
-    $("log-now").onclick=()=>quick.showModal();
+    $("log-now").onclick=()=>{
+      const day=state.lastActiveDate;
+      handleDailyRollover(state);
+      if(day!==state.lastActiveDate)persistAndRender();
+      $("quick-custom").open=false;
+      $("quick-ml").reset();
+      quick.showModal();
+    };
+    $("quick-ml").onsubmit=event=>{
+      event.preventDefault();
+      const amount=event.currentTarget.querySelector("input").valueAsNumber;
+      quick.close();
+      addWater(amount);
+    };
     $("quick-training").onclick=()=>$("today-workout").click();
     $("direct-stock").onclick=()=>{
       switchTab("calories");
@@ -4256,6 +4546,27 @@
     $("start-camera-btn").addEventListener("click", startCameraScanner);
     document.addEventListener("visibilitychange",()=>{if(document.hidden)stopCameraScanner()});
     window.addEventListener("pagehide",stopCameraScanner);
+    const photo=$("scan-photo");
+    $("scan-photo-label").hidden=typeof window.BarcodeDetector!=="function"||!window.createImageBitmap;
+    photo.onchange=async()=>{
+      const file=photo.files[0];photo.value="";
+      if(!file)return;
+      stopCameraScanner();
+      const token=++lookupRequest,owner=VitaStore.localScope(),request=cameraRequest;
+      const valid=()=>token===lookupRequest&&owner===VitaStore.localScope()&&request===cameraRequest;
+      let bitmap;
+      try{
+        if(file.size>12000000)throw Error();
+        bitmap=await createImageBitmap(file);
+        const codes=await new BarcodeDetector().detect(bitmap);
+        if(!valid())return;
+        const code=codes.map(x=>x.rawValue).find(x=>/^(?:[0-9]{8}|[0-9]{12,14})$/.test(x)&&hasValidGtinCheckDigit(x));
+        if(!code)throw Error();
+        $("barcode-manual-input").value=code;
+        lookupBarcode(code);
+      }catch{if(valid())showToast("No se pudo leer la foto. Escribe el código o usa una foto más cercana.")}
+      finally{bitmap?.close()}
+    };
     const pauseCamera=new MutationObserver(()=>{if(document.querySelector("dialog[open]")||!$("identity-profile").hidden)stopCameraScanner()});
     document.querySelectorAll("dialog").forEach(node=>pauseCamera.observe(node,{attributes:true,attributeFilter:["open"]}));
     pauseCamera.observe($("identity-profile"),{attributes:true,attributeFilter:["hidden"]});
@@ -4399,6 +4710,7 @@
     $("close-builder-btn").addEventListener("click", () => {
       $("routine-builder-card").classList.add("hidden");
     });
+    $("rb-equipment").onchange=()=>document.querySelectorAll(".swap-gear").forEach(s=>s.refreshChoices());
     $("rb-mode").onchange=()=>{
       const sets=$("rb-mode").value==="sets";
       const rest=$("rb-rest");
@@ -4430,6 +4742,7 @@
         $("copy-result").textContent="Lista copiada.";
       }catch{
         const range=document.createRange();
+        $("shopping").hidden=false;
         range.selectNodeContents($("shopping"));
         const selection=window.getSelection();
         selection.removeAllRanges();

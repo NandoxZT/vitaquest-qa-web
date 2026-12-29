@@ -250,6 +250,9 @@
         timeline,
         stepIndex,
         current,
+        lastSet:recovery?entries[current.exerciseIndex+"-"+current.setNumber]:null,
+        restEndsAt:recovery && status==="running" && !ready ?
+          (anchorAt||Date.now())+(position.remainingSec-phaseSec)*1000:null,
         restRir:gym()&&current?.type==="rest"?entries[current.exerciseIndex+"-"+current.setNumber]?.rir:null,
         nextWork,
         remainingSec,

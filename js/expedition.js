@@ -53,7 +53,7 @@
       const {lots,missing}=global.VitaInsights.allocation([{date:today,recipeId:recipe.id,qty:1}],[recipe],stock,today);
       if(missing.length||!recipe.items.length)continue;
       const urgent=lots.filter(l=>l.expiry&&l.expiry<=cutoff&&l.qtyG<qty.get(l.id));
-      results.push({recipe,expiry:urgent[0]?.expiry||"",grams:urgent.reduce((sum,l)=>sum+qty.get(l.id)-l.qtyG,0)});
+      results.push({recipe,lotIds:lots.filter(l=>l.qtyG<qty.get(l.id)).map(l=>l.id),expiry:urgent[0]?.expiry||"",grams:urgent.reduce((sum,l)=>sum+qty.get(l.id)-l.qtyG,0)});
     }
     return results.sort((a,b)=>(a.expiry||"9999").localeCompare(b.expiry||"9999")||b.grams-a.grams);
   }
@@ -103,6 +103,12 @@
   const key=()=>"vq:scene:"+global.VitaStore.localScope();
   function draw(state){
     refresh?.();
+    let tint=0;
+    try{
+      const pref=JSON.parse(localStorage.getItem("vq.sanctuary."+global.VitaStore.localScope()+".rewards"));
+      if([1,2,3].includes(pref?.tint)&&pref.earned?.[pref.tint-1])tint=pref.tint;
+    }catch{}
+    document.documentElement.dataset.vqTheme=tint;
     const {days}=global.VitaCompanion.ascension(state.companion);
     const unlocked=thresholds.filter(n=>days>=n).length;
     const scene=by("exp-scene");
@@ -435,11 +441,70 @@
     for(const e of state.companion.progressHistory||[])if(e.type==="mission")note(local(e.at),4,"✦ "+e.title);
     return [...lines].sort(([a],[b])=>b.localeCompare(a));
   }
+  const skies=[["natural","Luz dorada",0],["mist","Bruma lunar",100],["rose","Pétalos de alba",300],["polar","Aurora boreal",700],["quiet","Sin destellos",0]];
+  function skyFor(xp){
+    let saved;
+    try{saved=localStorage.getItem("vq.sky."+global.VitaStore.localScope())}catch{}
+    return skies.find(([key,,cost])=>key===saved&&xp>=cost)||skies[0];
+  }
+  function sunlight(){
+    const hour=new Date().getHours();
+    document.documentElement.dataset.vqTime=hour<6||hour>=20?"night":hour<9?"dawn":hour>=17?"sunset":"day";
+  }
+  function practice(){
+    const dialog=by("vq-practice");
+    const lessons=[
+      ["¿Dónde registrarías un vaso de agua?","Hábitos","habits"],
+      ["¿Dónde consultarías tu despensa?","Nutrición","calories"],
+      ["¿Dónde prepararías una rutina?","Entrenamiento","workouts"]
+    ];
+    let index=0;
+    function step(){
+      by("practice-question").textContent=(index+1)+" / 3 · "+lessons[index][0];
+      by("practice-result").textContent="";
+      by("practice-go").hidden=by("practice-next").hidden=true;
+      by("practice-next").textContent=index===2?"Terminar":"Siguiente";
+      by("practice-options").replaceChildren(...lessons.map(([,name],i)=>{
+        const b=document.createElement("button");b.className="chip-btn";b.textContent=name;
+        b.onclick=()=>{
+          by("practice-result").textContent=i===index?"¡Exacto! Puedes ir allí o seguir practicando.":"Inténtalo de nuevo.";
+          by("practice-go").hidden=by("practice-next").hidden=i!==index;
+        };
+        return b;
+      }));
+    }
+    by("practice-open").onclick=()=>{index=0;step();dialog.showModal()};
+    by("practice-next").onclick=()=>{if(++index===3)dialog.close();else step()};
+    by("practice-go").onclick=()=>{
+      dialog.close();by("close-profile").click();
+      document.querySelector('.nav-btn[data-tab="'+lessons[index][2]+'"]').click();
+    };
+  }
+  const paths=[["",0],["Agua",100],["Tierra",100],["Aire",300],["Fuego",300]];
+  function formKey(c){return "vq.form."+global.VitaStore.localScope()+"."+c.species}
+  function chosenForm(c){
+    try{
+      const val=localStorage.getItem(formKey(c));
+      return paths.find(([id,xp])=>id===val&&c.xp>=xp)?.[0]||"";
+    }catch{return ""}
+  }
   function refuge(read){
     const el=n=>by("ce-"+n),panel=by("cel"),light=el("light"),deco=el("deco");
-    let limit=7,owner;
+    let limit=7,owner,period=0,monthly=false;
     const scope=()=>"vq.sanctuary."+global.VitaStore.localScope();
     const {STAGES,getStageInfo,renderSvg}=global.VitaCompanion;
+    const sky=el("sky");
+    function paintSky(key){
+      by("living-garden").dataset.sky=key;
+      el("stage").dataset.sky=key;
+    }
+    sky.onchange=()=>{
+      if(scope()!==owner)return panel.close();
+      const option=skies.find(([id,,cost])=>id===sky.value&&read().companion.xp>=cost);
+      if(!option)return;
+      try{localStorage.setItem("vq.sky."+global.VitaStore.localScope(),option[0]);paintSky(option[0])}
+      catch{sky.value=skyFor(read().companion.xp)[0];el("talk").textContent="No se pudo guardar el cielo."}
+    };
     const phase=el("phase");
     for(const stage of STAGES)phase.add(new Option(stage.level+" · "+stage.name,String(stage.level)));
     function preview(){
@@ -452,6 +517,15 @@
     function grow(c){
       const {current,next,progressPct,missingXp}=getStageInfo(c.xp);
       el("level").textContent=current.name;
+      const mark={fox:"✦",dragon:"✧",axolotl:"◌",sprout:"❋"}[c.species]||"✦";
+      el("aura").replaceChildren(...Array.from({length:current.level},(_,i)=>{
+        const spark=document.createElement("span");
+        const t=current.level===1?0:i/(current.level-1)*2-1;
+        spark.textContent=mark;
+        spark.style.left=(50+t*32)+"%";
+        spark.style.top=(5+38*t*t)+"%";
+        return spark;
+      }));
       el("growth").value=progressPct;
       el("goal").textContent=next?missingXp+" XP para "+next.name:"Evolución máxima · "+c.xp+" XP";
       el("trunk").setAttribute("transform","translate(73 130) scale("+(0.43+current.level*.08)+") translate(-73 -130)");
@@ -462,17 +536,156 @@
       phase.value=String(current.level);
       el("preview").replaceChildren();
     }
+    function adventureRoom(){
+      const s=read(),name=s.companion.name;
+      const trails=[
+        ["Manantial","Registra agua",s.water.currentMl>0,"💧","Rocío"],
+        ["Bosque","Completa un hábito",s.habits.some(h=>h.done),"🌿","Jade"],
+        ["Cumbre","Completa una sesión",s.workoutsCompletedToday>0,"🏆","Ámbar"]
+      ];
+      const id=owner+".rewards";
+      let saved={};
+      try{saved=JSON.parse(localStorage.getItem(id))||{}}catch{}
+      const earned=trails.map((t,i)=>saved.earned?.[i]===true);
+      const mood=trails[2][2]?"Orgullo":trails[1][2]?"Alegría":trails[0][2]?"Curiosidad":"Calma";
+      el("stage").dataset.mood=mood;
+      el("talk").textContent=name+" · "+mood+" · Toca para saludar.";
+      el("trail").replaceChildren(...trails.map(t=>new Option(t[0])));
+      el("trail").selectedIndex=Math.max(0,trails.findIndex((t,i)=>t[2]&&!earned[i]));
+      const prize=el("prize"),tint=el("tint");
+      function options(sel,field,base,value){
+        sel.replaceChildren(new Option(base),...trails.map((t,i)=>{
+          const option=new Option(t[field]+" · "+t[0]);option.disabled=!earned[i];return option;
+        }));
+        sel.selectedIndex=Number.isInteger(value)&&earned[value-1]?value:0;
+      }
+      function paint(){
+        el("treasure").textContent=trails[prize.selectedIndex-1]?.[3]||"";
+        document.documentElement.dataset.vqTheme=tint.selectedIndex;
+        const i=el("trail").selectedIndex,t=trails[i];
+        el("task").textContent=t[3]+" "+(earned[i]?"Tesoro conseguido":t[2]?"¡Expedición completada!":t[1]+" hoy para desbloquear "+t[4]);
+        el("claim").hidden=earned[i]||!t[2];
+      }
+      function save(){
+        if(scope()!==owner)return panel.close();
+        paint();
+        try{localStorage.setItem(id,JSON.stringify({earned,prize:prize.selectedIndex,tint:tint.selectedIndex}))}
+        catch{el("task").textContent="Sin espacio para guardar el tesoro."}
+      }
+      options(prize,3,"Ninguno",saved.prize);
+      options(tint,4,"Original",saved.tint);
+      prize.onchange=tint.onchange=save;
+      el("trail").onchange=paint;
+      const date=global.VitaStore.getTodayKey();
+      el("claim").onclick=()=>{
+        if(scope()!==owner||date!==global.VitaStore.getTodayKey())return panel.close();
+        const i=el("trail").selectedIndex;
+        if(earned[i]||!trails[i][2])return;
+        earned[i]=true;
+        options(prize,3,"Ninguno",i+1);options(tint,4,"Original",i+1);save();panel.scrollTop=0;
+      };
+      paint();
+    }
     function room(){
       const hour=new Date().getHours();
       el("stage").dataset.light=light.selectedIndex||(hour<6||hour>=19?2:hour<10?1:0);
       el("plant").toggleAttribute("hidden",deco.selectedIndex>1);
       el("gems").toggleAttribute("hidden",deco.selectedIndex%2===1);
     }
+    const symbols=["☀","☾","✦"],names=["Sol","Luna","Estrella"];
+    let chain=[],step=0;
+    function round(){
+      const level=getStageInfo(read().companion.xp).current.level;
+      chain=Array.from({length:3+Math.floor(level/3)},()=>Math.floor(Math.random()*3));
+      step=0;
+      el("again").hidden=true;
+      el("stars").replaceChildren(...symbols.map((symbol,i)=>{
+        const b=document.createElement("button");
+        b.type="button";b.textContent=symbol;b.setAttribute("aria-label",names[i]);
+        b.onclick=()=>{
+          if(scope()!==owner||step>=chain.length)return;
+          if(chain[step]!==i){clue("Prueba con "+names[chain[step]]+". ");return}
+          step++;
+          if(document.documentElement.dataset.motion!=="reduced"&&!document.documentElement.classList.contains("still-world")&&!global.matchMedia("(prefers-reduced-motion: reduce)").matches)
+            el("pet").animate?.([{transform:"translateY(0)"},{transform:"translateY(-9px) rotate("+[-6,0,6][i]+"deg)"},{transform:"translateY(0)"}],{duration:340});
+          if(step<chain.length)return clue();
+          el("clue").removeAttribute("aria-label");
+          el("clue").textContent="¡Constelación completa! "+read().companion.name+" encontró "+step+" luces.";
+          el("again").hidden=false;
+          for(const button of el("stars").children)button.disabled=true;
+          el("again").focus({preventScroll:true});
+        };
+        return b;
+      }));
+      clue();
+    }
+    function clue(hint=""){
+      const label=chain.slice(step).map(i=>symbols[i]).join(" · ");
+      el("clue").textContent=hint+"Sigue las luces · "+step+"/"+chain.length;
+      const sequence=document.createElement("strong");
+      sequence.textContent=label;
+      el("clue").append(sequence);
+      el("clue").setAttribute("aria-label",hint+"Faltan "+chain.slice(step).map(i=>names[i]).join(", "));
+    }
+    el("again").onclick=()=>{if(scope()!==owner)return panel.close();round();el("stars").firstElementChild.focus()};
     function journal(){
       const rows=adventure(read(),global.VitaStore.getTodayKey(),el("filter").selectedIndex);
       const list=el("entries");
-      list.textContent=rows.length?"":"Todavía no hay registros en esta vista.";
-      for(const [date,lines] of rows.slice(0,limit)){
+      const recent=new Map(rows),today=global.VitaStore.getTodayKey();
+      const start=new Date(today.slice(0,7)+"-01T12:00:00Z");
+      start.setUTCMonth(start.getUTCMonth()-period);
+      const first=start.toISOString().slice(0,10);
+      const offset=(start.getUTCDay()+6)%7;
+      start.setUTCMonth(start.getUTCMonth()+1);
+      const end=monthly?dayOffset(start.toISOString().slice(0,10),-1):dayOffset(today,-7*period);
+      const days=monthly?Array.from({length:Number(end.slice(-2))},(_,i)=>dayOffset(first,i)):Array.from({length:7},(_,i)=>dayOffset(end,i-6));
+      el("month").textContent=monthly?"Ver semana":"Ver mes";
+      el("week").classList.toggle("monthly",monthly);
+      el("week").setAttribute("aria-label",monthly?"Calendario mensual":"Semana");
+      el("prev").setAttribute("aria-label",monthly?"Mes anterior":"Semana anterior");
+      el("next").setAttribute("aria-label",monthly?"Mes siguiente":"Semana siguiente");
+      const format=date=>new Date(date+"T12:00").toLocaleDateString("es",{day:"numeric",month:"short"});
+      el("range").textContent=monthly?new Date(first+"T12:00").toLocaleDateString("es",{month:"long",year:"numeric"}):format(days[0])+" – "+format(end);
+      el("prev").disabled=!rows.some(([date])=>date<days[0]);
+      el("next").disabled=!period;
+      const previous=days.filter(date=>recent.has(dayOffset(date,-7))).length;
+      const visible=monthly||period?rows.filter(([date])=>date>=days[0]&&date<=end):rows;
+      const counts=days.map(date=>recent.get(date)?.length||0);
+      const max=Math.max(1,...counts);
+      el("stat").textContent=counts.filter(Boolean).length+" de "+days.length+" días con actividad";
+      if(!monthly&&previous)el("stat").textContent+=" · Antes "+previous+"/7";
+      el("caption").textContent=monthly?"Toca una fecha con actividad.":"Toca una barra para ver las entradas del día.";
+      el("week").replaceChildren(...days.map((date,i)=>{
+        const d=new Date(date+"T12:00"),b=document.createElement("button"),bar=document.createElement("i");
+        const label=d.toLocaleDateString("es",{day:"numeric",month:"short"})+" · "+counts[i]+(counts[i]===1?" entrada":" entradas");
+        b.type="button";b.setAttribute("aria-label",label);
+        bar.style.height=(3+44*counts[i]/max)+"px";
+        b.dataset.filled=String(counts[i]>0);
+        if(monthly){
+          b.textContent=d.getDate();b.disabled=!counts[i];
+          if(!i)b.style.gridColumnStart=String(offset+1);
+          if(date===today)b.setAttribute("aria-current","date");
+        }else b.append(bar,date===today?"Hoy":d.toLocaleDateString("es",{weekday:"short"}).slice(0,2));
+        b.onclick=()=>{
+          for(const peer of el("week").children)peer.setAttribute("aria-pressed",String(peer===b));
+          el("caption").textContent=label;
+          for(const item of list.children)item.hidden=item.querySelector("time").dateTime!==date;
+          el("more").hidden=false;
+          el("more").textContent=monthly?"Ver todo el mes":period?"Ver esta semana":"Ver todos los días";
+          el("more").onclick=()=>journal();
+        };
+        return b;
+      }));
+      if(monthly){
+        el("week").prepend(...[..."LMXJVSD"].map(letter=>{
+          const h=document.createElement("span");h.textContent=letter;return h;
+        }));
+        limit=31;
+      }
+      el("more").textContent="Ver días anteriores";
+      el("more").onclick=()=>{limit+=7;journal()};
+      list.textContent=visible.length?"":"Sin registros en esta vista.";
+      for(const [date,lines] of visible.slice(0,limit)){
         const item=document.createElement("article"),d=document.createElement("time");
         d.dateTime=date;d.textContent=new Date(date+"T12:00").toLocaleDateString("es",{dateStyle:"long"});
         item.append(d);
@@ -481,7 +694,7 @@
         }
         list.append(item);
       }
-      el("more").hidden=rows.length<=limit;
+      el("more").hidden=visible.length<=limit;
     }
     function open(home){
       owner=scope();
@@ -490,15 +703,35 @@
       if(home){
         const c=read().companion;
         grow(c);
-        el("pet").innerHTML=global.VitaCompanion.renderSvg(c.xp,c.palette,"celestia",{species:c.species,accessory:c.accessory});
+        el("play").open=false;round();
+        sky.replaceChildren(...skies.map(([key,name,cost])=>{
+          const o=new Option(name+(cost>c.xp?" · "+cost+" XP":""),key);
+          o.disabled=cost>c.xp;return o;
+        }));
+        sky.value=skyFor(c.xp)[0];paintSky(sky.value);
+        const reward=skies.find(x=>x[2]>c.xp);
+        el("reward").textContent=reward?"Faltan "+(reward[2]-c.xp)+" XP para "+reward[1]:"Todos los cielos desbloqueados";
+        const form=el("form");
+        form.replaceChildren(...paths.map(([element,min])=>{
+          const option=new Option((element||"Original")+(c.xp<min?" · "+min+" XP":""),element);
+          option.disabled=c.xp<min;return option;
+        }));
+        form.value=chosenForm(c);
+        const paintForm=()=>el("pet").innerHTML=global.VitaCompanion.renderSvg(c.xp,c.palette,"celestia",{species:c.species,accessory:c.accessory,element:form.value});
+        paintForm();
+        form.onchange=()=>{
+          if(scope()!==owner)return panel.close();
+          try{localStorage.setItem(formKey(c),form.value)}catch{form.value=chosenForm(c);el("talk").textContent="No se pudo guardar la forma.";return}
+          paintForm();global.dispatchEvent(new Event("vq-form"));
+        };
         el("talk").textContent="Toca a "+c.name+" para saludar.";
         light.selectedIndex=deco.selectedIndex=0;
         try{
           const saved=localStorage.getItem(owner);
           if(/^[012][0123]$/.test(saved)){light.selectedIndex=+saved[0];deco.selectedIndex=+saved[1]}
         }catch{}
-        room();
-      }else{limit=7;el("filter").selectedIndex=0;journal()}
+        room();adventureRoom();
+      }else{monthly=false;period=0;limit=7;el("filter").selectedIndex=0;journal()}
       panel.showModal();panel.scrollTop=0;
     }
     el("home").onclick=()=>open(true);
@@ -516,14 +749,25 @@
       try{localStorage.setItem(owner,""+light.selectedIndex+deco.selectedIndex)}
       catch{el("talk").textContent="Cambio temporal. Sin espacio en el dispositivo."}
     };
-    el("filter").onchange=()=>{limit=7;journal()};
+    el("month").onclick=()=>{monthly=!monthly;period=0;limit=7;journal()};
+    el("prev").onclick=()=>{period++;limit=7;journal()};
+    el("next").onclick=()=>{period=Math.max(0,period-1);limit=7;journal()};
+    el("filter").onchange=()=>{period=0;limit=7;journal()};
     el("more").onclick=()=>{limit+=7;journal()};
     global.addEventListener("vitaquest:profile-selected",()=>{
       panel.close();el("entries").replaceChildren();el("pet").replaceChildren();el("talk").textContent="";
     });
   }
   function bind(read){
-    refuge(read);
+    refuge(read);practice();sunlight();
+    let timer;
+    function resume(){
+      clearTimeout(timer);
+      if(document.hidden)return;
+      sunlight();
+      timer=setTimeout(resume,3600000-Date.now()%3600000);
+    }
+    document.addEventListener("visibilitychange",resume);resume();
     postOffice(read);
     refresh=together();
     by("exp-scene").onchange=event=>{
@@ -724,6 +968,14 @@
       controls.hidden=false;
       pause.textContent="Pausar";
       slow.setAttribute("aria-pressed","false");
+      by("tech-frame").textContent="Ver posición final";
+      by("tech-frame").onclick=()=>{
+        svg.pauseAnimations();
+        const final=by("tech-frame").textContent==="Ver posición final";
+        svg.setCurrentTime(final?(slow.getAttribute("aria-pressed")==="true"?3.6:1.8):0);
+        by("tech-frame").textContent=final?"Ver inicio":"Ver posición final";
+        pause.textContent="Reanudar";
+      };
       pause.onclick=()=>{
         if(svg.animationsPaused())svg.unpauseAnimations();
         else svg.pauseAnimations();
@@ -764,7 +1016,7 @@
     motion(panel,entry);
     id("tech").showModal();
   }
-  global.Expedition={adventure,personalBests,parsePost,guide,showGuide,exercise,diary,directory,mealPlan,dayOffset,draw,bind,readyRecipes,groceries};
+  global.Expedition={chosenForm,skyFor,adventure,personalBests,parsePost,guide,showGuide,exercise,diary,directory,mealPlan,dayOffset,draw,bind,readyRecipes,groceries};
 })(window);
 
 ;// Shared UI. The QA builder requires the authenticated transport.
@@ -818,6 +1070,7 @@
    b.type='button';b.onclick=action;return b;
  }
  async function run(op='read',params={},silent=false){
+   if(connected&&navigator.onLine===false){by("status").textContent="Sin conexión. Vuelve a intentarlo cuando tengas red.";return;}
    const generation=epoch;
    if(busy){if(!silent)by('status').textContent='Actualización en curso. Vuelve a intentarlo en un momento.';return;}
    busy=true;root.inert=!silent;by('user').disabled=true;if(!silent)by('status').textContent='';
@@ -899,6 +1152,13 @@
      icons.append(scene.querySelector('svg'));
      icons.insertAdjacentHTML('beforeend',VitaCompanion.renderSvg(0,VitaCompanion.CREATURES[friend].palette,'visiting',{species:friend}));
      scene.prepend(icons);
+     const memory=add(scene,'small','');
+     button(scene,'Saludar en pareja',()=>{
+       icons.removeAttribute('data-party');
+       void icons.offsetWidth;
+       icons.dataset.party='yes';
+       memory.textContent='Sol y Luna combinan '+state.notes.map(n=>gifts[n.gift]).join(' + ')+'.';
+     },true);
    }
    const received=state.notes.find(n=>n.author===other);
    if(received){
@@ -908,18 +1168,43 @@
    }
    if(state.day&&state.marks){
      const tasks=[
-       'Elijan una receta que quieran preparar juntos.',
-       'Compartan un momento de descanso sin pantallas.',
-       'Cuéntense algo que les hizo sonreír hoy.',
-       'Elijan una actividad para disfrutar esta semana.',
-       'Cada uno proponga un ingrediente para la próxima comida.',
-       'Compartan una canción que les guste.',
-       'Recuerden algo que consiguieron juntos.'
+       ["Cena en equipo","Elige un ingrediente disponible.","Propón una receta con ese ingrediente."],
+       ["Un respiro","Busca un lugar tranquilo.","Elige un momento para descansar juntos."],
+       ["Pequeñas alegrías","Comparte algo que te hizo sonreír.","Cuenta qué te gustó de la historia de tu pareja."],
+       ["Una ruta nueva","Propón un destino cercano.","Elige una hora para salir juntos."],
+       ["Despensa en orden","Revisa qué alimento vence antes.","Planea cómo aprovecharlo a tiempo."],
+       ["Banda sonora","Elige una canción para compartir.","Elige una segunda canción para la lista compartida."],
+       ["Nuestra semana","Recuerda algo que lograron juntos.","Elige algo que te gustaría repetir."]
      ];
+     const day=Math.floor(Date.parse(state.day+"T00:00:00Z")/86400000);
+     const task=tasks[day%7],first=Math.floor(day/7)%2;
      const mission=add(root,'section','','tg-mission');
      const count=Number(!!state.marks[0])+Number(!!state.marks[1]);
+     const goals=[!!state.marks[0],!!state.marks[1],state.notes.some(n=>n.author===0),state.notes.some(n=>n.author===1)];
+     const total=goals.filter(Boolean).length;
+     if(Array.isArray(state.sharedDays)){
+       const days=state.sharedDays.length;
+       const weekly=add(root,'details','','tg-weekly');
+       add(weekly,'summary',days>=3?'✦ Semana en equipo · lograda':'Semana en equipo · '+days+'/3 días');
+       add(weekly,'p','Completen juntos el reto diario en tres días distintos. La semana empieza el lunes UTC.');
+       add(weekly,'small',days?state.sharedDays.map(d=>new Date(d+'T12:00').toLocaleDateString('es',{weekday:'short',day:'numeric'})).join(' · '):'Hoy pueden conseguir la primera marca.');
+     }
+     const garden=add(scene,'div','','tg-garden');
+     garden.setAttribute('role','img');
+     garden.setAttribute('aria-label','Jardín compartido · '+total+' de 4 flores');
+     goals.forEach(done=>add(garden,'span',done?'✿':'○'));
+     const goal=add(mission,'details','','tg-goals');
+     add(goal,'summary',total===4?'Jardín en flor · 4/4':'Jardín compartido · '+total+'/4');
+     names.forEach((person,i)=>add(goal,'p',person+(me===i?' · tú':'')+' · '+(goals[i]?'✓':'○')+' tarea de hoy · '+(goals[i+2]?'✓':'○')+' regalo'));
+     add(goal,'small','Una flor por cada tarea y regalo de hoy. Se renuevan a medianoche UTC.');
      add(mission,'strong',count===2?'✦ ¡Reto en pareja logrado!':'✦ Reto diario · '+count+'/2');
-     add(mission,'p',tasks[new Date(state.day+'T00:00:00Z').getUTCDay()]);
+     add(mission,'h4',task[0]);
+     add(mission,'p',task[me===first?1:2],'tg-mine');
+     const details=add(mission,'details','');
+     add(details,'summary','Parte de '+names[1-me]);
+     add(details,'p',task[me===first?2:1]);
+     const meter=add(mission,'progress','');
+     meter.max=2;meter.value=count;meter.setAttribute('aria-label','Progreso del reto compartido');
      const trail=add(mission,'div','','tg-row');
      names.forEach((n,i)=>add(trail,'span',(state.marks[i]?'✓ ':'○ ')+n+(me===i?' · tú':'')));
      button(mission,state.marks[me]?'Deshacer mi marca':'Hecho por mí',()=>{
@@ -1004,6 +1289,15 @@
    const wanting=state.shopping||[];
    add(shopping,'summary','Compras pendientes · '+wanting.length);
    shopping.open=wanting.length>0;
+   if(wanting.length){
+     add(shopping,'small',wanting.reduce((sum,x)=>sum+Number(x.grams),0)+' g en total');
+     button(shopping,'Copiar pendientes',async()=>{
+       try{
+         await navigator.clipboard.writeText(wanting.map(x=>x.item+' · '+x.grams+' g').join('\n'));
+         if(shopping.isConnected)by('status').textContent='Lista copiada.';
+       }catch{if(shopping.isConnected)by('status').textContent='Puedes seleccionar las cantidades manualmente.'}
+     },true);
+   }
    add(shopping,'small',state.day?'Pasar a despensa suma los gramos a las existencias comunes y quita el pedido.':'Marcar comprado quita la petición para ambos. Registra el lote aparte.');
    const ask=add(shopping,'form',''),item=add(ask,'input','');
    Object.assign(item,{placeholder:'Qué hace falta',maxLength:60,required:true});
@@ -1052,9 +1346,38 @@
  }
  if(connected){
    by('switch').style.display='none';
-   for(const type of ['vitaquest:profile-selected','vitaquest:cloud-session','offline'])window.addEventListener(type,invalidate);
-   const poll=()=>{if(box.open&&!document.hidden&&box.getClientRects().length&&!busy)run('read',{seen:revision,day},true)};
-   setInterval(poll,30000);
+   for(const type of ['vitaquest:profile-selected','vitaquest:cloud-session'])window.addEventListener(type,invalidate);
+   window.addEventListener('offline',()=>{
+     clearTimeout(timer);
+     if(!box.open)return;
+     if(!busy&&changed){
+       by('status').textContent='Sin conexión. Tu borrador sigue aquí. Revisa antes de enviar.';
+       return;
+     }
+     epoch++;day=null;revision=null;seen='';queued=false;
+     root.replaceChildren();
+     by('status').textContent='Sin conexión. Consultaremos el valle al volver.';
+   });
+   let lastPoll=0,timer;
+   let recovering=false,attempts=0;
+   const poll=()=>{
+     clearTimeout(timer);
+     if(!box.open||document.hidden||navigator.onLine===false)return;
+     const now=Date.now();
+     if(recovering&&!window.VitaCloud?.isReady()&&attempts++<6){timer=setTimeout(poll,1500);return}
+     recovering=false;
+     if(now-lastPoll<2000||busy){timer=setTimeout(poll,Math.max(500,2000-(now-lastPoll)));return}
+     if(box.getClientRects().length){
+       lastPoll=now;run('read',{seen:revision,day},true);
+     }
+     timer=setTimeout(poll,30000);
+   };
+   box.addEventListener('toggle',poll);
+   window.addEventListener('online',()=>{
+     if(changed)by('status').textContent='Conexión recuperada. Revisa tu borrador.';
+     attempts=0;recovering=true;lastPoll=0;poll();
+   });
+   poll();
    document.addEventListener('visibilitychange',poll);
    window.addEventListener('focus',poll);
  }

@@ -106,15 +106,44 @@
     }
     return [...result.values()].sort((a,b)=>a.name.localeCompare(b.name,"es"));
   }
-  function prescription(rows,goal){
+  function progression(rows){
+    const latest=rows.at(-1);
+    if(!latest)return "";
+    const prior=rows.slice(0,-1).reverse().find(x=>x.loadKg===latest.loadKg);
+    if(!prior)return "Primera referencia con "+latest.loadKg+" kg.";
+    const delta=latest.reps-prior.reps;
+    const change=delta===0?"Mismas repeticiones":(delta>0?"+":"")+delta+" rep"+(Math.abs(delta)===1?"":"s");
+    return change+" con "+latest.loadKg+" kg respecto al "+prior.date.toLocaleDateString("es")+".";
+  }
+  function restTarget(name,rir){
+    const compound=/sentadilla|prensa|dominada|remo|peso muerto|press|zancada|hip thrust/i.test(name);
+    return (compound?120:60)+(rir<=1?60:rir===2?30:0);
+  }
+  function alternatives(routines,name,gear){
+    const target=muscle(name);
+    return library(routines.filter(r=>r.equipment===gear||r.equipment==="none"))
+      .filter(x=>x.name!==name&&(target==="Sin clasificar"||x.group===target));
+  }
+  function prescription(rows,goal,energy="normal"){
     const last=rows.at(-1);
     const record=rows.reduce((best,x)=>!best||x.loadKg>best.loadKg||x.loadKg===best.loadKg&&x.reps>best.reps?x:best,null);
     const rpe=last && Number.isInteger(last.rir)&&last.rir>=0&&last.rir<=4?10-last.rir:null;
     const focus={strength:"Compara cargas con el mismo recorrido y repeticiones.",size:"Prioriza repeticiones controladas antes de subir la carga.",endurance:"Mantén la técnica al alargar la serie."};
     const falling=rows.length>=3&&rows.slice(-3).every(x=>x.loadKg===last.loadKg)&&rows.at(-3).reps>rows.at(-2).reps&&rows.at(-2).reps>last.reps;
     const note=falling?"Dos descensos con la misma carga. Considera una semana más ligera si notas fatiga.":advice(rows);
-    return {record,rpe,note:note+" "+focus[goal]};
+    let guidance=note+" "+focus[goal];
+    if(energy==="pain")guidance="Detén el ejercicio que causa dolor. Si persiste, consulta a un profesional de salud.";
+    else if(energy==="tired")guidance=last?.rir===0||falling?
+      "Hoy conviene descansar. Tu registro anterior también muestra un esfuerzo alto o una bajada de rendimiento.":
+      "Puedes descansar o hacer una sesión más corta. Deja repeticiones en reserva y evita subir la carga.";
+    else if(energy==="fresh" && last && last.rir!=null && last.rir<=1)
+      guidance="Aunque tengas energía, tu última sesión dejó poca reserva. Mantén la carga y cuida la técnica.";
+    const consistent=rows.length>=2&&rows.slice(-2).every(x=>x.ok&&x.rir>=2&&x.loadKg===last.loadKg&&x.loadKg>0);
+    if(consistent&&!falling&&last.reps>=rows.at(-2).reps&&["normal","fresh"].includes(energy))
+      guidance="Si ya alcanzaste el máximo de tu rango en todas las series, prueba el menor incremento disponible. Si no, intenta una repetición más con "+last.loadKg+" kg dentro de tu rango.";
+    return {record,rpe,note:guidance};
   }
+  let energyScope;
   function coach(state,history,volume,weeks){
     const $=id=>document.getElementById(id), pick=$("coach-lift"),goal=$("coach-goal");
     function options(el,values,all){
@@ -125,11 +154,93 @@
     goal.value=state.coachGoal||"strength";
     options(pick,[...history.keys()]);
     pick.hidden=!history.size;
+    const energy=$("coach-energy");
+    const key=JSON.stringify([global.VitaStore.localScope(),global.VitaStore.getTodayKey()]);
+    if(energyScope!==key){energyScope=key;energy.value="normal"}
+    const sets=$("coach-sets"),toggle=$("coach-start-light");
+    const periodKey="vq.light."+global.VitaStore.localScope();
+    const today=global.VitaStore.getTodayKey();
+    let plan;
+    try{plan=JSON.parse(localStorage.getItem(periodKey))}catch{}
+    const active=()=>plan?.start<=today && plan?.end>=today && Number.isInteger(plan.sets)&&plan.sets>=1&&plan.sets<=20;
+    if(active())sets.value=String(plan.sets);
+    toggle.onclick=()=>{
+      if(periodKey!=="vq.light."+global.VitaStore.localScope()||today!==global.VitaStore.getTodayKey())return;
+      try{
+        if(active()){localStorage.removeItem(periodKey);plan=null}
+        else{
+          if(!sets.reportValidity()||!sets.value)return;
+          const next={start:today,end:global.Expedition.dayOffset(today,6),sets:sets.valueAsNumber};
+          localStorage.setItem(periodKey,JSON.stringify(next));plan=next;
+        }
+        sets.oninput();pick.onchange();
+      }catch{$("coach-light").textContent="No se pudo guardar el plan en este dispositivo."}
+    };
+    sets.oninput=()=>{
+      const n=sets.valueAsNumber;
+      const strip=$("light-days");
+      strip.hidden=!active();
+      if(active()){
+        strip.replaceChildren(...Array.from({length:7},(_,i)=>{
+          const date=global.Expedition.dayOffset(plan.start,i);
+          const d=new Date(date+"T12:00");
+          const day=document.createElement("span");
+          day.textContent=d.toLocaleDateString("es",{weekday:"short"}).slice(0,2);
+          const number=document.createElement("b");
+          number.textContent=d.getDate();
+          day.append(number);
+          if(date===today)day.setAttribute("aria-current","date");
+          return day;
+        }));
+      }
+      sets.disabled=active()===true;
+      toggle.textContent=active()?"Terminar semana ligera":"Empezar hoy en este dispositivo";
+      $("coach-light").textContent=sets.validity.valid&&n>0?
+        (active()?"Día "+(1+(Date.parse(today)-Date.parse(plan.start))/86400000)+" de 7":"Durante 7 días")+" · "+Math.max(1,Math.floor(n*2/3))+" de "+n+" series por ejercicio, con carga cómoda y sin llegar al fallo. Revisa tu recuperación antes de retomar.":
+        "Elige de 1 a 20 series.";
+    };
+    sets.oninput();
+    energy.onchange=()=>pick.onchange();
     pick.onchange=()=>{
+      $("coach-easy").hidden=energy.value==="pain";
       const rows=history.get(pick.value)||[];
-      const {record,note,rpe}=prescription(rows,goal.value);
+      const {record,note,rpe}=prescription(rows,goal.value,energy.value);
       $("coach-record").textContent=record?"Récord de carga · "+record.loadKg+" kg × "+record.reps:"Aún no hay series con carga";
-      $("coach-advice").textContent=note;
+      $("coach-advice").textContent=active()&&["normal","fresh"].includes(energy.value)?
+        "Semana ligera hasta el "+new Date(plan.end+"T12:00").toLocaleDateString("es",{day:"numeric",month:"long"})+" · "+Math.max(1,Math.floor(plan.sets*2/3))+" series por ejercicio. Evita subir la carga.":note;
+      const track=$("coach-track");
+      track.hidden=!rows.length;
+      track.querySelector("p").textContent=progression(rows);
+      const last=rows.at(-1);
+      const prior=last?.loadKg>0&&rows.slice(0,-1).reverse().find(x=>x.loadKg===last.loadKg&&x.date<last.date);
+      const same=$("coach-same");
+      same.hidden=!prior;
+      same.textContent=prior?"Con "+last.loadKg+" kg · "+prior.reps+" → "+last.reps+" repeticiones":"";
+      const recent=rows.slice(-6).reverse();
+      const peak=Math.max(1,...recent.map(x=>x.loadKg));
+      const info=$("load-info");
+      info.textContent="Carga en kg · toca una barra";
+      $("load-bars").replaceChildren(...recent.slice().reverse().map(x=>{
+        const b=document.createElement("button"),bar=document.createElement("i");
+        b.type="button";
+        const date=x.date.toLocaleDateString("es",{day:"numeric",month:"short"});
+        const label=date+" · "+x.loadKg+" kg × "+x.reps;
+        b.setAttribute("aria-label",label);
+        bar.style.height=(4+52*x.loadKg/peak)+"px";
+        b.append(bar,x.loadKg+" kg");
+        b.onclick=()=>{
+          info.textContent=label;
+          for(const other of b.parentElement.children)other.setAttribute("aria-pressed",String(other===b));
+        };
+        return b;
+      }));
+      const max=Math.max(1,...recent.map(x=>x.reps));
+      track.querySelector("ol").replaceChildren(...recent.map(x=>{
+        const li=document.createElement("li");
+        li.textContent=x.date.toLocaleDateString("es",{day:"numeric",month:"short"})+" · "+x.loadKg+" kg × "+x.reps+(x.rir==null?"":" · RIR "+x.rir);
+        li.style.setProperty("--reps",100*x.reps/max+"%");
+        return li;
+      }));
       $("coach-reason").textContent=rows.length?"Última sesión · "+rows.at(-1).loadKg+" kg × "+rows.at(-1).reps+(rpe!==null?" · RPE ≈ "+rpe+"/10":" · sin RPE estimable"):"Al terminar una rutina, guarda las repeticiones, kg y RIR para comparar sesiones.";
     };
     pick.onchange();
@@ -401,5 +512,5 @@
   function supplies(...args){
     return allocation(...args).missing;
   }
-  global.VitaInsights={capacity,stockView,completed,timed,loaded,timeline,allocation,supplies,serving,training,advice,compare,draw,inventory,library,prescription};
+  global.VitaInsights={restTarget,alternatives,progression,capacity,stockView,completed,timed,loaded,timeline,allocation,supplies,serving,training,advice,compare,draw,inventory,library,prescription};
 })(window);

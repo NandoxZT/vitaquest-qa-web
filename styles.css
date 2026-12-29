@@ -4218,3 +4218,159 @@ body:has(dialog[open],#identity-profile:not([hidden])) .valley *{animation-play-
 #tab-dashboard .asc-trio button.daily-done small::after{content:" ✓"}
 #tab-dashboard .asc-trio button:active{background:color-mix(in srgb,var(--hue) 18%,var(--bg-elev))}
 #tab-dashboard .asc-trio button:focus-visible,#identity-profile summary:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+
+/* Registro rápido */
+#quick-entry .quick-water{margin:14px 0 8px;background:var(--wash);border-radius:18px;padding:14px 14px 2px}
+.quick-water>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#quick-total{font-size:.88rem;color:var(--muted);font-variant-numeric:tabular-nums}
+#quick-progress{display:block;width:100%;height:8px;margin:10px 0 14px;accent-color:var(--primary)}
+#quick-entry .quick-water .fast{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#quick-entry .quick-water button{border-radius:14px;background:var(--bg-elev);justify-content:center;border:var(--edge);font-weight:650}
+#quick-custom summary{cursor:pointer;padding:13px 0;font-size:.93rem}
+#quick-ml{gap:6px;font-size:1rem;margin-bottom:12px;flex-wrap:wrap}
+#quick-ml input{min-width:0;width:5rem;flex:1;padding:8px;min-height:46px;font-size:1rem}
+#quick-entry #quick-ml button{width:auto;padding:0 12px;color:var(--text);font-size:1rem}
+#quick-entry #quick-training{justify-content:space-between;border:0}
+#quick-entry #quick-training[data-active=true]{margin-top:10px;padding:12px;background:var(--wash);border-radius:14px;font-weight:650}
+#quick-training b{color:var(--primary);font-variant-numeric:tabular-nums}
+
+/* Cielos del valle */
+:is(#living-garden,#ce-stage){--starlight:#ffe39a}
+:is(#living-garden,#ce-stage)[data-sky=mist]{--starlight:#adceff}
+:is(#living-garden,#ce-stage)[data-sky=rose]{--starlight:#ffafd7}
+:is(#living-garden,#ce-stage)[data-sky=polar]{--starlight:#73ffe3}
+#valley-sky,#ce-aura{color:var(--starlight);filter:drop-shadow(0 0 5px currentColor)}
+#ce-aura{position:absolute;inset:9% 0 auto;z-index:2;text-align:center;letter-spacing:.35em;font-size:1.35rem;pointer-events:none}
+#ce-stage[data-sky]:not([data-sky=quiet])::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--starlight) 44%,transparent),transparent 65%)}
+#living-garden[data-sky=quiet] #valley-sky,#ce-stage[data-sky=quiet] #ce-aura{display:none}
+@keyframes valley-drift{50%{transform:translateY(-5px)}}
+@keyframes valley-bow{45%{transform:translateY(-5px) rotate(-5deg)}}
+@media(prefers-reduced-motion:no-preference){
+ html[data-motion=system]:not(.still-world) :is(#tab-dashboard.active #valley-sky>g,#cel[open] #ce-aura){animation:valley-drift 6s ease-in-out infinite}
+ html[data-motion=system]:not(.still-world) .valley:has(.garden-bed.lit) #dash-companion-svg:active{animation:valley-bow .5s ease-out}
+}
+#use-week,#coach-track{padding:0 12px;background:var(--wash);border-radius:14px;margin-block:10px}
+:is(#use-week,#coach-track) summary{cursor:pointer;padding:14px 0;font-weight:650}
+#use-week>div{display:grid;gap:8px;padding-bottom:14px;grid-template-columns:minmax(0,1fr)}
+#use-week button{white-space:normal;text-align:left;overflow-wrap:anywhere;min-height:44px}
+#coach-track ol{list-style:none;margin:0;padding:0 0 12px}
+#coach-track li{padding:10px 0;font-variant-numeric:tabular-nums}
+#coach-track li::after{content:"";display:block;margin-top:5px;width:var(--reps);height:4px;background:var(--primary);border-radius:4px}
+.tg-mission progress{width:100%;accent-color:#ffe39a;height:8px}
+.tg-mission summary{cursor:pointer;padding-block:12px}
+.tg-mission h4{margin:12px 0 0}
+
+#restock #cart-items label:not([hidden]){display:flex;flex-direction:row;justify-content:flex-start;text-align:left;align-items:center;gap:12px;padding:10px 4px;min-height:48px;border-bottom:var(--edge);cursor:pointer}
+#restock #cart-items input{margin:0;width:22px;height:22px;flex:none;accent-color:var(--primary)}
+#restock #cart-items span{font-size:1rem;color:var(--text);overflow-wrap:anywhere}
+#cart-items input:checked+span{text-decoration:line-through;color:var(--muted)}
+#cart-status{display:block;padding:10px 0;color:var(--muted)}
+#rest-last{grid-column:1/-1;font-size:.95rem;text-align:center;padding-top:8px}
+#rest-end{font-variant-numeric:tabular-nums;color:var(--muted)}
+#restock{scroll-margin-top:6rem}
+#cart-tools:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
+#cart-tools button{min-height:44px;flex:1 1 auto}
+#cart-mode[aria-pressed=true]{background:var(--primary);color:var(--bg);font-weight:700}
+#cart-progress{width:100%;height:8px;accent-color:var(--primary)}
+#cart-items label[hidden]{display:none}
+
+/* Aetheria XXI · semana y santuario */
+.seven-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:12px 0}
+.seven-days button,#ce-stars button{border:1px solid var(--card-border);border-radius:12px;background:var(--wash);color:var(--text);cursor:pointer;padding:8px 0;min-width:0;min-height:48px}
+.seven-days button{font:inherit;font-size:.8rem;display:flex;flex-direction:column;align-items:center;justify-content:end;gap:6px}
+.seven-days button[data-filled=true]{background:color-mix(in srgb,var(--primary) 16%,var(--bg-elev))}
+.seven-days button[aria-pressed=true]{border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary)}
+.seven-days b{font-size:.98rem}
+#ce-week i{display:block;border-radius:6px;width:55%;background:var(--primary)}
+#ce-week [data-filled=false] i{opacity:.3}
+#ce-chart,#ce-play{background:var(--wash);margin:12px 0;padding:12px;border-radius:18px}
+#ce-play summary{cursor:pointer;padding-block:8px;min-height:36px}
+#ce-stars{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-block:12px}
+#ce-stars button{font-size:1.7rem;background:var(--bg-elev);color:var(--primary)}
+#ce-stars button:disabled{opacity:.6}
+#ce-clue{line-height:1.6}
+#recipe-day-info{overflow-wrap:anywhere}
+#recipe-gaps{min-height:44px;margin-block:8px}
+#tg-content .tg-garden{display:flex;gap:10px;background:#17142eda;padding:2px 16px;margin-bottom:8px;border-radius:20px;color:#ffda8b;font-size:1.4rem}
+.tg-goals{border-bottom:1px solid #ffffff30;padding-bottom:6px;margin-bottom:10px}
+.tg-goals p{font-size:.9rem}
+#ce-stage #ce-aura{inset:0;pointer-events:none;letter-spacing:0}
+#ce-aura>span{position:absolute;transform:translateX(-50%);line-height:1;font-size:1.1rem}
+#ce-stage:has(#ce-pet svg[data-creature=axolotl]) #ce-aura>span{font-size:1.4rem}
+#cel>form:first-child{position:sticky;top:-16px;z-index:5;background:var(--card);padding:8px 16px;margin:-8px -16px 8px}
+#ce-clue strong{display:block;text-align:center;font-size:1.45rem;color:var(--text)}
+#ce-period{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;margin-bottom:10px}
+#cel #ce-period button{font-size:1.5rem}
+#ce-period button:disabled{opacity:.35}
+#ce-range,#coach-same{font-size:.9rem}
+
+/* Aetheria XLV */
+html[data-vq-time=night] .valley .terrain{filter:brightness(.76) saturate(.9) hue-rotate(11deg)}
+html[data-vq-time=dawn] .valley .terrain{filter:sepia(.19) brightness(1.08)}
+html[data-vq-time=sunset] .valley .terrain{filter:sepia(.32) saturate(1.3)}
+html[data-vq-theme="1"]{--vq-glow:#52c6f5}
+html[data-vq-theme="2"]{--vq-glow:#37d39e}
+html[data-vq-theme="3"]{--vq-glow:#ffb64c}
+:is(.asc-home,#cel,#identity-profile){--shine:var(--vq-glow,var(--primary))}
+#ce-treasure{position:absolute;z-index:3;right:16%;top:31%;font-size:1.7rem;filter:drop-shadow(0 0 9px var(--shine))}
+#ce-trip,#hero-kit,#coach-easy{background:var(--wash);padding:14px;border-radius:18px;margin:10px 0}
+#ce-trip summary,#coach-easy summary{cursor:pointer;padding-block:6px}
+#cel #ce-trip label{margin-top:10px;flex-flow:row wrap;justify-content:space-between;align-items:center}
+#ce-trip select{max-width:65%}
+#ce-trip button,#rest-smart{grid-column:1/-1;width:100%}
+#cel>form:first-child,#hero-kit{box-shadow:inset 0 -2px color-mix(in srgb,var(--shine) 24%,transparent)}
+#tab-dashboard .asc-home .asc-trio,#tab-dashboard #cel-path{
+ border-radius:22px;padding:8px;border:1px solid color-mix(in srgb,var(--shine) 20%,transparent);
+ background:radial-gradient(ellipse at top left,color-mix(in srgb,var(--shine) 14%,transparent),transparent 80%),var(--card)}
+#tab-dashboard #cel-path button{min-height:64px;background:var(--wash);font-weight:650;gap:8px}
+#tab-dashboard #cel-path svg{color:color-mix(in srgb,var(--shine) 65%,var(--text))}
+#tab-dashboard #cel-path button:last-child svg{transform:rotate(6deg)}
+#vq-practice{color:var(--text);background:var(--card);border:0;border-radius:24px;padding:20px;width:min(92vw,420px)}
+#vq-practice::backdrop{background:#080822ab}
+#vq-practice form{float:right}
+#practice-options{display:grid;gap:8px}
+#practice-options button,.swap-gear{min-width:0;min-height:44px;width:100%}
+#scan-photo-label:not([hidden]){display:grid;gap:8px;margin:12px auto}
+#scan-photo{max-width:100%}
+#recipe-urgent[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--primary)}
+#recipe-personal{display:block;margin-top:8px}
+@keyframes vq-enter{from{opacity:.4;translate:0 5px}to{opacity:1;translate:0}}
+@keyframes vq-greet{50%{translate:0 -7px;rotate:5deg}}
+@media(prefers-reduced-motion:no-preference){
+ html:not([data-motion=reduced]):not(.still-world) .tab-panel.active{animation:vq-enter .2s ease-out}
+ html:not([data-motion=reduced]):not(.still-world) :is(#ce-stage[data-mood="Alegría"],#ce-stage[data-mood="Orgullo"]) #ce-pet,
+ html:not([data-motion=reduced]):not(.still-world) .tg-friends[data-party] svg{animation:vq-greet .58s ease-in-out 2}
+}
+html:is([data-vq-theme="1"],[data-vq-theme="2"],[data-vq-theme="3"]) :is(#cel,.passport,.asc-home #suggested){box-shadow:inset 0 0 38px color-mix(in srgb,var(--vq-glow) 18%,transparent)}
+#ce-trip summary::marker{color:var(--shine)}
+#ce-task{background:var(--wash);border-radius:14px;padding:10px}
+#ce-stage[data-mood="Curiosidad"] #ce-pet{rotate:-5deg}
+#hero-medals{list-style:none;display:grid;gap:6px;padding:0}
+#hero-medals li{border-radius:12px;background:var(--wash);padding:9px 12px;font-size:.9rem}
+#hero-outfit{margin-top:12px;font-weight:650}
+#hero-kit #practice-open{width:100%}
+#rest-series{grid-column:1/-1;width:100%;height:6px;accent-color:var(--primary)}
+#recipe-goods label[hidden]{display:none}
+#light-days:not([hidden]){display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-block:12px}
+#light-days span{display:grid;text-align:center;background:var(--wash);padding:7px 0;border-radius:12px;font-size:.82rem}
+#light-days [aria-current]{outline:2px solid var(--primary);color:var(--primary)}
+
+/* Aetheria LV */
+#cel #ce-month{min-height:40px;width:100%;margin-bottom:12px;color:var(--primary)}
+#cel #ce-week.monthly{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+#cel #ce-week.monthly button{min-height:36px;height:auto;justify-content:center;padding:3px;border-radius:10px;font-size:.86rem}
+#ce-week.monthly button:disabled{opacity:.5}
+#cel #ce-week.monthly button[data-filled=true]{background:color-mix(in srgb,var(--primary) 25%,var(--card));font-weight:750}
+#ce-week.monthly [aria-current=date]{outline:2px solid var(--primary)}
+#cel #ce-week.monthly button[aria-pressed=true]{background:var(--primary);color:var(--bg)}
+#load-bars{display:flex;align-items:flex-end;justify-content:center;gap:4px}
+#load-bars button{flex:1;max-width:70px;padding:6px 0;min-width:0;background:var(--wash);border:0;color:inherit;border-radius:10px;font-size:.78rem;overflow-wrap:anywhere}
+#load-bars i{display:block;margin:0 auto 6px;width:50%;border-radius:7px;background:linear-gradient(var(--primary),color-mix(in srgb,var(--primary) 40%,transparent))}
+#load-bars [aria-pressed=true]{outline:2px solid var(--primary)}
+#load-info,#recipe-match:not(:empty){display:block;margin:12px 0;color:var(--muted)}
+#recipe-sort:not([hidden]){display:grid;gap:6px}
+#recipe-sort select{width:100%;min-width:0}
+html[data-skin] details.route[open] .route-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:7px;padding:12px}
+html[data-skin] details.route[open] .route-options button{padding:12px;gap:5px;border:1px solid var(--card-border);border-radius:15px;background:var(--wash);font-size:.9rem}
+html[data-skin] details.route[open] .route-options button:is([aria-pressed=true],.active){border-color:var(--primary);color:var(--primary);font-weight:700}
+.tg-weekly{padding:14px;border-radius:16px;background:var(--wash)}

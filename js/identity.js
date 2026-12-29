@@ -176,6 +176,13 @@
       $("profile-level").textContent="Lumi · "+$("asc-level").textContent;
       const stage=window.VitaCompanion.getStageInfo(s.companion.xp);
       const journey=window.VitaCompanion.ascension(s.companion);
+      const outfit=window.VitaCompanion.ACCESSORIES.find(a=>a.id===s.companion.accessory);
+      $("hero-outfit").textContent=s.companion.name+" · "+(outfit&&outfit.id!=="none"?outfit.label:"Sin accesorio");
+      $("hero-medals").replaceChildren(...journey.awards.map(a=>{
+        const li=document.createElement("li");
+        li.textContent=(a.earned?"✦ ":"◇ ")+a.title+(a.earned?"":" · "+a.days+" d de misión");
+        return li;
+      }));
       $("hero-xp").value=stage.progressPct;
       $("hero-next").textContent=s.companion.xp+" XP · "+(stage.next?stage.missingXp+" para "+stage.next.name:"Nivel máximo");
       Lumina.profile(s);
