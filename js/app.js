@@ -2381,6 +2381,10 @@
     const container = $("accessory-selector");
     container.innerHTML = "";
 
+    const stock=$("arc-stock");
+    stock.replaceChildren();
+    $("arc-wallet").textContent=(state.pointsBank||0)+" pts";
+    $("arc-sale").textContent="";
     ACCESSORIES.forEach((acc) => {
       const unlocked = comp.unlockedAccessories.includes(acc.id) || (acc.cost === 0 && currentLevel >= acc.minLevel);
       if (unlocked && !comp.unlockedAccessories.includes(acc.id)) {
@@ -2410,6 +2414,28 @@
         persistAndRender();
       });
       container.appendChild(btn);
+      const offer=document.createElement("button");
+      offer.type="button";
+      offer.dataset.item=acc.id;
+      const worn=comp.accessory===acc.id;
+      const action=worn?"En uso":unlocked?"Usar":currentLevel<acc.minLevel?"Nivel "+acc.minLevel:acc.cost+" pts";
+      offer.textContent=acc.icon+" "+acc.label+" · "+action;
+      offer.disabled=worn||(!unlocked&&(currentLevel<acc.minLevel||(state.pointsBank||0)<acc.cost));
+      offer.onclick=()=>{
+        if(!stock.contains(offer)||state.companion!==comp)return;
+        if(!unlocked&&offer.dataset.confirm!=="yes"){
+          offer.dataset.original=offer.textContent;
+          offer.dataset.confirm="yes";
+          offer.textContent="Comprar "+acc.label+" · "+acc.cost+" pts";
+          return;
+        }
+        btn.click();
+        if(state.companion.accessory===acc.id){
+          $("arc-sale").textContent=acc.id==="none"?"Sin accesorio":acc.label+" equipado";
+          $("ce-pet").innerHTML=renderSvg(comp.xp,comp.palette,"celestia",{species:comp.species,accessory:comp.accessory,element:$("ce-form").value});
+        }
+      };
+      stock.append(offer);
     });
   }
 

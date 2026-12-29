@@ -4374,3 +4374,84 @@ html[data-skin] details.route[open] .route-options{display:grid;grid-template-co
 html[data-skin] details.route[open] .route-options button{padding:12px;gap:5px;border:1px solid var(--card-border);border-radius:15px;background:var(--wash);font-size:.9rem}
 html[data-skin] details.route[open] .route-options button:is([aria-pressed=true],.active){border-color:var(--primary);color:var(--primary);font-weight:700}
 .tg-weekly{padding:14px;border-radius:16px;background:var(--wash)}
+
+/* Arcadia */
+#cel #arc-open{width:100%;background:var(--primary);color:var(--game-ink);font-weight:750;margin-bottom:8px}
+#arc-studio{width:min(92vw,430px);padding:18px;max-height:90dvh;background:var(--card);color:var(--text);border:1px solid var(--card-border);border-radius:28px;text-align:center}
+#arc-studio::backdrop{background:#090622cd}
+#arc-studio form,#arc-actions{display:flex;gap:6px;align-items:center;justify-content:space-between}
+#arc-studio h2{font-size:1.12rem;margin:0;overflow-wrap:anywhere}
+#arc-studio button{font:inherit;font-size:.88rem;padding:6px;min-height:46px;min-width:46px;background:var(--wash);border:1px solid var(--card-border);color:inherit;border-radius:14px}
+#arc-actions button{flex:1}
+#arc-view{margin-top:12px;border-radius:24px;overflow:hidden;background:radial-gradient(ellipse at 50% 44%,#a888f4a0,#241b63a6 76%),url("icons/valley.webp") center/cover}
+#arc-view canvas{display:block;width:100%;touch-action:none;cursor:grab}
+#arc-voice{font-size:.9rem;color:var(--muted)}
+.cherry-cat{display:none}
+html[data-skin=cherry] .cherry-cat{display:block;order:5;width:48px;flex-shrink:0}
+html[data-skin=cherry] #arc-view{background:radial-gradient(circle at 50% 42%,#fff3c9 0%,#ffc4d4 55%,#de789c 100%)}
+html[data-skin=cherry] body{background:radial-gradient(circle,#ffc9db 1px,transparent 2px) 0 0/22px 22px,var(--bg)}
+html[data-skin=cherry] :is(.valley,.passport,#cel,#arc-studio){border:3px solid #fff;box-shadow:0 0 0 2px #ffc1d4,0 10px 28px #9c2f5a26}
+html[data-skin=cherry] .valley .terrain{filter:sepia(.28) hue-rotate(285deg) saturate(1.3) brightness(1.13)}
+html[data-skin=cherry] #cel-path button:before{content:"♥";color:#cb3368}
+html[data-skin=cherry] .asc-streak{display:none}
+html[data-skin=sakura] .terrain{filter:hue-rotate(39deg) saturate(1.5)}
+html[data-skin=stellar] .terrain{filter:brightness(.83) saturate(1.6)}
+html[data-skin=forest] .terrain{filter:hue-rotate(-35deg) saturate(1.25)}
+html[data-skin=gold] .terrain{filter:sepia(.68) brightness(.85)}
+html[data-skin=ocean] .terrain{filter:hue-rotate(313deg) brightness(1.14)}
+html[data-skin=cottage] .terrain{filter:sepia(.42)}
+html[data-skin=tokyo] .terrain{filter:hue-rotate(60deg) contrast(1.19)}
+#style-cards-grid [data-id=cherry]:not([aria-pressed=true]):before{content:"🎀"}
+
+/* Arcadia II */
+#arc-pet{position:absolute;pointer-events:none;inset:-8% 0 auto;width:100%;height:108%;object-fit:contain;z-index:-1;filter:drop-shadow(0 6px 4px #230e4a66)}
+#arc-pet ~ #dash-companion-svg{display:none!important}
+#arc-actions{flex-wrap:wrap;gap:6px}
+#arc-actions button{flex:1 1 36%}
+#arc-open + label{display:flex;align-items:center;gap:10px;min-height:48px;justify-content:center;font-size:.9rem}
+#arc-enable{width:20px;height:20px;accent-color:var(--primary)}
+html[data-skin=cherry]{--arc-sign:"♥";--arc-light:#ff9fc8}
+html[data-skin=sakura]{--arc-sign:"✿";--arc-light:#ffbbdc}
+html[data-skin=stellar]{--arc-sign:"✦";--arc-light:#acacff}
+html[data-skin=forest]{--arc-sign:"❧";--arc-light:#88e9a1}
+html[data-skin=gold]{--arc-sign:"◆";--arc-light:#ffcf69}
+html[data-skin=ocean]{--arc-sign:"◯";--arc-light:#7aeaff}
+html[data-skin=cottage]{--arc-sign:"✽";--arc-light:#ffd4a4}
+html[data-skin=tokyo]{--arc-sign:"◇";--arc-light:#ff66dc}
+#arc-weather{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 42%,transparent 34%,color-mix(in srgb,var(--arc-light) 32%,transparent));overflow:hidden}
+#arc-weather:before{content:var(--arc-sign,none);position:absolute;left:17%;top:43%;font-size:16px;color:var(--arc-light);text-shadow:2em -5em,11em -4em,14em 1em,8em 4em,5em -3em,0 0 6px white}
+@media(prefers-reduced-motion:no-preference){
+html[data-motion=system]:not(.still-world) #arc-weather:before{animation:arc-drift 7s ease-in-out infinite alternate}
+}
+@keyframes arc-drift{from{transform:translate(-4px,-9px);opacity:.5}to{transform:translate(7px,9px);opacity:.95}}
+#arc-horizon{position:absolute;inset:0 0 auto;height:53%;pointer-events:none;z-index:-1;mask-image:linear-gradient(black 40%,#000c 57%,transparent 87%);-webkit-mask-image:linear-gradient(black 40%,#000c 57%,transparent 87%)}
+[data-sky=night] #arc-horizon{filter:brightness(.72) saturate(1.2)}
+
+/* Arcadia VIII */
+#arc-bed{position:absolute;pointer-events:none;bottom:18%;width:100%;opacity:.92;filter:drop-shadow(0 3px 3px #27143966)}
+#arc-bed svg,#arc-sample svg{display:block;width:100%}
+#cel:has(#ce-room:not([hidden])){background:linear-gradient(155deg,color-mix(in srgb,var(--primary) 12%,var(--card)),var(--card) 45%);border:1px solid var(--card-border)}
+#cel #ce-stage{border-radius:22px;box-shadow:0 6px 18px #160b3226;isolation:isolate}
+#cel #ce-talk{text-align:center;font-weight:600}
+#cel #ce-room details,#arc-garden-room,#arc-shop-room{padding:14px;border:1px solid var(--card-border);background:var(--wash);border-radius:18px;margin:10px 0}
+#cel #ce-room summary{font-weight:650;cursor:pointer}
+#cel #ce-room details[open] summary{margin-bottom:12px}
+#cel #ce-room label{font-size:.93rem}
+#cel .arc-tools,#arc-stock{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#cel :is(.arc-tools,#arc-stock,#arc-garden-room) button{border-radius:15px;padding:10px 6px;min-height:48px;font:inherit;font-size:.89rem;font-weight:650;background:var(--card);color:var(--text);border:1px solid var(--card-border)}
+#cel :is(.arc-tools,#arc-stock) button:is([aria-expanded=true],[data-confirm]){background:var(--primary);color:var(--game-ink)}
+#arc-wallet{float:right;color:var(--primary)}
+#arc-shop-room h3,.arc-custom{font-size:1rem;margin:4px 0 14px}
+#arc-sample{background:linear-gradient(0deg,#1a4642,#58376d);border-radius:12px;overflow:hidden;margin-bottom:12px}
+#arc-garden-note{display:block;margin-top:10px}
+#arc-stock button:disabled{opacity:.68}
+#cel #arc-open{border-radius:18px;min-height:52px}
+#arc-view{position:relative}
+#arc-view:after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,#30163233)}
+#cel #arc-open + label,#cel #arc-garden-room label{flex-direction:row;flex-wrap:nowrap;align-items:center;min-height:44px;margin:0 0 6px;gap:10px}
+#cel #arc-open + label{justify-content:center}
+#cel #arc-enable{flex:0 0 20px;margin:0}
+#cel #arc-garden-room select{width:58%;min-width:0}
+#cel #arc-climate{width:100%;margin-top:4px}
+#cel #arc-stock button{font-size:.82rem;line-height:1.35;overflow-wrap:anywhere}
+#arc-voice{margin:8px 0 10px}

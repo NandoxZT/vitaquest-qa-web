@@ -3,6 +3,14 @@
   const $ = id => document.getElementById(id);
   // Page, surface, elevated surface, ink, secondary ink, action, highlight, edge.
   const themes = {
+    cherry:["Cherry Ribbon","#fff1f4","#fffafb","#ffe3eb","#52182e","#85455c","#ac174d","#8c3967","#edbccb"],
+    sakura:["Midnight Sakura","#18142e","#29203f","#392851","#fff4ff","#dbc0dc","#ffacd5","#c8acff","#553a63"],
+    stellar:["Celestial","#0a1330","#162343","#263860","#f0f6ff","#b4c7ec","#a6dfff","#edbdff","#344879"],
+    forest:["Emerald Forest","#062622","#113a32","#1a493c","#ecfff2","#a6dac6","#9ef4be","#ffdf91","#376655"],
+    gold:["Obsidian Gold","#141417","#212026","#302c32","#fff7e7","#d1c5b3","#ffda84","#ffc894","#534837"],
+    ocean:["Ocean Dreams","#e4f8fc","#f9ffff","#cceef9","#083957","#285d78","#00617c","#315a94","#a5d7e6"],
+    cottage:["Cozy Cottage","#fff1de","#fffaf1","#f6e3cb","#48281e","#79523c","#8b381f","#4a6734","#d8b69d"],
+    tokyo:["Cyber Tokyo","#100c24","#211739","#362355","#fff1fe","#d8bde8","#ff95ee","#4de9ef","#554480"],
     shadow: ["Shadow", "#161225","#241e39","#2e2746","#faf7ff","#cfc4e7","#ccb1ff","#73e9ce","#53486e"],
     pink: ["Pink Bloom","#fff0f6","#fffafd","#ffe5f0","#412137","#784364","#972453","#763c82","#dfbbcf"],
     royal: ["Royal","#0e0d0b","#1c1914","#2a251b","#fff7dd","#ddceaa","#f9cd68","#ffaf82","#594a32"],
@@ -10,7 +18,7 @@
     cyber: ["Cyber","#06122a","#0c203d","#102e50","#effcff","#accdeb","#46edff","#95ffbc","#29557a"],
     pure: ["Pure","#f3f6fb","#ffffff","#e9eff8","#132339","#475975","#194fb4","#006966","#c5d1e3"]
   };
-  const light = id => ["pink","zen","pure"].includes(id);
+  const light = id => ["pink","zen","pure","cherry","ocean","cottage"].includes(id);
   const selected = s => Object.hasOwn(themes,s.visualTheme) ? s.visualTheme :
     new Map([["female","pink"],["male","cyber"],["sunset","royal"]]).get(s.styleProfile) || (s.theme==="light"?"pure":"shadow");
   let preview;

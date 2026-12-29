@@ -720,16 +720,18 @@
       return true;
     } catch { status("No hay espacio para guardar la cola.", "warning"); }
   }
-  function pauseOnRejection(code,error){
+  let accessDenied=null;
+  function pauseOnRejection(code,error,operation="leer"){
     if(!error)return false;
     if(error.code==="42501")code=403;
     const explanation={
       401:"La sesión caducó. Vuelve a iniciar sesión.",
-      403:"Esta cuenta no tiene permisos para sincronizar.",
+      403:"El servidor no permitió "+operation+" tu progreso.",
       413:"La copia supera el tamaño permitido. Exporta tus datos.",
       429:"Se alcanzó el límite de solicitudes. Inténtalo más tarde."
     }[code];
     if(!explanation)return false;
+    if(code===403)accessDenied=currentUser;
     clearTimeout(saveTimer);
     verifiedOwner=null;
     base=undefined;
@@ -784,7 +786,7 @@
       const {data,error,status:responseCode} = await (delta?query:query.select("user_id,updated_at")).maybeSingle();
       if (user !== currentUser) return;
       if(epoch!==networkEpoch)return;
-      if(pauseOnRejection(responseCode,error))return;
+      if(pauseOnRejection(responseCode,error,"guardar"))return;
       if (error && error.code !== "23505") return retry(user);
       if(delta&&data&&!error&&JSON.stringify(data.accepted)!==JSON.stringify(sentIds)){
         traceSync("Confirmación incompleta · revisando copia");
@@ -1044,6 +1046,7 @@
       return;
     }
     if(incoming && !checkpoint(user,confirmed?receipt.snapshot:incoming,next) && nexus)return;
+    accessDenied=null;
     verifiedOwner=user;
     if(partialQA)confirmedCopy=data?{owner:user,revision:next,state:data.state}:null;
     base = next;
@@ -1543,7 +1546,7 @@
 
   }
 
-  global.VitaCloud = { init, logout, syncLabel, saveSummary, recoveryKeys, recoveryData, getUser: () => currentUser, isReady: () => Boolean(currentUser && onlineSession() && !unconfirmed && base !== undefined), isReadOnly:()=>readOnly, getClient: () => readOnly||nexus?null:client, isNexus:()=>nexus, isConfigured: () => Boolean(client), isRealtimeConnected: () => realtimeConnected };
+  global.VitaCloud = { accessDenied:()=>Boolean(currentUser&&accessDenied===currentUser), init, logout, syncLabel, saveSummary, recoveryKeys, recoveryData, getUser: () => currentUser, isReady: () => Boolean(currentUser && onlineSession() && !unconfirmed && base !== undefined), isReadOnly:()=>readOnly, getClient: () => readOnly||nexus?null:client, isNexus:()=>nexus, isConfigured: () => Boolean(client), isRealtimeConnected: () => realtimeConnected };
   function boot() {
     const localWeb=global.VitaPilot?.mode==="web-local";
     if(localWeb || (global.location?.hostname==="127.0.0.1" && global.VitaPilot?.mode==="desktop-local")){

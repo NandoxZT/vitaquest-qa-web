@@ -101,7 +101,9 @@
   const scenes=["Claro","Luna de cristal","Cumbres","Aurora"];
   const thresholds=[0,1,3,7];
   const key=()=>"vq:scene:"+global.VitaStore.localScope();
+  let updateMap;
   function draw(state){
+    updateMap?.();
     refresh?.();
     let tint=0;
     try{
@@ -734,6 +736,201 @@
       }else{monthly=false;period=0;limit=7;el("filter").selectedIndex=0;journal()}
       panel.showModal();panel.scrollTop=0;
     }
+    const studio=by("arc-studio"),launch=by("arc-open");
+    let viewer,loader;
+    async function loadStudio(){
+        if(!global.arcadiaStudio){
+          loader ||= new Promise((resolve,reject)=>{
+            const script=document.createElement("script");script.src="js/vendor/arcadia.js";
+            script.onload=resolve;script.onerror=()=>{script.remove();loader=null;reject(Error("load"))};
+            document.head.append(script);
+          });
+          await loader;
+        }
+    }
+    const toggle=by("arc-enable"),petLink=by("pet-link");
+    const flower=by("arc-flower"),path=by("arc-path");
+    const gardenKey=()=>scope()+".garden";
+    function paintGarden(){
+      const colors=["#ffefd2","#ff96b5","#bda2ff","#ffcb42"];
+      const blooms=Array.from({length:26},(_,i)=>{
+        const x=7+i*13.7,y=55-23*Math.sin(i*.82)**2,h=10+i%5*2;
+        const petals=Array.from({length:flower.selectedIndex===2?4:7},(_,j)=>flower.selectedIndex===2?
+          `<ellipse cy="${-j*3}" cx="${j%2?1:-1}" rx="2.5" ry="3"/>`:
+          `<ellipse cy="-4" ry="4" rx="2.7" transform="rotate(${j*360/7})"/>`).join("");
+        return `<g transform="translate(${x} ${y})"><path d="M0 0v-${h}m0 9q-7 0-8-6 7 0 8 6m0 3q7 0 8-6-7 0-8 6" stroke="#458065" fill="#a5d276"/><g transform="translate(0 -${h})" fill="${colors[flower.selectedIndex]}">${petals}<circle r="2.6" fill="${flower.selectedIndex===3?"#82402b":"#ffe08f"}"/></g></g>`;
+      }).join("");
+      const ornaments=[46,122,238,314].map(x=>`<g transform="translate(${x} 17)">${path.selectedIndex===1?
+        '<circle r="15" fill="#ffdf7377"/><path d="M0 4v19" stroke="#503738" stroke-width="3"/><rect x="-5" y="-7" width="10" height="14" rx="3" fill="#fff5bc" stroke="#e99b47"/><path d="M-8-7L0-14 8-7Z" fill="#934b53"/>':
+        '<path d="M0-12L8 1 0 15-8 1Z" fill="#66e2ff" stroke="#fff"/><path d="M0-12V15L-8 1Z" fill="#b9aeff"/>'}</g>`).join("");
+      const art=`<svg viewBox="0 0 360 60" aria-hidden="true">${blooms}${path.selectedIndex?ornaments:""}</svg>`;
+      by("arc-sample").innerHTML=art;
+      by("arc-bed").innerHTML=flower.selectedIndex||path.selectedIndex?art:"";
+    }
+    function restoreGarden(){
+      let data;
+      try{data=JSON.parse(localStorage.getItem(gardenKey()))}catch{}
+      [flower,path].forEach((field,i)=>field.selectedIndex=Number.isInteger(data?.[i])&&field.options[data[i]]?data[i]:0);
+      paintGarden();
+    }
+    flower.onchange=path.onchange=()=>{
+      paintGarden();
+      try{localStorage.setItem(gardenKey(),JSON.stringify([flower.selectedIndex,path.selectedIndex]))}
+      catch{by("arc-garden-note").textContent="Solo durante esta sesión."}
+    };
+    restoreGarden();
+    global.addEventListener("vitaquest:profile-selected",restoreGarden);
+    for(const tool of ["garden","shop"]){
+      const control=by("arc-"+tool),box=by(control.id+"-room");
+      control.setAttribute("aria-controls",box.id);
+      control.setAttribute("aria-expanded","false");
+      control.onclick=()=>{
+        const show=box.hidden;
+        for(const name of ["garden","shop"]){
+          by("arc-"+name+"-room").hidden=true;
+          by("arc-"+name).setAttribute("aria-expanded","false");
+        }
+        if(show){
+          box.hidden=false;control.setAttribute("aria-expanded","true");
+          box.scrollIntoView({block:"nearest"});
+        }
+      };
+    }
+    panel.addEventListener("close",()=>{
+      for(const name of ["garden","shop"]){
+        by("arc-"+name+"-room").hidden=true;
+        by("arc-"+name).setAttribute("aria-expanded","false");
+      }
+      by("arc-stock").querySelectorAll("[data-confirm]").forEach(b=>{
+        b.textContent=b.dataset.original;delete b.dataset.confirm;
+      });
+    });
+    // Miniaturas del horizonte. Solo se usan formas y colores internos.
+    function horizon(){
+      const skin=document.documentElement.dataset.skin;
+      const palette={
+        cherry:["#e698b7","#ffeabd","#c5658b","#ffb9cf"],
+        sakura:["#2d275b","#f399bc","#502a60","#e888ae"],
+        forest:["#164863","#e0ffa5","#144746","#5fbc89"],
+        cottage:["#c27764","#ffe48d","#835547","#cf8645"],
+        ocean:["#154b8d","#9bfff2","#16739b","#73e6e8"],
+        stellar:["#101538","#846fe2","#302d75","#b9abff"],
+        gold:["#1b1e35","#e69d43","#403042","#ffdb84"],
+        tokyo:["#241544","#e858a9","#271955","#7cf3fe"]
+      };
+      const host=by("arc-horizon");
+      if(!Object.hasOwn(palette,skin)){host.replaceChildren();return}
+      const [sky,dawn,shade,accent]=palette[skin];
+      const repeat=(count,paint)=>Array.from({length:count},(_,i)=>paint(i)).join("");
+      const grove=(x,y,k)=>`<g transform="translate(${x} ${y}) scale(${k})">
+        <path d="M-4 33Q3 8 -20 -4L-3 3 4 -22 4 2 21 -11 7 9 5 33Z" fill="${shade}"/>
+        ${repeat(23,i=>`<circle cx="${23*Math.sin(i*2.4)}" cy="${-7+Math.cos(i*3.7)*11}" r="${8+i%7}" fill="${i%4?accent:dawn}" opacity=".84"/>`)}
+      </g>`;
+      const house=(x,y)=>`<g transform="translate(${x} ${y})">
+        <rect width="32" height="27" rx="3" fill="#fff1cd"/>
+        <path fill="${shade}" d="M-6 2L16 -17 38 2Z"/><path fill="${accent}" d="M-6 0L16 -19 38 0 16 -13Z"/>
+        <path fill="${shade}" d="M12 26V17a4 4 0 018 0v9"/><circle cx="16" cy="3" r="4" fill="#ffdc7e"/>
+      </g>`;
+      let scene="";
+      if(skin==="tokyo"||skin==="gold"){
+        scene=repeat(21,i=>{
+          const h=28+(i*39)%67;
+          return `<g transform="translate(${i*18} ${143-h})"><rect width="17" height="${h}" fill="${shade}"/><path stroke="${accent}" d="M2 0h12M14 0v${h*.6}"/>${repeat(5,j=>`<path stroke="${j%2?accent:dawn}" d="M3 ${6+j*5}h6"/>`)}</g>`;
+        });
+      }else if(skin==="stellar"){
+        scene=`<circle cx="253" cy="77" r="29" fill="${accent}"/><ellipse cx="253" cy="77" rx="49" ry="9" fill="none" stroke="#ffeecf" stroke-width="3" transform="rotate(-21 253 77)"/>`;
+      }else if(skin==="ocean"){
+        scene=`<path fill="${shade}" d="M0 96H360V180H0Z"/><path fill="#fff3dd" d="M105 102h47l-8 7h-32zm22-3V59l-21 40zm4 0V69l18 30z"/>${repeat(42,i=>`<path stroke="${accent}" d="M${i*83%360} ${100+i*7%38}h${6+i%19}"/>`)}`;
+      }else{
+        scene=repeat(10,i=>grove(i*41,89+Math.sin(i)*12,.71))+
+          (skin==="forest"?"":house(84,104)+house(244,99))+
+          grove(18,108,1.5)+grove(329,101,1.3);
+      }
+      host.innerHTML=`<svg viewBox="0 0 360 180" preserveAspectRatio="none" width="100%" height="100%">
+        <defs><linearGradient id="arc-dawn" x2="0" y2="1"><stop stop-color="${sky}"/><stop offset=".65" stop-color="${dawn}"/></linearGradient></defs>
+        <rect width="360" height="180" fill="url(#arc-dawn)"/>
+        <circle cx="138" cy="66" r="19" fill="#fff4ce"/>
+        ${repeat(60,i=>`<circle cx="${i*97%360}" cy="${i*i*13%92}" r="${.4+i%3*.44}" fill="#fff6cd"/>`)}
+        <path d="M0 98L48 67 89 91 163 76 218 98 283 59 360 91V180H0Z" fill="${shade}" opacity=".42"/>
+        ${scene}</svg>`;
+    }
+    horizon();
+    new MutationObserver(horizon).observe(document.documentElement,{attributes:true,attributeFilter:["data-skin"]});
+    let mapPet,mapKey,frame;
+    function clearMap(){
+      mapPet?.close();mapPet=null;mapKey=null;
+      by("arc-pet")?.remove();
+    }
+    function enabled(){
+      try{return localStorage.getItem("vq.arc.map")==="yes"}catch{return false}
+    }
+    function failed(){
+      clearMap();
+      toggle.checked=false;
+      try{localStorage.removeItem("vq.arc.map")}catch{}
+      by("arc-notice").textContent="No hay 3D disponible. Seguimos con la vista clásica.";
+    }
+    async function paintMap(){
+      toggle.checked=enabled();
+      if(!toggle.checked||document.hidden){clearMap();return}
+      try{
+        await loadStudio();
+        if(!enabled()||document.hidden)return;
+        const c=read().companion,form=chosenForm(c);
+        const key=JSON.stringify([scope(),c.species,c.palette,c.accessory,global.VitaCompanion.getStageInfo(c.xp).current.level,form,document.documentElement.dataset.skin]);
+        if(key===mapKey)return;
+        clearMap();
+        const canvas=document.createElement("canvas");
+        canvas.id="arc-pet";canvas.setAttribute("aria-hidden","true");
+        mapPet=global.arcadiaStudio(canvas,c,form,true);
+        mapKey=key;
+        canvas.addEventListener("webglcontextlost",()=>{if(canvas.isConnected)failed()});
+        petLink.prepend(canvas);
+        if(mapPet.mood!=="Con sueño")mapPet.act("wave");
+      }catch{failed()}
+    }
+    updateMap=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(paintMap)};
+    toggle.onchange=()=>{
+      try{localStorage.setItem("vq.arc.map",toggle.checked?"yes":"no")}catch{failed();return}
+      updateMap();
+    };
+    petLink.addEventListener("pointerenter",()=>mapPet?.act("joy"));
+    panel.addEventListener("close",updateMap);
+    document.addEventListener("visibilitychange",()=>document.hidden?clearMap():updateMap());
+    new MutationObserver(updateMap).observe(document.documentElement,{attributes:true,attributeFilter:["data-skin"]});
+    updateMap();
+    function closeStudio(){
+      viewer?.close();viewer=null;
+      by("arc-view").replaceChildren();
+    }
+    studio.onclose=closeStudio;
+    global.addEventListener("vitaquest:profile-selected",()=>studio.close());
+    document.addEventListener("visibilitychange",()=>{if(document.hidden&&studio.open)studio.close()});
+    launch.onclick=async()=>{
+      const startOwner=owner;
+      launch.disabled=true;
+      by("arc-notice").textContent="";
+      try{
+        await loadStudio();
+        if(startOwner!==scope()||!panel.open)return;
+        const c=read().companion,canvas=document.createElement("canvas");
+        by("arc-title").textContent=c.name+" · "+global.VitaCompanion.CREATURES[c.species||"sprout"].name;
+        by("arc-voice").textContent="Arrastra para girar";
+        by("arc-view").replaceChildren(canvas);
+        viewer=global.arcadiaStudio(canvas,c,chosenForm(c));
+        canvas.addEventListener("pet-touch",e=>by("arc-voice").textContent=e.detail==="joy"?"¡Qué caricia tan suave! ♥":"¡Hola! ✦");
+        by("arc-voice").textContent=viewer.mood+" · Toca o arrastra para girar";
+        canvas.addEventListener("webglcontextlost",()=>{if(studio.open&&canvas.isConnected)studio.close()});
+        studio.showModal();
+      }catch{
+        closeStudio();
+        by("arc-notice").textContent="Vista 3D no disponible. Puedes seguir jugando en el Santuario.";
+      }finally{launch.disabled=false}
+    };
+    for(const b of by("arc-actions").children)b.onclick=()=>{
+      viewer?.act(b.dataset.pose);
+      by("arc-voice").textContent=({joy:"¡Qué alegría! ♥",wave:"¡Hola! ✦",sleep:"Dulces sueños…",idle:"¡Estoy aquí!"})[b.dataset.pose];
+    };
     el("home").onclick=()=>open(true);
     el("book").onclick=()=>open(false);
     el("stage").onclick=()=>{
@@ -1093,7 +1290,7 @@
      revision=null;seen='';
      root.replaceChildren();
      by('status').textContent='Cambio sin confirmar. Revisa el vínculo y las cantidades antes de reintentar.';
-     if(error.message==='session')by('status').textContent='Inicia sesión en QA y confirma la conexión para abrir tu valle.';
+     if(error.message==='session')by('status').textContent=window.VitaCloud?.accessDenied?.()?'La sincronización está bloqueada. Revisa tu cuenta en Perfil.':window.VitaCloud?.getUser?.()?'Esperando la verificación de tu cuenta.':'Inicia sesión para abrir tu valle.';
      if(error.message==='missing')by('status').textContent='El servidor de QA aún no tiene activado Lumi Together.';
      button(root,'Consultar de nuevo',()=>run());
    }finally{busy=false;root.inert=false;by('user').disabled=false;if(queued){queued=false;refresh()}}
@@ -1146,18 +1343,18 @@
    const pet=VitaCompanion.CREATURES[species];
    scene.innerHTML=VitaCompanion.renderSvg(0,pet.palette,'together',{species});
    add(scene,'strong','Valle de '+name+' · '+pet.name);
-   if(state.notes.length===2){
+   {
      const friend=me?'dragon':'fox';
      const icons=add(scene,'div','','tg-friends');
      icons.append(scene.querySelector('svg'));
      icons.insertAdjacentHTML('beforeend',VitaCompanion.renderSvg(0,VitaCompanion.CREATURES[friend].palette,'visiting',{species:friend}));
      scene.prepend(icons);
-     const memory=add(scene,'small','');
+     const memory=add(scene,'small','Sol y Luna · Compañeros del valle');
      button(scene,'Saludar en pareja',()=>{
        icons.removeAttribute('data-party');
        void icons.offsetWidth;
        icons.dataset.party='yes';
-       memory.textContent='Sol y Luna combinan '+state.notes.map(n=>gifts[n.gift]).join(' + ')+'.';
+       memory.textContent=state.notes.length<2?'¡Sol y Luna se saludan!':'Sol y Luna combinan '+state.notes.map(n=>gifts[n.gift]).join(' + ')+'.';
      },true);
    }
    const received=state.notes.find(n=>n.author===other);

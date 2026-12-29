@@ -33,7 +33,7 @@
       throw new BackupError("El respaldo no contiene el estado requerido.");
     }
     if(state.coachGoal!=null && !["strength","size","endurance"].includes(state.coachGoal)) throw new BackupError("Objetivo de entrenamiento inválido");
-    if (state.visualTheme != null && !["shadow","pink","royal","zen","cyber","pure"].includes(state.visualTheme))
+    if (state.visualTheme != null && !["shadow","pink","royal","zen","cyber","pure","cherry","sakura","stellar","forest","gold","ocean","cottage","tokyo"].includes(state.visualTheme))
       throw new BackupError("Tema desconocido");
     if (state.reduceMotion != null && typeof state.reduceMotion !== "boolean") throw new BackupError("Movimiento inválido");
     if (state.personalProfile != null) {

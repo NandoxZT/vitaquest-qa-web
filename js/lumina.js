@@ -290,11 +290,13 @@
     layer.setAttribute("aria-hidden","true");
     valley.insertBefore(layer,$("world-sign"));
     function paint(){
-      const phase=pick.value||["snow","bloom","sun","amber"][Math.floor(((new Date().getMonth()+1)%12)/3)];
+      const now=new Date(),season=["snow","bloom","sun","amber"][Math.floor(((now.getMonth()+1)%12)/3)];
+      const forecast=[season,"clear",now.getHours()<6?"clear":season,season==="snow"?"snow":"rain",season,"clear"];
+      const phase=pick.value==="live"?forecast[(now.getDate()+Math.floor(now.getHours()/2))%6]:pick.value||season;
       root.dataset.season=phase;
       toggle.textContent=icons[phase];
       toggle.setAttribute("aria-label","Paisaje · "+names[phase]);
-      $("weather-status").textContent=names[phase]+(pick.value?" · elegido por ti":" · calendario del valle");
+      $("weather-status").textContent=names[phase]+(pick.value==="live"?" · cambia cada dos horas":pick.value?" · elegido por ti":" · calendario del valle");
       layer.replaceChildren();
       if(phase==="clear")return;
       const colors={bloom:["#82405d","#ff95bb","#ffe3da"],sun:["#285944","#8ccc63","#fff8a2"],amber:["#913b36","#f88b39","#ffdb67"],snow:["#426596","#addefe","#fff"],rain:["#21495a","#468b8c","#b4e8df"]}[phase];
@@ -327,12 +329,19 @@
     }
     restore();
     toggle.onclick=()=>dialog.showModal();
+    $("arc-climate").onclick=()=>dialog.showModal();
+    let slot=Math.floor(Date.now()/60000);
+    setInterval(()=>{
+      const next=Math.floor(Date.now()/60000);
+      if(next!==slot&&!document.hidden&&pick.value==="live"&&new Date().getMinutes()===0)paint();
+      slot=next;
+    },30000);
     pick.onchange=()=>{
       paint();
       try{localStorage.setItem(key(),pick.value)}catch{$("weather-status").textContent+=" · solo esta sesión"}
     };
     global.addEventListener("vitaquest:profile-selected",restore);
-    document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!pick.value)paint()});
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden&&(!pick.value||pick.value==="live"))paint()});
   }
   function bind(read){
     tour(read);
