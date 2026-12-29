@@ -720,7 +720,14 @@
       return true;
     } catch { status("No hay espacio para guardar la cola.", "warning"); }
   }
-  let accessDenied=null;
+  let accessDenied=null,permissionCheckAt=0,denials=0;
+  function recheckPermission(){
+    if(!permissionCheckAt || Date.now()<permissionCheckAt || !currentUser ||
+       accessDenied!==currentUser || document.hidden || !onlineSession() || localError ||
+       writing || loading || readOnly || pendingChoice || !nexus)return;
+    permissionCheckAt=0;
+    void loadCloudState(currentUser);
+  }
   function pauseOnRejection(code,error,operation="leer"){
     if(!error)return false;
     if(error.code==="42501")code=403;
@@ -731,11 +738,24 @@
       429:"Se alcanzó el límite de solicitudes. Inténtalo más tarde."
     }[code];
     if(!explanation)return false;
-    if(code===403)accessDenied=currentUser;
+    if(code===403){
+      accessDenied=currentUser;
+      if(nexus && !readOnly && currentUser){
+        // A rejected write was never committed. Preserve the journal and base,
+        // but do not treat the preflight receipt as an ambiguous timeout.
+        if(operation==="guardar"){
+          unconfirmed=null;
+          if(!remember(currentUser,true)){base=undefined;localError=true;return true}
+        }
+        permissionCheckAt=Date.now()+Math.min(900000,60000*2**Math.min(denials++,4));
+      }
+    }
     clearTimeout(saveTimer);
     verifiedOwner=null;
     base=undefined;
-    status(explanation+" Conservamos la copia local.","warning");
+    status(code===403 && permissionCheckAt
+      ?"Guardado en este dispositivo. Reintentaremos cuando la cuenta tenga acceso."
+      :explanation+" Conservamos la copia local.","warning");
     return true;
   }
   function retry(user) {
@@ -803,6 +823,7 @@
       } else {
         base = data.updated_at;
         if(partialQA)confirmedCopy={owner:user,revision:base,state:structuredClone(snapshot)};
+        denials=0;permissionCheckAt=0;accessDenied=null;
         sent++;traceSync(delta?"Envío parcial confirmado":"Envío confirmado");
         checkedAt=new Date();
         if(!checkpoint(user,snapshot) && nexus){
@@ -1012,7 +1033,10 @@
     else if (resume) dirty = true;
     // Verified account snapshot only. An empty server uses INSERT, never upsert.
     // A queued edit may resume only against the exact revision it was based on.
-    else if (nexus && !queued?.localOnly && !receipt &&
+    else if (nexus && !queued?.localOnly &&
+             // An old pilot may retain a rejected first INSERT receipt.
+             // Retry only as INSERT after a verified empty read, never upsert.
+             (!receipt || (!incoming && !common && queued?.base===null)) &&
              ((!incoming && !common && queued?.base == null) ||
               (incoming && queued?.base === next))) dirty = true;
     else if (nexus) {
@@ -1046,7 +1070,8 @@
       return;
     }
     if(incoming && !checkpoint(user,confirmed?receipt.snapshot:incoming,next) && nexus)return;
-    accessDenied=null;
+    accessDenied=null;permissionCheckAt=0;
+    if(!dirty)denials=0;
     verifiedOwner=user;
     if(partialQA)confirmedCopy=data?{owner:user,revision:next,state:data.state}:null;
     base = next;
@@ -1122,6 +1147,7 @@
     const nextId = user ? user.id : null;
     if (selected && (currentUser?.id ?? null) === nextId) return;
     pendingChoice=null;
+    accessDenied=null;permissionCheckAt=denials=0;
     clearTimeout(saveTimer);
     base = undefined;
     ++channelGeneration;
@@ -1525,6 +1551,7 @@
     let lastResume=0;
     function resumeSync(event){
       checkExpiry();
+      if(permissionCheckAt){recheckPermission();return}
       const now=Date.now();
       if(!nexus || !currentUser || document.hidden || localError || unconfirmed ||
          !onlineSession() || (base===undefined&&!loading))return;
@@ -1535,6 +1562,7 @@
       void checkRevision(currentUser);
     }
     if(nexus)setInterval(()=>{
+      if(permissionCheckAt){recheckPermission();return}
       if(!currentUser||document.hidden||!onlineSession()||dirty||loading||writing||base===undefined||
          localError||unconfirmed||navigator.connection?.saveData)return;
       const delay=realtimeConnected?300000:90000;
