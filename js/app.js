@@ -3,6 +3,8 @@
   if (window.Capacitor?.getPlatform?.()==="android") document.documentElement.dataset.android="true";
   function reveal(id) {
     const target=document.getElementById(id);
+    const folder=target.closest(".settings-fold");
+    if(folder)folder.open=true;
     target.open=true;
     target.scrollIntoView({block:"start"});
   }
@@ -237,7 +239,12 @@
   }
 
   // ---------------- NAVIGATION & THEME ----------------
+  function showRoutineHistory(active){
+    $("catalog-library").hidden=active;
+    $("catalog-history").hidden=!active;
+  }
   function showWorkoutView(view) {
+    if(view==="catalog")showRoutineHistory(false);
     $("trainer").hidden=view!=="coach";
     document.querySelector(".workout-layout").hidden=view==="coach";
     if(view==="coach")window.VitaInsights.draw(state);
@@ -767,8 +774,7 @@
     $("current-date-label").textContent = now.toLocaleDateString("es-ES", {
       weekday: "long",
       day: "numeric",
-      month: "long",
-      year: "numeric"
+      month: "short"
     });
     const streakDays = state.streakDays || 1;
     $("streak-count").textContent = streakDays;
@@ -1040,6 +1046,8 @@
 
     const history=state.water.history||[];
     const latest=history.at(-1);
+    $("sip-undo").hidden=!latest;
+    $("sip-undo").textContent=latest?"Deshacer · "+latest.ml+" ml":"";
     $("water-undo-btn").disabled=!latest;
     $("water-undo-btn").setAttribute("aria-label",latest?"Deshacer hoy el último registro de "+latest.ml+" ml":"Deshacer");
     $("water-recap").textContent=latest?
@@ -1058,6 +1066,21 @@
     const total = state.habits.length;
     const doneCount = state.habits.filter((h) => h.done).length;
 
+    $("check-count").textContent=doneCount+" / "+total;
+    const checks=$("quick-checks");
+    const focused=document.activeElement;
+    const rows=state.habits.map(h=>{
+      const label=document.createElement("label");
+      const input=document.createElement("input");
+      input.type="checkbox";
+      input.checked=h.done;
+      input.onchange=()=>toggleHabit(h.id);
+      label.append(input,h.title);
+      return {label,input};
+    });
+    const activeIndex=Array.from(checks.querySelectorAll("input")).indexOf(focused);
+    checks.replaceChildren(...rows.map(row=>row.label));
+    if(activeIndex>=0)rows[activeIndex]?.input.focus({preventScroll:true});
     $("dash-habits-done").textContent = doneCount;
     $("dash-habits-total").textContent = total;
     $("habits-score-badge").textContent = `${doneCount} / ${total}`;
@@ -2113,13 +2136,24 @@
       left.innerHTML = "<strong>" + escapeHtml(r.name) + '</strong><div class="routine-meta">' + escapeHtml("~"+mins+" min · "+(r.level||"Personalizada")+" · "+(categoryNames[getRoutineTrack(r)]||"Fuerza")) + '</div><details class="routine-notes"><summary>Detalles</summary><p>'+escapeHtml(meta)+'</p><div class="routine-focus">' + escapeHtml(r.focus || "Rutina personalizada") + "</div>" + programNote + '<p class="routine-evidence">' + escapeHtml(evidence) + "</p>" + progressionNote + '<p class="routine-modification"><strong>Adapta:</strong> ' + escapeHtml(modification) + '</p><p class="routine-sources">' + sourceLinks + "</p></details>";
 
       const notes=left.querySelector(".routine-notes");
+      const demos=r.exercises.filter(Expedition.guide);
+      if(demos.length){
+        const preview=document.createElement("button");
+        preview.type="button";
+        preview.className="demo-start";
+        preview.dataset.count=demos.length;
+        preview.textContent="▷ Ver técnica";
+        preview.setAttribute("aria-label","Ver técnica de "+r.name);
+        preview.onclick=e=>{e.stopPropagation();Expedition.showGuide(demos[0],demos)};
+        notes.before(preview);
+      }
       notes.addEventListener("toggle",()=>{
         const guides=document.createElement("div");
         guides.className="tech-links";
-        for(const ex of r.exercises.filter(Expedition.guide)){
+        for(const ex of demos){
           const b=document.createElement("button");
           b.type="button"; b.textContent="▷ "+ex.name;
-          b.onclick=e=>{e.stopPropagation(); Expedition.showGuide(ex)};
+          b.onclick=e=>{e.stopPropagation(); Expedition.showGuide(ex,demos)};
           guides.append(b);
         }
         notes.firstElementChild.after(guides);
@@ -2304,7 +2338,9 @@
     for(const [id,prefix] of [["dash-companion-svg","dash"],["guide-avatar","guide"],["main-companion-svg","main"]]){
       const host=$(id);
       if(host.dataset.appearance===appearance && host.firstElementChild)continue;
+      const live=host.querySelector("#arc-pet");
       host.innerHTML=renderSvg(comp.xp,comp.palette,prefix,compOpts);
+      if(live)host.prepend(live);
       host.dataset.appearance=appearance;
     }
     $("guide-name").textContent=comp.name+" · Tu guía";
@@ -4069,10 +4105,12 @@
     $("ask").onsubmit=e=>{e.preventDefault();advise(question.value);question.value=""};
 
     $("go-map").onclick=()=>switchTab("dashboard");
+    $("sip-undo").onclick=undoLastWater;
     $("log-now").onclick=()=>{
       const day=state.lastActiveDate;
       handleDailyRollover(state);
       if(day!==state.lastActiveDate)persistAndRender();
+      $("habit-check").open=false;
       $("quick-custom").open=false;
       $("quick-ml").reset();
       quick.showModal();
@@ -4776,8 +4814,8 @@
         $("copy-result").textContent="Copia el texto seleccionado con el menú del dispositivo.";
       }
     };
-    $("see-stats").onclick=()=>{ $("session-feed").parentElement.open=true; $("stats-start").focus(); $("stats-start").scrollIntoView(); };
-    $("to-library").onclick=()=>$("find-routine").focus();
+    $("see-stats").onclick=()=>{ showRoutineHistory(true); $("session-feed").parentElement.open=true; $("to-library").focus(); $("to-library").scrollIntoView({block:"start"}); };
+    $("to-library").onclick=()=>{showRoutineHistory(false);$("see-stats").focus();$("catalog-library").scrollIntoView({block:"start"})};
     $("filters-open").onclick=()=>{
       const panel=$("routine-options");
       panel.hidden=!panel.hidden;

@@ -235,22 +235,58 @@
         if(canPin){
           destinations.set(label,btn);
           btn.addEventListener("click",()=>{
-            if(!search.value.trim()||owner!==prefs())return;
+            if(owner!==prefs())return;
             try{localStorage.setItem(recKey(),JSON.stringify([label,...recall().filter(x=>x!==label)].slice(0,3)))}catch{}
           },true);
         }
         group.append(canPin?addPin(label,run,btn):btn);
         return [btn,fold(title+" "+label+" "+tags)];
       });
+      if(title==="Nutrición"){
+        for(const [label,start,end] of [["Registro",0,6],["Cocina y planificación",6,7],["Despensa y compras",7,12]]){
+          const part=document.createElement("details");
+          const head=document.createElement("summary");
+          head.textContent=label;
+          part.append(head);
+          const subset=rows.slice(start,end);
+          if(start===6)subset.push(rows[12]);
+          for(const [button] of subset)part.append(button.closest(".pin-row")||button);
+          part.ontoggle=()=>{
+            if(part.open&&!search.value.trim())for(const sibling of group.querySelectorAll("details"))if(sibling!==part)sibling.open=false;
+          };
+          group.append(part);
+        }
+      }
       nav.append(group);
-      summary.addEventListener("click",()=>{
-        if(group.open||search.value)return;
-        for(const other of sections)if(other.group!==group)other.group.open=false;
+      summary.addEventListener("click",event=>{
+        if(search.value.trim())return;
+        event.preventDefault();
+        selectSection(group.open?null:group);
+        summary.focus({preventScroll:true});
       });
       return {group,rows};
     });
     const home=nav.querySelector('[data-tab="dashboard"]');
+    nav.after(by("pin-order"));
+    function selectSection(active){
+      modal.classList.toggle("inside",!!active);
+      home.hidden=!!active;
+      for(const {group} of sections){
+        group.hidden=!!active&&group!==active;
+        group.open=group===active;
+      }
+      modal.scrollTop=0;
+    }
+    modal.addEventListener("cancel",event=>{
+      const open=nav.querySelector("details[open] summary");
+      if(!open&&!search.value)return;
+      event.preventDefault();
+      if(search.value){search.value="";filter();search.focus()}
+      else{selectSection(null);open.focus()}
+    });
     function filter(){
+      modal.classList.remove("inside");
+      modal.classList.toggle("finding",!!search.value.trim());
       showRecent();
       const query=fold(search.value);
       by("walk-invite").classList.toggle("searching",!!query);
@@ -263,6 +299,10 @@
           button.hidden=exact?fold(button.getAttribute("aria-label"))!==query:!terms.every(t=>index.includes(t));
           if(button.parentElement.classList.contains("pin-row"))button.parentElement.hidden=button.hidden;
           if(!button.hidden)matches++;
+        }
+        for(const part of group.querySelectorAll("details")){
+          part.hidden=!part.querySelector("button[aria-label]:not(.pin):not([hidden])");
+          part.open=!!query&&!part.hidden;
         }
         count+=matches;
         group.hidden=!matches;
@@ -509,9 +549,20 @@
     };
     const phase=el("phase");
     for(const stage of STAGES)phase.add(new Option(stage.level+" · "+stage.name,String(stage.level)));
+    let previewVersion=0;
     function preview(){
       const c=read().companion,stage=STAGES[phase.selectedIndex];
       el("preview").innerHTML=renderSvg(stage.minXp,c.palette,"future",{species:c.species,accessory:c.accessory});
+      const version=++previewVersion;
+      if(el("evo").open)loadStudio().then(()=>{
+        if(version!==previewVersion||!el("evo").open||!panel.open||document.hidden||unavailable)return;
+        const canvas=document.createElement("canvas");
+        const figure=global.arcadiaStudio(canvas,{...c,xp:stage.minXp},chosenForm(c),true);
+        try{
+          const photo=canvas.toDataURL("image/webp",.94);
+          if(photo.length>128)el("preview").querySelector("svg").style.backgroundImage='url("'+photo+'")';
+        }finally{figure.close()}
+      }).catch(()=>{ /* El retrato local sigue disponible. */ });
       el("story").textContent=(c.xp>=stage.minXp?"Alcanzada":"Vista previa")+" · "+stage.minXp+" XP. "+stage.desc;
     }
     phase.onchange=preview;
@@ -724,7 +775,7 @@
         form.onchange=()=>{
           if(scope()!==owner)return panel.close();
           try{localStorage.setItem(formKey(c),form.value)}catch{form.value=chosenForm(c);el("talk").textContent="No se pudo guardar la forma.";return}
-          paintForm();global.dispatchEvent(new Event("vq-form"));
+          paintForm();updateMap?.();global.dispatchEvent(new Event("vq-form"));
         };
         el("talk").textContent="Toca a "+c.name+" para saludar.";
         light.selectedIndex=deco.selectedIndex=0;
@@ -748,10 +799,12 @@
           await loader;
         }
     }
-    const toggle=by("arc-enable"),petLink=by("pet-link");
+    const petLink=by("pet-link");
     const flower=by("arc-flower"),path=by("arc-path");
+    const roomStyle=by("room-style");
     const gardenKey=()=>scope()+".garden";
     function paintGarden(){
+      by("ce-stage").dataset.room=roomStyle.selectedIndex;
       const colors=["#ffefd2","#ff96b5","#bda2ff","#ffcb42"];
       const blooms=Array.from({length:26},(_,i)=>{
         const x=7+i*13.7,y=55-23*Math.sin(i*.82)**2,h=10+i%5*2;
@@ -770,12 +823,12 @@
     function restoreGarden(){
       let data;
       try{data=JSON.parse(localStorage.getItem(gardenKey()))}catch{}
-      [flower,path].forEach((field,i)=>field.selectedIndex=Number.isInteger(data?.[i])&&field.options[data[i]]?data[i]:0);
+      [flower,path,roomStyle].forEach((field,i)=>field.selectedIndex=Number.isInteger(data?.[i])&&field.options[data[i]]?data[i]:0);
       paintGarden();
     }
-    flower.onchange=path.onchange=()=>{
+    roomStyle.onchange=flower.onchange=path.onchange=()=>{
       paintGarden();
-      try{localStorage.setItem(gardenKey(),JSON.stringify([flower.selectedIndex,path.selectedIndex]))}
+      try{localStorage.setItem(gardenKey(),JSON.stringify([flower.selectedIndex,path.selectedIndex,roomStyle.selectedIndex]))}
       catch{by("arc-garden-note").textContent="Solo durante esta sesión."}
     };
     restoreGarden();
@@ -858,42 +911,54 @@
     new MutationObserver(horizon).observe(document.documentElement,{attributes:true,attributeFilter:["data-skin"]});
     let mapPet,mapKey,frame;
     function clearMap(){
+      document.documentElement.style.removeProperty("--lumi-portrait");
       mapPet?.close();mapPet=null;mapKey=null;
       by("arc-pet")?.remove();
     }
-    function enabled(){
-      try{return localStorage.getItem("vq.arc.map")==="yes"}catch{return false}
-    }
+    let unavailable=false;
     function failed(){
-      clearMap();
-      toggle.checked=false;
-      try{localStorage.removeItem("vq.arc.map")}catch{}
-      by("arc-notice").textContent="No hay 3D disponible. Seguimos con la vista clásica.";
+      clearMap();unavailable=true;
+      by("arc-notice").textContent="Vista 3D fija · toca Ampliar para reintentar.";
     }
     async function paintMap(){
-      toggle.checked=enabled();
-      if(!toggle.checked||document.hidden){clearMap();return}
+      if(document.hidden){clearMap();return}
+      if(unavailable)return;
       try{
         await loadStudio();
-        if(!enabled()||document.hidden)return;
+        if(document.hidden||unavailable)return;
         const c=read().companion,form=chosenForm(c);
         const key=JSON.stringify([scope(),c.species,c.palette,c.accessory,global.VitaCompanion.getStageInfo(c.xp).current.level,form,document.documentElement.dataset.skin]);
-        if(key===mapKey)return;
+        if(key===mapKey&&by("arc-pet")){positionPet();return}
         clearMap();
         const canvas=document.createElement("canvas");
         canvas.id="arc-pet";canvas.setAttribute("aria-hidden","true");
+        canvas.onportrait=()=>{
+          const url=canvas.toDataURL("image/webp",.94);
+          if(url.length>128)document.documentElement.style.setProperty("--lumi-portrait",'url("'+url+'")');
+        };
         mapPet=global.arcadiaStudio(canvas,c,form,true);
         mapKey=key;
         canvas.addEventListener("webglcontextlost",()=>{if(canvas.isConnected)failed()});
-        petLink.prepend(canvas);
+        petLink.prepend(canvas);positionPet();
         if(mapPet.mood!=="Con sueño")mapPet.act("wave");
       }catch{failed()}
     }
     updateMap=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(paintMap)};
-    toggle.onchange=()=>{
-      try{localStorage.setItem("vq.arc.map",toggle.checked?"yes":"no")}catch{failed();return}
-      updateMap();
-    };
+    el("stage").addEventListener("click",()=>mapPet?.act("joy"));
+    function positionPet(){
+      const arena=by("main-companion-svg");
+      const source=by("arc-pet");
+      if(!source)return;
+      const target=panel.open&&!el("room").hidden?el("stage"):
+        arena.closest(".tab-panel")?.classList.contains("active")?arena:petLink;
+      if(source.parentElement!==target)target.prepend(source);
+    }
+    for(const [id,pose] of [["main-companion-svg","joy"],["dance-comp-btn","wave"],["pet-comp-btn","joy"]]){
+      by(id).addEventListener("click",()=>mapPet?.act(pose));
+    }
+    panel.addEventListener("close",positionPet);
+    new MutationObserver(positionPet).observe(panel,{attributes:true,attributeFilter:["open"]});
+    new MutationObserver(positionPet).observe(by("tab-companion"),{attributes:true,attributeFilter:["class"]});
     petLink.addEventListener("pointerenter",()=>mapPet?.act("joy"));
     panel.addEventListener("close",updateMap);
     document.addEventListener("visibilitychange",()=>document.hidden?clearMap():updateMap());
@@ -922,6 +987,7 @@
         by("arc-voice").textContent=viewer.mood+" · Toca o arrastra para girar";
         canvas.addEventListener("webglcontextlost",()=>{if(studio.open&&canvas.isConnected)studio.close()});
         studio.showModal();
+        if(unavailable){unavailable=false;updateMap()}
       }catch{
         closeStudio();
         by("arc-notice").textContent="Vista 3D no disponible. Puedes seguir jugando en el Santuario.";
@@ -1189,10 +1255,18 @@
       play.textContent="Volver a las posiciones";
     };
   }
-  function showGuide(ex){
+  function showGuide(ex,sequence=[]){
     const entry=guide(ex);
     if(!entry)return;
     const id=name=>document.getElementById(name);
+    const index=sequence.indexOf(ex);
+    id("demo-nav").hidden=index<0||sequence.length<2;
+    id("demo-count").textContent=(index+1)+" de "+sequence.length;
+    for(const [key,step] of [["demo-prev",-1],["demo-next",1]]){
+      const next=sequence[index+step];
+      id(key).disabled=!next;
+      id(key).onclick=()=>{if(next)showGuide(next,sequence)};
+    }
     id("tech-name").textContent=ex.name;
     id("tech-tip").textContent=entry[3];
     const errors=[
@@ -1211,7 +1285,8 @@
     motion.listener?.abort();
     motion.listener=new AbortController();
     motion(panel,entry);
-    id("tech").showModal();
+    if(!id("tech").open)id("tech").showModal();
+    id("tech").scrollTop=0;
   }
   global.Expedition={chosenForm,skyFor,adventure,personalBests,parsePost,guide,showGuide,exercise,diary,directory,mealPlan,dayOffset,draw,bind,readyRecipes,groceries};
 })(window);
@@ -1400,6 +1475,20 @@
      const details=add(mission,'details','');
      add(details,'summary','Parte de '+names[1-me]);
      add(details,'p',task[me===first?2:1]);
+     const plans=add(mission,'details','');
+     add(plans,'summary','Ideas para dos');
+     const ideas=[
+       ['Paseo de 10 minutos','Uno elige la ruta y el otro busca tres detalles curiosos.'],
+       ['Cocina a dúo','Elijan dos ingredientes de la despensa e inventen una merienda.'],
+       ['Una pausa juntos','Aparten las pantallas cinco minutos y cuenten lo mejor del día.'],
+       ['Turno de guía','Cada uno propone un movimiento cómodo para estirarse juntos.']
+     ];
+     let idea=day%ideas.length;
+     const plan=add(plans,'p','');
+     plan.setAttribute('aria-live','polite');
+     const paintPlan=()=>{plan.textContent=ideas[idea].join(' · ')};
+     paintPlan();
+     button(plans,'Otra idea',()=>{idea=(idea+1)%ideas.length;paintPlan()},true);
      const meter=add(mission,'progress','');
      meter.max=2;meter.value=count;meter.setAttribute('aria-label','Progreso del reto compartido');
      const trail=add(mission,'div','','tg-row');

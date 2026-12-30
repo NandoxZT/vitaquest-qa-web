@@ -3428,7 +3428,7 @@ html[data-skin] .topbar #travel{display:flex;gap:6px;width:auto;min-width:max-co
 .directory-group summary b{font-size:1rem}
 .directory-group summary small{font-size:.81rem;color:var(--muted)}
 .directory-group summary:after{content:"";border:solid var(--muted);border-width:0 1.5px 1.5px 0;width:7px;height:7px;flex:none;transform:rotate(45deg);margin:0 6px 4px auto}
-.directory-group[open] summary:after{transform:rotate(225deg)}
+.directory-group[open]>summary:after,.directory-group details[open]>summary:after{transform:rotate(225deg)}
 html[data-skin] #atlas .travel-list details button{padding-left:40px;font-size:.93rem;border:0;overflow-wrap:anywhere}
 html[data-skin] #atlas .travel-list details button:hover{background:var(--wash)}
 #tab-dashboard #explore{display:flex;align-items:center;justify-content:space-between;padding:0 16px;min-height:48px;border:0;background:var(--primary);color:var(--game-ink);font:650 .95rem system-ui;border-radius:var(--radius);order:1}
@@ -3781,8 +3781,8 @@ html[data-sky=dawn] #pet-link .lumi-grove{color:#ffe0f2}
  html[data-motion=system]:not(.still-world) #tab-dashboard.active .flock{animation:crossing 9s ease-in-out infinite alternate}
  html[data-motion=system]:not(.still-world) #tab-dashboard.active .comet{animation:silver-trail 12s linear infinite}
  html[data-motion=system]:not(.still-world) #tab-dashboard.active .spark-pair{animation:starlight 2s ease-in-out infinite alternate}
- html[data-motion=system]:not(.still-world) .tab-panel.active[data-travel=enter]{animation:trail-in .23s ease-out}
- html[data-motion=system]:not(.still-world) .tab-panel.active[data-travel=return]{animation:trail-out .26s ease-out}
+ html[data-motion=system]:not(.still-world) .tab-panel.active[data-travel=enter]{animation:trail-in .18s cubic-bezier(.2,.7,.3,1)}
+ html[data-motion=system]:not(.still-world) .tab-panel.active[data-travel=return]{animation:trail-out .19s cubic-bezier(.2,.7,.3,1)}
 }
 html.still-world .tab-panel.active,html.still-world .tab-panel.active .hall-art{animation:none}
 
@@ -4052,7 +4052,7 @@ html[data-skin] #access-dialog.entry-mail #access-back{width:fit-content;justify
  font-size:.82rem;font-weight:600;line-height:1.35;overflow-wrap:anywhere
 }
 #lumi-invite::before{content:"✦ ";color:currentColor}
-#lumi-invite::after{content:" ›"}
+#lumi-invite::after{content:"\00a0›"}
 @keyframes lumi-greet{
  0%,100%{opacity:0;transform:rotate(0)}
  20%,58%,85%{opacity:1;transform:rotate(33deg)}
@@ -4455,3 +4455,131 @@ html[data-motion=system]:not(.still-world) #arc-weather:before{animation:arc-dri
 #cel #arc-climate{width:100%;margin-top:4px}
 #cel #arc-stock button{font-size:.82rem;line-height:1.35;overflow-wrap:anywhere}
 #arc-voice{margin:8px 0 10px}
+
+/* Arcadia XI · Retratos renderizados, compartidos sin abrir más contextos. */
+:is(svg[data-creature=sprout],#profile-pet[data-species=sprout]){--model:url("icons/lumi-sprout.webp")}
+:is(svg[data-creature=fox],#profile-pet[data-species=fox]){--model:url("icons/lumi-fox.webp")}
+:is(svg[data-creature=dragon],#profile-pet[data-species=dragon]){--model:url("icons/lumi-dragon.webp")}
+:is(svg[data-creature=axolotl],#profile-pet[data-species=axolotl]){--model:url("icons/lumi-axolotl.webp")}
+svg[data-creature]{background:var(--model) center/contain no-repeat}
+svg[data-creature]>*{display:none!important}
+:is(#ce-pet,#guide-avatar,#main-companion-svg,#dash-companion-svg,#walk-lumi) svg[data-creature],#profile-pet{background:var(--lumi-portrait,var(--model)) center/contain no-repeat}
+#ce-stage>#arc-pet{inset:-5% 0 auto;height:104%;z-index:2}
+#main-companion-svg{position:relative}
+#main-companion-svg>#arc-pet{inset:0;height:100%;z-index:1}
+#ce-stage>#arc-pet~#ce-pet,#main-companion-svg>#arc-pet~svg{opacity:0}
+#identity-profile .passport{position:relative;isolation:isolate;padding:18px;display:grid;grid-template-columns:1fr;gap:10px;min-height:180px;border-radius:24px;background:linear-gradient(92deg,#17112af7,#271e4adb 49%,#302a5840),url("icons/valley.webp") center 58%/cover;box-shadow:0 6px 18px #100a251a}
+#identity-profile .portrait{display:flex;gap:10px;align-items:center}
+#profile-face{font-size:1.3rem;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:#ffffff1f;border:1px solid #ffffff45}
+#identity-profile .passport .portrait+div{width:63%}
+#profile-pet{position:absolute;right:0;bottom:12%;width:42%;height:80%;filter:drop-shadow(0 7px 8px #140b324d);pointer-events:none;z-index:-1}
+#identity-profile #profile-name{font-size:1.28rem;display:block;font-weight:750}
+#identity-profile #profile-goal{font-size:.9rem;color:#efe7ff;margin:3px 0 9px}
+#identity-profile #hero-next,#identity-profile #profile-level{font-size:.76rem;display:block}
+#identity-profile .hero-stats{background:var(--bg-elev);padding:12px 4px;border-radius:18px;margin:6px 0}
+#identity-profile #hero-kit{margin:4px 0;padding:12px 14px;border-radius:15px}
+#profile-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#profile-tools button,#setting-results button{border:1px solid var(--card-border);background:var(--wash);color:var(--text);border-radius:14px;font:inherit;font-size:.88rem;font-weight:650;min-height:46px}
+#profile-tools button:first-child{background:var(--primary);color:var(--game-ink)}
+#identity-profile .profile-page>#find-setting{display:block!important;width:100%;border:1px solid var(--card-border);border-radius:16px;min-height:46px;padding:0 14px;font-size:16px;background:var(--bg-elev);color:var(--text)}
+#setting-results:not([hidden]){display:grid;gap:5px;color:var(--muted);font-size:.88rem}
+#setting-results button{text-align:left;padding-inline:14px}
+#identity-profile .profile-list{border:1px solid var(--card-border);border-radius:20px}
+#identity-profile .profile-page>h3{margin-top:14px}
+#identity-profile .profile-page>.card-header{z-index:4}
+#identity-profile #hero-kit>summary{min-height:24px;padding:0}
+#identity-profile #hero-kit{font-size:.92rem}
+#identity-profile #profile-tools{margin:3px 0}
+#identity-profile #profile-face.wearing{width:56px;height:56px}
+#identity-profile .profile-list>details#edit-personal[open] form{gap:10px}
+#identity-profile #identity-form h4{margin:10px 0 0;color:var(--primary);font-size:.95rem}
+#identity-form :is(input,select){scroll-margin-block:96px}
+#identity-profile .profile-list>details>summary{min-height:52px}
+#arc-studio #arc-view{background:radial-gradient(ellipse at 50% 70%,#f2c6a444,#28184199 74%),url("icons/valley.webp") center 57%/cover}
+html[data-skin=cherry] #arc-studio #arc-view{background:radial-gradient(ellipse at 50% 46%,#fff7e1,#ffb8ce 70%,#bf5979)}
+@media(max-width:360px){#tab-dashboard #lumi-invite{text-wrap:balance}#lumi-invite::after{content:none}html[data-skin=cherry] .cherry-cat{width:38px}}
+
+/* Arcadia XII */
+#atlas .brand,#atlas:not(.inside,.finding) #pin-hint,#atlas:is(.inside,.finding) :is(#recent-places,#walk-invite,#pin-order){display:none!important}
+#atlas:not(.inside,.finding) .travel-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#atlas .travel-list>button{grid-column:1/-1}
+#atlas:not(.inside,.finding) .directory-group{border:var(--edge);border-radius:18px;background:var(--wash)}
+#atlas:not(.inside,.finding) .directory-group summary{flex-direction:column;justify-content:center;gap:6px;text-align:center;padding:8px 2px;min-height:80px;height:100%}
+#atlas .directory-group summary small,#atlas:not(.inside) .directory-group summary:after,#atlas.finding details details>summary{display:none}
+#atlas .directory-group summary b{font-size:.91rem}
+#atlas.inside .directory-group>summary:after{order:-1;transform:rotate(135deg);margin:0 0 0 4px}
+#atlas .directory-group details>summary{background:var(--wash);border-radius:12px;margin-block:5px;padding:12px;font-weight:600}
+#atlas #recent-places:not([hidden]){flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;margin:4px 0}
+#atlas #recent-places button{flex:none;max-width:50%;overflow:hidden;text-overflow:ellipsis}
+#atlas #pin-order:not([hidden]){flex-wrap:nowrap;overflow-x:auto}
+#atlas #pin-order button{flex:none;max-width:55%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-sky=dawn] #cel #ce-stage{--glaze:#ffb0b577}
+html[data-sky=day] #cel #ce-stage{--glaze:#56c6ff20}
+html[data-sky=sunset] #cel #ce-stage{--glaze:#ff793b80}
+html[data-sky=night] #cel #ce-stage{--glaze:#17165bc9}
+html[data-sky=night] #cel #ce-stage{background-image:radial-gradient(circle at 82% 19%,#fffde5 0 4%,#afcfff55 4.5%,transparent 16%),linear-gradient(var(--glaze),#21145077),url("icons/valley.webp")}
+
+/* Arcadia XIII */
+#identity-profile .settings-fold{margin:0;background:var(--bg-elev);border:var(--edge);border-radius:16px}
+#identity-profile .settings-fold>summary,.macro-fold>summary{display:flex;align-items:center;gap:9px;min-height:48px;cursor:pointer;list-style:none;font-weight:600}
+#identity-profile .settings-fold>summary{padding:10px 14px}
+.settings-fold>summary svg{color:var(--primary)}
+.settings-fold>summary::after,.macro-fold>summary::after{content:"";margin-left:auto;width:7px;height:7px;border:solid var(--primary);border-width:0 2px 2px 0;transform:rotate(45deg);flex:none}
+.settings-fold[open]>summary::after,.macro-fold[open]>summary::after{transform:rotate(225deg)}
+#identity-profile .settings-fold .profile-list{border:0}
+.macro-fold>summary{font-size:.84rem;color:var(--primary);overflow-wrap:anywhere}
+#to-library,#catalog-library{scroll-margin-top:90px}
+#catalog-library .tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-block:8px}
+#catalog-library .tools button{min-height:44px;padding:5px}
+html[data-skin] #tab-calories .food-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+html[data-skin] #tab-calories .food-actions button{min-width:0;font-size:.86rem;overflow-wrap:anywhere}
+html[data-skin] :is(.food-view-nav-menu,.workout-views-menu) .route-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+html[data-skin] :is(.food-view-nav-menu,.workout-views-menu) .route-options button{justify-content:center;padding:6px 2px;font-size:.86rem;overflow-wrap:anywhere;min-height:46px}
+@media(max-width:360px){
+ html[data-skin] .app-shell #page-title{font-size:.94rem;letter-spacing:-.035em}
+ #catalog-library .card-header{gap:4px}
+ #catalog-library .card-header h2{font-size:1rem}
+ #toggle-builder-btn{padding-inline:8px;min-height:44px}
+}
+
+/* Arcadia XIV */
+#tab-dashboard .asc-head{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0}
+#tab-dashboard .asc-head h2{margin:0 auto 0 0}
+#tab-dashboard .asc-head button{min-height:44px;font-size:.84rem;padding:4px 8px}
+#tab-dashboard #sip-now{display:flex;align-items:center;gap:4px;color:var(--primary);border:var(--edge);border-radius:16px;background:var(--wash);font-weight:700}
+#tab-dashboard .asc-home .asc-trio{padding:0;background:none;border:none}
+#tab-dashboard .asc-trio button{padding:7px 1px 12px}
+#tab-dashboard #cel-path{padding:0;border:0;background:none;margin:0}
+#tab-dashboard #cel-path button{min-height:48px}
+#quick-entry #habit-check{background:var(--wash);padding:0 14px;border-radius:18px;margin-bottom:8px}
+#habit-check summary,#quick-checks label{display:flex;align-items:center;gap:10px;min-height:48px;cursor:pointer;overflow-wrap:anywhere}
+#habit-check summary{font-weight:650}
+#habit-check summary:after{content:"⌄";color:var(--primary)}
+#habit-check[open] summary:after{transform:rotate(180deg)}
+#check-count{margin-left:auto;color:var(--primary)}
+#quick-checks label{border-top:var(--edge)}
+#quick-checks input{flex:none;width:22px;height:22px;accent-color:var(--primary)}
+#quick-checks label:has(:checked){color:var(--muted);text-decoration:line-through}
+#quick-entry #fast-habit,#quick-entry #sip-undo{font:inherit;font-size:.88rem;color:var(--primary);background:none;border:0;min-height:44px;cursor:pointer}
+#quick-entry #sip-undo[hidden]{display:none}
+#quick-entry>.fast{display:block}
+#quick-entry>.fast #fast-food{width:100%;justify-content:flex-start;font-weight:600}
+@media(prefers-reduced-motion:no-preference){
+ html[data-motion=system]:not(.still-world) #quick-entry[open]{animation:quick-arrive .17s ease-out}
+}
+@keyframes quick-arrive{from{opacity:.5;translate:0 8px}}
+#quick-entry #quick-checks label{display:grid;grid-template-columns:22px minmax(0,1fr);text-align:left;font-size:.91rem;line-height:1.35;padding-block:5px}
+#quick-entry #quick-checks input{margin:0}
+@media(max-width:360px){
+ #tab-dashboard .asc-home .asc-greeting{margin:0}
+ #tab-dashboard .asc-home .valley{min-height:280px;height:clamp(280px,45svh,320px)}
+}
+
+/* Arcadia XV */
+#ce-stage:not([data-room="1"]) #festival,#ce-stage:not([data-room="2"]) #starlight{display:none}
+#ce-stage[data-room="1"] ellipse{fill:#903559}
+#tech #demo-nav:not([hidden]){display:flex;align-items:center;gap:10px;width:fit-content;margin-bottom:6px}
+#tech #demo-nav button,.routine-card button.demo-start{min-height:44px;background:var(--wash);color:var(--primary);border:var(--edge);border-radius:14px;padding:5px 12px;font:inherit;font-weight:600;cursor:pointer}
+#tech #demo-nav button{width:46px;margin:0}
+#tech #demo-nav button:disabled{opacity:.4}
+.routine-card button.demo-start{font-size:.85rem;margin-top:6px}

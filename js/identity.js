@@ -152,7 +152,58 @@
     };
     $("profile-logout").onclick=()=>window.VitaCloud.logout();
     $("profile-notify").onclick=()=>$("request-notif-btn").click();
+    const search=$("find-setting"),matches=$("setting-results");
+    const normalize=value=>value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toLowerCase();
+    function resetSearch(){
+      search.value="";matches.hidden=true;matches.replaceChildren();
+    }
+    function jump(target){
+      const folder=target.closest(".settings-fold");
+      if(folder)folder.open=true;
+      resetSearch();
+      if(target.tagName==="DETAILS"){
+        target.open=true;
+        target.querySelector("summary").focus({preventScroll:true});
+      }else target.focus({preventScroll:true});
+      target.scrollIntoView({block:"center"});
+    }
+    $("profile-edit-now").onclick=()=>jump($("edit-personal"));
+    search.oninput=()=>{
+      const term=normalize(search.value);
+      matches.replaceChildren();matches.hidden=!term;
+      if(!term)return;
+      const choices=profile.querySelectorAll("#hero-kit,#profile-theme,.profile-list>details,.profile-list>button,#sync-card,.profile-list>label");
+      for(const item of choices){
+        if(item.hidden||getComputedStyle(item).display==="none")continue;
+        const title=item.id==="sync-card"?"Sincronización":(item.querySelector("summary")||item).textContent.trim();
+        const tags=({"sync-card":"nube guardar cuenta","profile-backup":"exportar importar respaldo","edit-personal":"meta","profile-theme":"apariencia oscuro claro","wardrobe":"ropa avatar","journey-record":"progreso historial","versions":"version actualizar recuperar"})[item.id]||"";
+        if(!normalize(title+" "+tags).includes(term))continue;
+        const button=document.createElement("button");
+        button.type="button";button.textContent=title;
+        button.onclick=()=>{
+          resetSearch();
+          if(item.tagName==="BUTTON")item.click();
+          else jump(item.querySelector("input,button")&&item.tagName!=="DETAILS"?item.querySelector("input,button"):item);
+        };
+        matches.append(button);
+      }
+      for(const field of profile.querySelectorAll("#identity-form label")){
+        const text=Array.from(field.childNodes).filter(n=>n.nodeType===3).map(n=>n.textContent).join("").trim();
+        const target=field.querySelector("input,select");
+        if(!target||!text||!normalize(text).includes(term)||normalize(text).includes("objetivo"))continue;
+        const button=document.createElement("button");
+        button.type="button";button.textContent=text;
+        button.onclick=()=>{$("edit-personal").open=true;jump(target)};
+        matches.append(button);
+      }
+      if(!matches.children.length)matches.textContent="Prueba con «tema», «avatar» o «copias».";
+    };
+    search.onkeydown=e=>{
+      if(e.key==="Enter")matches.querySelector("button")?.click();
+      if(e.key==="Escape"&&search.value){e.stopPropagation();resetSearch()}
+    };
     $("open-profile").onclick=()=>{
+      resetSearch();
       const s=read(), p=s.personalProfile||{}, user=window.VitaCloud.getUser();
       $("profile-access").hidden=!!user || !!document.documentElement.dataset.localPilot;
       $("profile-logout").hidden=!user;
@@ -181,7 +232,8 @@
       $("profile-goal").textContent=p.goal||"Define tu objetivo";
       $("rank-medal").textContent=$("rank-name").textContent;
       $("profile-face").textContent=p.avatar||"🌱";
-      $("profile-level").textContent="Lumi · "+$("asc-level").textContent;
+      $("profile-pet").dataset.species=s.companion.species||"sprout";
+      $("profile-level").textContent=s.companion.name+" · "+$("asc-level").textContent;
       const stage=window.VitaCompanion.getStageInfo(s.companion.xp);
       const journey=window.VitaCompanion.ascension(s.companion);
       const outfit=window.VitaCompanion.ACCESSORIES.find(a=>a.id===s.companion.accessory);

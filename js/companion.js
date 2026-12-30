@@ -71,6 +71,7 @@
     { id: "none", label: "Ninguno", icon: "🚫", cost: 0, minLevel: 1 },
     { id: "glasses", label: "Lentes", icon: "😎", cost: 0, minLevel: 1 },
     { id: "cap", label: "Gorra", icon: "🧢", cost: 0, minLevel: 1 },
+    { id: "scarf", label: "Pañuelo jade", icon: "🧣", cost: 0, minLevel: 1 },
     { id: "bow", label: "Lazo", icon: "🎀", cost: 0, minLevel: 1 },
     { id: "cape", label: "Capa", icon: "🦸", cost: 25, minLevel: 2 },
     { id: "crown", label: "Corona", icon: "👑", cost: 45, minLevel: 3 },
