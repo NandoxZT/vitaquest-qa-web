@@ -1126,12 +1126,62 @@
       games.hidden=false;viewer?.close();viewer=null;
       by("arc-view").replaceChildren();
     }
-    studio.onclose=closeStudio;
+    studio.onclose=()=>{if(!studio.open)closeStudio()};
+    const zoom=document.createElement("input");zoom.type="range";zoom.min=80;zoom.max=135;zoom.step=5;zoom.value=100;
+    zoom.setAttribute("aria-label","Zoom de la vista 3D");zoom.oninput=()=>viewer?.zoom(+zoom.value/100);
+    by("arc-voice").before(zoom);
+    const camera=document.createElement("button");
+    camera.type="button";camera.className="chip-btn";camera.textContent="Ver sobre la cámara";
+    by("arc-voice").after(camera);
+    let stream,cameraToken=0;
+    function stopCamera(){
+      cameraToken++;
+      stream?.getTracks().forEach(t=>t.stop());stream=null;
+      by("arc-view").querySelector("video")?.remove();
+      camera.textContent="Ver sobre la cámara";camera.disabled=false;
+    }
+    camera.onclick=async()=>{
+      if(stream)return stopCamera();
+      const token=++cameraToken;
+      camera.disabled=true;
+      try{
+        const next=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
+        if(token!==cameraToken||!studio.open||document.hidden){next.getTracks().forEach(t=>t.stop());return}
+        stream=next;
+        const video=document.createElement("video");video.muted=true;video.playsInline=true;
+        video.srcObject=next;by("arc-view").prepend(video);
+        await video.play();
+        if(token!==cameraToken)return;
+        camera.disabled=false;camera.textContent="Apagar cámara";
+        next.getVideoTracks()[0].onended=()=>{if(token===cameraToken)stopCamera()};
+      }catch{
+        if(token===cameraToken){stopCamera();by("arc-voice").textContent="Cámara no disponible. Puedes seguir jugando."}
+      }
+    };
+    const spatial=document.createElement("button");
+    spatial.type="button";spatial.className="chip-btn";spatial.hidden=true;
+    spatial.textContent="Colocar en una superficie";
+    camera.after(spatial);
+    let presenting=false;
+    spatial.onclick=async()=>{
+      if(!viewer||presenting)return;
+      const current=viewer;
+      stopCamera();presenting=spatial.disabled=true;
+      by("arc-voice").textContent="Busca el aro en el suelo. Toca para colocar o mover a Lumi.";
+      try{await current.placeInRoom()}
+      catch{if(current===viewer)by("arc-voice").textContent="No se pudo iniciar la vista espacial. Prueba la cámara."}
+      finally{presenting=spatial.disabled=false}
+    };
+    studio.addEventListener("close",stopCamera);
+    games.addEventListener("click",stopCamera,true);
+    document.addEventListener("visibilitychange",()=>{if(document.hidden)stopCamera()});
     global.addEventListener("vitaquest:profile-selected",()=>studio.close());
-    document.addEventListener("visibilitychange",()=>{if(document.hidden&&studio.open)studio.close()});
+    document.addEventListener("visibilitychange",()=>{if(document.hidden&&studio.open&&!presenting)studio.close()});
     launch.onclick=()=>openViewer(false);
     by("arc-house").onclick=()=>openViewer(true);
     async function openViewer(house){
+      if(studio.open)return;
+      if(viewer)closeStudio();
       const startOwner=owner;
       by("arc-house").disabled=launch.disabled=true;
       by("arc-notice").textContent="";
@@ -1144,7 +1194,13 @@
         by("arc-voice").textContent="Arrastra para girar";
         by("arc-view").replaceChildren(canvas);
         games.hidden=house;
-        viewer=global.arcadiaStudio(canvas,{...c,home:house?global.vqAtlas.home():null,charm:global.vqAtlas.charm(),pace:global.vqAtlas.bond().pace},chosenForm(c));
+        zoom.value=100;spatial.hidden=true;
+        if(!house&&navigator.xr)navigator.xr.isSessionSupported("immersive-ar").then(ok=>{
+          if(canvas.isConnected)spatial.hidden=!ok;
+        }).catch(()=>{});
+        camera.hidden=house||!navigator.mediaDevices?.getUserMedia;
+        const room=house?global.vqAtlas.home():null;
+        viewer=global.arcadiaStudio(canvas,{...c,home:room,guest:room?.guest,charm:global.vqAtlas.charm(),pace:global.vqAtlas.bond().pace},chosenForm(c));
         canvas.addEventListener("pet-touch",e=>voice.textContent=global.vqAtlas.bond(e.detail).response||"¡Hola! ✦");
         by("arc-voice").textContent=house?"Arrastra para girar la habitación":global.vqAtlas.bond().info;
         canvas.addEventListener("webglcontextlost",()=>{if(studio.open&&canvas.isConnected)studio.close()});

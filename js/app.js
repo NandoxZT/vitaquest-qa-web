@@ -2096,7 +2096,7 @@
     const selectedEquipment = $("routine-filter-equipment").value;
     const selectedCategory = $("routine-filter-category").value;
     const minMinutes = Number($("routine-filter-min-time").value);
-    const equipmentNames = { none: "Sin equipo", chair: "Silla", mat: "Colchoneta", weights: "Mancuernas" };
+    const equipmentNames = { none: "Sin equipo", chair: "Silla", mat: "Colchoneta", weights: "Mancuernas", gym: "Barra y banco" };
     const categoryNames = { hypertrophy: "Masa muscular", strength: "Fuerza", calisthenics: "Calistenia", mobility: "Movilidad y recuperación", resistance: "Resistencia" };
     const query=searchable($("find-routine").value);
     const words=query.split(/\s+/);
@@ -3334,6 +3334,57 @@
   function setupWelcome() {
     const dlg = $("welcome"), form = $("welcome-form");
     const intro = $("welcome-intro"), flow = $("welcome-profile-flow");
+      const aim=document.createElement("div");
+      aim.id="starter-goals";
+      const prompt=document.createElement("strong");prompt.textContent="¿Qué deseas conseguir?";
+      aim.append(prompt);
+      for(const [id,[title]] of Object.entries(trails)){
+        const b=document.createElement("button");
+        b.className="chip-btn";b.type="button";b.textContent=title;b.dataset.aim=id;
+        b.onclick=()=>{
+          aim.dataset.aim=aim.dataset.aim===id?"":id;
+          for(const item of aim.querySelectorAll("button"))item.setAttribute("aria-pressed",String(item.dataset.aim===aim.dataset.aim));
+        };
+        aim.append(b);
+      }
+      $("welcome-height").after(aim);
+      const starter=document.createElement("div");
+      starter.id="starter-team";
+      $("welcome-name").after(starter);
+      let previewPet,revision=0;
+      function stopPreview(){
+        revision++; previewPet?.close();previewPet=null;
+      }
+      function starterSetup(){
+        stopPreview();starter.replaceChildren();
+        const c=state.companion;
+        starter.hidden=!!state.welcomeSeen||!!c.xp||!["sprout","fox","dragon"].includes(c.species||"sprout");
+        if(starter.hidden)return;
+        const frame=document.createElement("div"), picks=document.createElement("div");
+        const title=document.createElement("strong");title.textContent="Elige a tu compañero";
+        starter.append(title,frame,picks);
+        async function select(id){
+          stopPreview();const token=revision;
+          starter.dataset.pet=id;
+          const creature=VitaCompanion.getCreatureInfo(id);
+          for(const b of picks.children)b.setAttribute("aria-pressed",String(b.dataset.pet===id));
+          const poster=new Image();poster.src="icons/lumi-"+id+".webp";poster.alt=creature.name;
+          frame.replaceChildren(poster);
+          try{
+            await window.loadAtlasStudio();
+            if(token!==revision||!dlg.open||flow.hidden)return;
+            const canvas=document.createElement("canvas");
+            previewPet=window.arcadiaStudio(canvas,{species:id,xp:0,palette:creature.palette},creature.element);
+            frame.replaceChildren(canvas);
+          }catch{/* El retrato funciona sin WebGL. */}
+        }
+        for(const id of ["sprout","fox","dragon"]){
+          const b=document.createElement("button");b.type="button";b.className="chip-btn";
+          b.textContent=VitaCompanion.getCreatureInfo(id).name;b.dataset.pet=id;b.onclick=()=>select(id);picks.append(b);
+        }
+        select(starter.dataset.pet||c.species||"sprout");
+      }
+      dlg.addEventListener("close",stopPreview);
     const steps = [...flow.querySelectorAll("fieldset")];
     const stepCopy = [
       "Tu apodo y signo dan identidad a tu compañero. Puedes completar uno, ambos o ninguno.",
@@ -3405,6 +3456,7 @@
       if(entry)$("welcome-skip").textContent="Cancelar";
       intro.hidden = true; flow.hidden = false;
       steps.forEach((field,i) => {field.hidden = i !== step; field.disabled = i !== step;});
+      if(step===0)starterSetup();else stopPreview();
       $("welcome-step").textContent = "Paso " + (step+1) + " de " + steps.length;
       $("welcome-step-copy").textContent = step===2 && document.documentElement.dataset.localPilot
         ? "Tu progreso se guarda en este dispositivo. Puedes exportarlo desde Perfil." : stepCopy[step];
@@ -3415,6 +3467,7 @@
       (steps[step].querySelector("input:not([type=radio]),select") || steps[step].querySelector("input")).focus();
     }
     function showIntro() {
+      stopPreview();
       introMode = true;
       flow.hidden = true; intro.hidden = false;
       $("welcome-back").hidden = true;
@@ -3445,6 +3498,9 @@
     }
     function open() {
       const profile = state.personalProfile || {};
+      aim.hidden=!!profile.goal||!!state.welcomeSeen;
+      aim.dataset.aim="";delete starter.dataset.pet;
+      for(const item of aim.querySelectorAll("button"))item.setAttribute("aria-pressed","false");
       $("welcome-name").value = profile.name || "";
       $("welcome-weight").value = state.calories.bodyProfile?.weightKg ?? profile.weightKg ?? "";
       $("welcome-height").value = state.calories.bodyProfile?.heightCm ?? profile.heightCm ?? "";
@@ -3490,6 +3546,16 @@
       const weightKg = $("welcome-weight").valueAsNumber || null, heightCm = $("welcome-height").valueAsNumber || null;
       const sync = !entry && form.elements.storage.value === "email";
       state.personalProfile = {...state.personalProfile,name:$("welcome-name").value.trim(), weightKg, heightCm};
+      if(!aim.hidden&&Object.hasOwn(trails,aim.dataset.aim)&&!state.personalProfile.goal){
+        state.personalProfile.goal=trails[aim.dataset.aim][0];
+      }
+      const pet=starter.dataset.pet,c=state.companion;
+      if(!starter.hidden&&!state.welcomeSeen&&!c.xp&&["sprout","fox","dragon"].includes(pet)&&pet!==c.species){
+        const info=VitaCompanion.getCreatureInfo(pet);
+        c.species=pet;c.palette=info.palette;c.name=c.petNames?.[pet]||(pet==="sprout"?"Lumi":info.name);
+        c.xp=c.perSpeciesXp?.[pet]||0;
+        c.unlockedSpecies=[...new Set([...(c.unlockedSpecies||["sprout","fox","dragon"]),pet])];
+      }
       state.companion.sign = $("welcome-sign").value;
       $("body-weight").value = weightKg ?? ""; $("body-height").value = heightCm ?? "";
       if (state.calories.bodyProfile && (weightKg !== state.calories.bodyProfile.weightKg || heightCm !== state.calories.bodyProfile.heightCm)) {
@@ -3533,6 +3599,7 @@
     Expedition.directory([
       ["Entrenamiento","Rutinas, sesión y ejercicios",[
         ["Mis rutinas",training("catalog"),"workouts"],
+        ["Plan y discos",()=>{training("catalog")();showRoutineHistory(false);reveal("astralis-training")},null,"mesociclo peso barra mancuernas generar fuerza"],
         ["Crear rutina",()=>{training("catalog")();if($("routine-builder-card").classList.contains("hidden"))$("toggle-builder-btn").click();$("routine-builder-card").scrollIntoView()}],
         ["Sesión y cronómetro",training("timer"),null,"temporizador entrenar descanso"],
         ["Lumi Coach y biblioteca de ejercicios",training("coach")],
@@ -3545,7 +3612,7 @@
         ["Registrar con foto",record("photo")],
         ["Código de barras",record("barcode"),null,"escanear"],
         ["Alimento personalizado",record("custom")],
-        ["Diario de comidas",food("diary")],["Recetas",food("recipes")],
+        ["Diario de comidas",food("diary")],["Recetas",food("recipes"),null,"tandas ingredientes cocinar"],
         ["Despensa",food("pantry"),"direct-stock","inventario caducidad vencimiento nevera ingredientes"],
         ["Añadir desde el catálogo",()=>{food("pantry")();reveal("stock-catalog")},null,"stock"],
         ["Añadir con datos de la etiqueta",()=>{food("pantry")();reveal("stock-manual")},null,"manual granel"],
@@ -3563,18 +3630,19 @@
         ["Primeros pasos",()=>$("walk").click(),null,"recorrido tutorial ayuda empezar"],
         ["Santuario",()=>$("ce-home").click(),null,"árbol de la vida decorar casa evoluciones"],
         ["Diario de aventuras",()=>$("ce-book").click(),null,"historial recuerdos"],
-        ["Visitar otro valle",()=>{pet("evolution")();reveal("post-office")},null,"postal regalo"],
+        ["Visitar otro valle",()=>{pet("evolution")();reveal("post-office")},null,"postal regalo familia círculo privado amigos"],
         ...($("lumi-pair")?[["Lumi Together",()=>{pet("evolution")();reveal("lumi-pair")},null,"pareja vincular reto despensa común compartida"]]:[]),
         ["Mi mascota y accesorios",pet("evolution"),null,"refugio evolución"],
         ["Misiones y logros",pet("missions"),"companion","recompensas"],
         ["Minijuegos",pet("games")]
       ]],
       ["Mi progreso","Resumen semanal y estadísticas",[
+        ["Bienestar y pausas",()=>{profile();reveal("atlas-health")},null,"descanso peso fotos concentración diario energía sueño"],
         ["Mi semana",viewReport("week")],["Estadísticas por periodo",viewReport("history"),null,"gráficos observatorio tendencias datos"],
         ["Rango y actividad",viewReport("rank")],["Mi plan y puntos",viewReport("plan")]
       ]],
       ["Perfil y ajustes","Cuenta, apariencia y datos",[
-        ["Mi perfil y cuenta",profile,null,"sincronización correo sesión actualizaciones versión"],
+        ["Mi perfil y cuenta",profile,null,"sincronización correo sesión actualizaciones versión comentarios beta problemas"],
         ["Editar avatar y objetivos",()=>{profile();reveal("edit-personal")},null,"nombre movimiento vibración animaciones"],
         ["Cambiar tema",null,"open-appearance-btn","apariencia colores"],
         ["Tema claro u oscuro",()=>$("theme-toggle").click()],
@@ -3689,11 +3757,17 @@
       if($("it-minutes").selectedIndex<0)$("it-minutes").add(new Option(training.minutes+" min",training.minutes,true,true));
       $("it-gear").value=training?.gear||"none";
       if($("it-gear").selectedIndex<0)$("it-gear").value="none";
-      $("it-rest").checked=false;
+      $("it-rest").checked=state.atlasPrefs?.restDate===VitaStore.getTodayKey();
       if(guide.open)guide.close();
       drawItinerary();itinerary.showModal();
     };
-    itinerary.onchange=drawItinerary;
+    itinerary.onchange=e=>{
+      if(e.target===$("it-rest")){
+        state.atlasPrefs={...state.atlasPrefs,restDate:e.target.checked?VitaStore.getTodayKey():""};
+        saveState(state);
+      }
+      drawItinerary();
+    };
     globalThis.addEventListener("vitaquest:profile-selected",()=>itinerary.close());
     function cancelOffer(){
       $("guide-go").hidden=true;
@@ -3889,7 +3963,7 @@
       if((available||/poco tiempo/.test(q))&&/entren|rutina|ejerc|tengo|dispongo/.test(q)&&!/hice|complete|registre|termine/.test(q)){
         const minutes=available?Number(available[1]):10;
         if(minutes<5)return respond("Puedes elegir una pausa. La ruta más breve necesita cinco minutos.");
-        const gear=/sin (equipo|material|pesas)/.test(q)?"none":/mancuerna/.test(q)?"weights":/silla/.test(q)?"chair":/colchoneta/.test(q)?"mat":null;
+        const gear=/sin (equipo|material|pesas)/.test(q)?"none":/barra/.test(q)?"gym":/mancuerna/.test(q)?"weights":/silla/.test(q)?"chair":/colchoneta/.test(q)?"mat":null;
         respond("Preparé una ruta de hasta "+minutes+" minutos. Revisa el equipo y elige si prefieres descansar.","Revisar ruta","it-open");
         $("guide-go").onclick=()=>{
           $("it-open").click();
@@ -3989,7 +4063,7 @@
       if((follow||budget||usual)&&!active&&!/no quiero|no puedo|descansar|\bml\b/.test(q)){
         const minutes=Number(budget?.[1]??prior?.minutes);
         const requested=gearHint||prior?.gear||"all";
-        const gear=Object.hasOwn({none:1,chair:1,weights:1,mat:1,all:1},requested)?requested:"all";
+        const gear=Object.hasOwn({none:1,chair:1,weights:1,gym:1,mat:1,all:1},requested)?requested:"all";
         if(!Number.isInteger(minutes)||minutes<1||minutes>360)return respond("¿De cuánto tiempo dispones? Prueba con «15 minutos sin equipo».");
         const fit=state.routines.filter(r=>workoutCtrl.getTotalDurationSec(r)<=minutes*60&&(gear==="all"||(r.equipment||"none")===gear));
         const counts=new Map();

@@ -62,6 +62,21 @@
     if(error)throw Error(error.code==="PGRST202"?"missing":"conflict");
     return data;
   };
+  function circleAllowed(method,url,options){
+    if(method!=="POST"||url.pathname!=="/rest/v1/rpc/vitaquest_qa_circle"||url.search||!pairReady())return false;
+    try{
+      const {actor,cmd}=JSON.parse(options.body);
+      return actor===currentUser.id && ["read","create","join","mark","invite","mission","block","leave","greet","rank","gift"].includes(cmd.op);
+    }catch{return false}
+  }
+  global.vqCircleRequest=async cmd=>{
+    if(!pairReady())throw Error("session");
+    const user=currentUser;
+    const {data,error}=await client.rpc("vitaquest_qa_circle",{actor:user.id,cmd});
+    if(user!==currentUser||!pairReady())throw Error("session");
+    if(error)throw Error(error.code==="PGRST202"?"missing":"conflict");
+    return data;
+  };
 
   function recoveryFetch(input,options={}) {
     const url=new URL(typeof input==="string"?input:input.url||input.href);
@@ -75,7 +90,7 @@
       query.get("user_id")==="eq."+currentUser.id && query.getAll("select").length===1 &&
       (query.get("select")==="user_id,state,updated_at" || (nexus&&query.get("select")==="user_id,updated_at")) &&
       [...query.keys()].every(key=>key==="select"||key==="user_id");
-    if(url.origin!==PROJECT_URL || !(auth||state||pairAllowed(method,url,options)||allowedMutation(method,url,options))) throw Error("Petición bloqueada por recuperación");
+    if(url.origin!==PROJECT_URL || !(auth||state||pairAllowed(method,url,options)||circleAllowed(method,url,options)||allowedMutation(method,url,options))) throw Error("Petición bloqueada por recuperación");
     return global.fetch(input,{...options,redirect:"error"});
   }
 
