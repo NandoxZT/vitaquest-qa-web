@@ -1134,6 +1134,15 @@
 .tg-mission small{color:#ded4ef}
 #lumi-pair .tg-mission button.tg-light{color:white;background:#ffffff1f}
 </style>
+<style>
+#tg-content .tg-scene[data-bloom]{box-shadow:inset 0 0 0 2px #c9caff}
+#tg-content .tg-scene[data-bloom=gold]{box-shadow:inset 0 0 0 2px #ffd480,inset 0 10px 36px #ffca6155}
+.tg-garland{position:absolute;inset:0 8% auto;display:flex;justify-content:space-between;pointer-events:none}
+.tg-garland span{display:grid;place-items:center;width:32px;height:43px;border-radius:0 0 18px 18px;background:#281838dd;color:#ffa9cb;font-size:1.4rem}
+.tg-garland [data-gift="1"]{color:#ffe498}
+.tg-garland [data-gift="2"]{color:#96ffca}
+.tg-scene .tg-badge{border-radius:16px;background:#251838;color:#ffeac4;padding:5px 12px;margin:6px}
+</style>
 <details class="more" id="post-office">
 <summary>✦ Visita otro valle</summary>
 <p>Intercambia una postal por mensaje. Incluye especie, paisaje, regalo, misión y un identificador aleatorio. No vincula cuentas ni comprueba la identidad del remitente.</p>
@@ -1209,6 +1218,11 @@
                   <button class="chip-btn active" data-species="sprout" type="button">🌱 Brote</button>
                   <button class="chip-btn" data-species="fox" type="button">🦊 Zorro</button>
                   <button class="chip-btn" data-species="dragon" type="button">🐉 Dragón</button>
+                  <button class="chip-btn" type="button" data-species="bunny">Conejo lunar</button>
+                  <button class="chip-btn" type="button" data-species="kitten">Gato celeste</button>
+                  <button class="chip-btn" type="button" data-species="panda">Panda rojo</button>
+                  <button class="chip-btn" type="button" data-species="wolf">Lobo de hielo</button>
+                  <button class="chip-btn" type="button" data-species="sakura">Dragón sakura</button>
                   <button class="chip-btn locked" data-species="axolotl" type="button">🔒 Nébula · 120 pts</button>
                 </div>
                 <p class="muted small-note" id="pet-collection-count">Colección: 3 criaturas. Cada una evoluciona con su propio XP.</p>
@@ -1515,7 +1529,7 @@
     <div class="profile-list">
     <button id="edit-details" class="profile-row btn btn-secondary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20 3 11a5 5 0 0 1 9-5 5 5 0 0 1 9 5Z"/></svg>Medidas y afinidad</button>
     <details class="more" id="journey-record"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v15H3ZM7 3v5m10-5v5M3 11h18"/></svg>Evolución y calendario</summary>
-      <ol id="level-tree"></ol><div class="month-nav"><button id="month-back" aria-label="Mes anterior">‹</button><h3 id="month-title" aria-live="polite"></h3><button id="month-next" aria-label="Mes siguiente">›</button></div><div class="month-grid" aria-hidden="true"><span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span></div><div class="month-grid" id="month-days"></div><p id="day-sessions" role="status"></p>
+      <details class="stages-list"><summary>Etapas de Lumi</summary><ol id="level-tree"></ol></details><div class="month-nav"><button id="month-back" aria-label="Mes anterior">‹</button><h3 id="month-title" aria-live="polite"></h3><button id="month-next" aria-label="Mes siguiente">›</button></div><div id="month-score"></div><button type="button" id="month-today" hidden>Volver al mes actual</button><div class="month-grid" aria-hidden="true"><span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span></div><div class="month-grid" id="month-days"></div><p id="day-sessions" role="status"></p>
     </details>
 <details class="more"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM8 15l-1 7 5-3 5 3-1-7"/></svg>Recompensas</summary><ol id="reward-log"></ol></details>
     </div>
@@ -1525,7 +1539,7 @@
     <button id="open-updates" type="button" class="profile-row btn btn-secondary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14-3l2 2m0-5v5h-5m5 7a8 8 0 0 1-14 3l-2-2m0 5v-5h5"/></svg>Actualizaciones</button>
     <button id="profile-notify" class="profile-row btn btn-ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11a7 7 0 0 1 14 0v3l2 3H3l2-3zM10 20h4"/></svg>Permitir notificaciones</button>
     <span role="status" id="notification-result"></span>
-    <details class="more" id="versions"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5m0-9v.2"/></svg>Versión y recuperación</summary><small id="client-edition">VitaQuest QA · Arcadia XV · web 118</small>
+    <details class="more" id="versions"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5m0-9v.2"/></svg>Versión y recuperación</summary><small id="client-edition">VitaQuest QA · Arcadia XXIV · web 127</small>
       <strong id="edition-platform"></strong>
       <p id="edition-help"></p>
       <button type="button" class="chip-btn" id="edition-check" hidden>Buscar versión web</button>
@@ -1628,6 +1642,7 @@
   <script defer src="js/lumina.js"></script>
   <script defer src="js/identity.js"></script>
   <script defer src="js/updates.js"></script>
+  <script defer src="js/atlas.js"></script>
   <script defer src="js/app.js"></script>
   <script defer src="js/pwa.js"></script>
   <script defer src="js/routine-progress.js"></script>
@@ -1655,7 +1670,8 @@
 <form method="dialog"><h2 id="arc-title"></h2><button aria-label="Cerrar visor">×</button></form>
 <div id="arc-view"></div>
 <p id="arc-voice" role="status">Arrastra para girar</p>
-<div id="arc-actions"><button type="button" data-pose="joy">Mimar</button><button type="button" data-pose="wave">Saludar</button><button type="button" data-pose="sleep">Dormir</button><button type="button" data-pose="idle">Despertar</button></div></dialog>
+<div id="arc-games"><button type="button" data-game="">Cuidar</button><button type="button" data-game="walk">Paseo</button><button type="button" data-game="trail">Estrellas</button><button type="button" data-game="memory">Parejas</button></div>
+<div id="arc-actions"><button type="button" data-pose="feed">Dar fruta</button><button type="button" data-pose="fetch">Lanzar</button><button type="button" data-pose="joy">Mimar</button><button type="button" data-pose="wave">Saludar</button><button type="button" data-pose="sleep">Dormir</button><button type="button" data-pose="idle">Despertar</button><button type="button" data-pose="evolve">Celebrar nivel</button></div></dialog>
 <dialog id="cel" aria-labelledby="ce-title">
 <form method="dialog"><h2 id="ce-title"></h2><button aria-label="Cerrar">×</button></form>
 <section id="ce-room">
@@ -1676,7 +1692,7 @@
 <g id="ce-gems" transform="translate(269 153)" fill="#b6a1ff" stroke="#fbddff"><path d="M0 0l-23-29 9-8 14 13 8-34 12 17-9 38 17-16 4 12-12 9Z"/><path d="M0 0l8-58"/></g>
 </svg></button>
 <p id="ce-talk" role="status"></p>
-<button type="button" id="arc-open">⤢ Ampliar y jugar</button>
+<div class="arc-tools"><button type="button" id="arc-open">⤢ Ampliar y jugar</button><button type="button" id="arc-house">Casa 3D</button></div>
 
 <small id="arc-notice" role="status"></small>
 <div class="arc-tools"><button type="button" id="arc-garden">❀ Jardín</button><button type="button" id="arc-shop">✦ Tienda</button></div>

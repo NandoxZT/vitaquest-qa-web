@@ -331,7 +331,7 @@
   const landscapeNames=["Floración","Verano","Otoño","Invierno","Lluvia","Claro"];
   function parsePost(value,now=Date.now()){
     if(typeof value!=="string"||value.length>160)return null;
-    const match=/^VALLE1:(invita|acepta):([a-f0-9]{32}):(\d{13}):(fox|sprout|dragon|axolotl):([0-5]):([0-2]):([0-2])$/.exec(value.trim());
+    const match=/^VALLE1:(invita|acepta):([a-f0-9]{32}):(\d{13}):(fox|sprout|dragon|axolotl|bunny|kitten|panda|wolf|sakura):([0-5]):([0-2]):([0-2])$/.exec(value.trim());
     if(!match)return null;
     const [,kind,id,when,species,place,gift,quest]=match;
     if(Number(when)>now+300000||now-Number(when)>=172800000)return null;
@@ -559,6 +559,7 @@
         const canvas=document.createElement("canvas");
         const figure=global.arcadiaStudio(canvas,{...c,xp:stage.minXp},chosenForm(c),true);
         try{
+          figure.act("idle");
           const photo=canvas.toDataURL("image/webp",.94);
           if(photo.length>128)el("preview").querySelector("svg").style.backgroundImage='url("'+photo+'")';
         }finally{figure.close()}
@@ -799,6 +800,7 @@
           await loader;
         }
     }
+    global.loadAtlasStudio=loadStudio;
     const petLink=by("pet-link");
     const flower=by("arc-flower"),path=by("arc-path");
     const roomStyle=by("room-style");
@@ -908,8 +910,22 @@
         ${scene}</svg>`;
     }
     horizon();
-    new MutationObserver(horizon).observe(document.documentElement,{attributes:true,attributeFilter:["data-skin"]});
-    let mapPet,mapKey,frame;
+    new MutationObserver(horizon).observe(document.documentElement,{attributes:true,attributeFilter:["data-skin","data-season","data-landscape","data-quality"]});
+    let mapPet,mapKey,frame,disposeValley,valleyKey;
+    function landscape(){
+      const {quality,season,landscape}=document.documentElement.dataset;
+      const key=JSON.stringify([quality,season,landscape]);
+      if(valleyKey===key)return;
+      disposeValley?.();disposeValley=null;valleyKey=key;
+      if(landscape==="classic"||quality==="eco"||(!quality&&navigator.deviceMemory<=2))return;
+      const terrain=document.createElement("canvas");
+      terrain.id="arc-land";terrain.setAttribute("aria-hidden","true");
+      document.querySelector(".valley .terrain").after(terrain);
+      try{
+        disposeValley=global.arcadiaValley(terrain);
+        terrain.addEventListener("webglcontextlost",()=>{if(terrain.isConnected){disposeValley?.();disposeValley=null}});
+      }catch{terrain.remove()}
+    }
     function clearMap(){
       document.documentElement.style.removeProperty("--lumi-portrait");
       mapPet?.close();mapPet=null;mapKey=null;
@@ -926,9 +942,13 @@
       try{
         await loadStudio();
         if(document.hidden||unavailable)return;
+        landscape();
         const c=read().companion,form=chosenForm(c);
-        const key=JSON.stringify([scope(),c.species,c.palette,c.accessory,global.VitaCompanion.getStageInfo(c.xp).current.level,form,document.documentElement.dataset.skin]);
+        const key=JSON.stringify([scope(),c.species,c.palette,c.accessory,global.vqAtlas?.charm(),global.VitaCompanion.getStageInfo(c.xp).current.level,form,document.documentElement.dataset.skin]);
         if(key===mapKey&&by("arc-pet")){positionPet();return}
+        const old=mapKey&&JSON.parse(mapKey);
+        const current=JSON.parse(key);
+        const evolved=old&&old[0]===current[0]&&old[1]===current[1]&&current[5]>old[5];
         clearMap();
         const canvas=document.createElement("canvas");
         canvas.id="arc-pet";canvas.setAttribute("aria-hidden","true");
@@ -936,11 +956,11 @@
           const url=canvas.toDataURL("image/webp",.94);
           if(url.length>128)document.documentElement.style.setProperty("--lumi-portrait",'url("'+url+'")');
         };
-        mapPet=global.arcadiaStudio(canvas,c,form,true);
+        mapPet=global.arcadiaStudio(canvas,{...c,charm:global.vqAtlas?.charm()},form,true);
         mapKey=key;
         canvas.addEventListener("webglcontextlost",()=>{if(canvas.isConnected)failed()});
         petLink.prepend(canvas);positionPet();
-        if(mapPet.mood!=="Con sueño")mapPet.act("wave");
+        if(evolved)mapPet.act("evolve");else if(mapPet.mood!=="Con sueño")mapPet.act("wave");
       }catch{failed()}
     }
     updateMap=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(paintMap)};
@@ -962,46 +982,192 @@
     petLink.addEventListener("pointerenter",()=>mapPet?.act("joy"));
     panel.addEventListener("close",updateMap);
     document.addEventListener("visibilitychange",()=>document.hidden?clearMap():updateMap());
-    new MutationObserver(updateMap).observe(document.documentElement,{attributes:true,attributeFilter:["data-skin"]});
+    new MutationObserver(updateMap).observe(document.documentElement,{attributes:true,attributeFilter:["data-skin","data-season","data-landscape","data-quality"]});
     updateMap();
+    const games=by("arc-games"),voice=by("arc-voice");
+    let board,turn;
+    function clearGame(){
+      clearTimeout(turn);
+      board?.remove();board=null;by("arc-walk")?.remove();studio.onkeydown=null;
+      by("arc-actions").hidden=false;
+      games.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed","false"));
+    }
+    function explore(){
+      const items=global.vqAtlas.discoveries();
+      let x=0,z=0,friend=false;
+      const zone=()=>x< -1.8?"Bosque rosa":x>1.8?"Ribera":"Prado";
+      const status=()=>zone()+" · "+items.filter(i=>i.found).length+"/3 cristales";
+      const surface=document.createElement("button");
+      surface.type="button";surface.id="arc-walk";
+      surface.setAttribute("aria-label","Toca el terreno o usa las flechas para caminar");
+      by("arc-view").append(surface);
+      board=document.createElement("div");board.id="arc-steps";
+      games.after(board);
+      viewer.garden(4,null);
+      viewer.roam(x,z,items);
+      voice.textContent=status()+" · Toca el suelo para explorar.";
+      const invite=document.createElement("button");
+      function walk(dx,dz){
+        if(owner!==scope()||!viewer)return;
+        x=Math.min(3.4,Math.max(-3.4,x+dx));z=Math.min(1.25,Math.max(-1.25,z+dz));
+        const near=Math.hypot(x-.96,z+.72)<.82;
+        invite.disabled=!friend&&!near;
+        invite.textContent=friend?"Despedir":near?"Invitar":"Acércate a Pío";
+        const prize=items.find(i=>!i.found&&Math.hypot(x-i.x,z-i.z)<.47);
+        voice.textContent=status()+(near&&!friend?" · ¡Pío quiere jugar!":"");
+        const duration=viewer.roam(x,z,items,friend);
+        clearTimeout(turn);
+        if(prize)turn=setTimeout(()=>{
+          if(!studio.open||owner!==scope()||!surface.isConnected)return;
+          const saved=global.vqAtlas.collect(prize.id);
+          prize.found=saved;
+          viewer.roam(x,z,items,friend);
+          if(saved)viewer.act("joy");
+          voice.textContent=saved?status()+" · ¡"+prize.name+"!":"No se pudo guardar el cristal.";
+        },duration+40);
+      }
+      surface.onclick=e=>{
+        if(!e.detail)return;
+        const r=surface.getBoundingClientRect();
+        walk(4*((e.clientX-r.left)/r.width-.5),5*((e.clientY-r.top)/r.height-.53)-z);
+      };
+      const moves={ArrowLeft:[- .6,0,"←","Izquierda"],ArrowUp:[0,-.6,"↑","Arriba"],ArrowDown:[0,.6,"↓","Abajo"],ArrowRight:[.6,0,"→","Derecha"]};
+      studio.onkeydown=e=>{
+        if(Object.hasOwn(moves,e.key)){e.preventDefault();walk(...moves[e.key])}
+      };
+      for(const [dx,dz,label,title] of Object.values(moves)){
+        const b=document.createElement("button");b.type="button";b.textContent=label;
+        b.setAttribute("aria-label",title);b.onclick=()=>walk(dx,dz);board.append(b);
+      }
+      invite.type="button";invite.textContent="Acércate a Pío";invite.disabled=true;
+      invite.onclick=()=>{
+        friend=!friend;walk(0,0);
+        voice.textContent=friend?"¡Pío te acompaña!":"Pío vuelve al prado.";
+      };
+      board.append(invite);
+      const climate=document.createElement("select");
+      climate.setAttribute("aria-label","Clima del paseo");
+      for(const [key,label] of Object.entries({auto:document.documentElement.dataset.season==="zone"?"Según la zona":"Según estación",sun:"Despejado",rain:"Lluvia",snow:"Nieve",petals:"Pétalos"}))
+        climate.add(new Option(label,key));
+      climate.onchange=()=>viewer?.weather(climate.value);
+      board.append(climate);
+    }
+    function play(mode){
+      if(!viewer)return;
+      clearGame();
+      viewer.garden(null,null);
+      voice.textContent="Toca o arrastra para girar";
+      if(!mode)return;
+      games.querySelector('[data-game="'+mode+'"]').setAttribute("aria-pressed","true");
+      by("arc-actions").hidden=true;
+      if(mode==="walk")return explore();
+      board=document.createElement("div");board.id="arc-grid";
+      by("arc-view").append(board);
+      let position=4,score=0,first=null,locked=false,attempts=0;
+      const deck=["♥","☀","✿","☾","♥","☀","✿","☾"];
+      for(let i=7;i>0;i--){
+        const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]];
+      }
+      deck.splice(4,0,"");
+      const tiles=Array.from({length:9},(_,i)=>{
+        const b=document.createElement("button");b.type="button";
+        b.onclick=()=>move(i);
+        b.onkeydown=e=>{
+          const d={ArrowLeft:-1,ArrowRight:1,ArrowDown:3,ArrowUp:-3}[e.key];
+          if(d){e.preventDefault();tiles[i+d]?.focus()}
+        };
+        board.append(b);return b;
+      });
+      const route=mode==="trail";
+      let goal;
+      function mark(){
+        const options=tiles.map((_,i)=>i).filter(i=>Math.abs(i%3-position%3)+Math.abs(Math.floor(i/3)-Math.floor(position/3))>=2);
+        goal=options[Math.floor(Math.random()*options.length)];
+      }
+      function paint(message){
+        viewer.garden(position,route&&score<5?goal:null);
+        tiles.forEach((b,i)=>{
+          const face=route?"":b.dataset.found||i===first?deck[i]:i===4?"":"?";
+          b.textContent=face;
+          b.setAttribute("aria-label","Casilla "+(i+1)+(position===i?" · Lumi":"")+(route&&i===goal&&score<5?" · Estrella":"")+(face?" · "+face:"")+(b.dataset.found?" · pareja":""));
+        });
+        voice.textContent=message||(route?"Avanza una casilla sin diagonales · "+score+"/5 ★":"Encuentra las parejas · "+score+"/4");
+      }
+      function move(i){
+        if(locked)return;
+        if(route){
+          if(Math.abs(i%3-position%3)+Math.abs(Math.floor(i/3)-Math.floor(position/3))!==1){
+            voice.textContent="Toca una casilla vecina en horizontal o vertical.";return;
+          }
+          position=i;attempts++;
+          if(position===goal){score++;mark()}
+        }else{
+          if(i===4||i===first||tiles[i].dataset.found)return;
+          if(first===null){first=i;paint();return}
+          attempts++;
+          if(deck[first]!==deck[i]){
+            locked=true;
+            tiles[i].textContent=deck[i];tiles[i].setAttribute("aria-label",deck[i]);
+            voice.textContent="Son distintas. Intenta otra vez.";
+            turn=setTimeout(()=>{first=null;locked=false;paint()},1050);return;
+          }
+          tiles[first].dataset.found=tiles[i].dataset.found="yes";
+          first=null;score++;
+        }
+        locked=score===(route?5:4);
+        paint(locked?"¡Lo lograste! "+attempts+(route?" pasos":" intentos")+" · Toca el juego para repetir.":"");
+        if(locked)viewer.act("joy");
+      }
+      mark();paint();
+    }
+    games.onclick=e=>{if(e.target.matches("button"))play(e.target.dataset.game)};
     function closeStudio(){
-      viewer?.close();viewer=null;
+      clearGame();
+      games.hidden=false;viewer?.close();viewer=null;
       by("arc-view").replaceChildren();
     }
     studio.onclose=closeStudio;
     global.addEventListener("vitaquest:profile-selected",()=>studio.close());
     document.addEventListener("visibilitychange",()=>{if(document.hidden&&studio.open)studio.close()});
-    launch.onclick=async()=>{
+    launch.onclick=()=>openViewer(false);
+    by("arc-house").onclick=()=>openViewer(true);
+    async function openViewer(house){
       const startOwner=owner;
-      launch.disabled=true;
+      by("arc-house").disabled=launch.disabled=true;
       by("arc-notice").textContent="";
       try{
         await loadStudio();
         if(startOwner!==scope()||!panel.open)return;
         const c=read().companion,canvas=document.createElement("canvas");
-        by("arc-title").textContent=c.name+" · "+global.VitaCompanion.CREATURES[c.species||"sprout"].name;
+        const speciesTitle=global.VitaCompanion.CREATURES[c.species||"sprout"].name;
+        by("arc-title").textContent=c.name&&c.name!==speciesTitle?c.name+" · "+speciesTitle:speciesTitle;
         by("arc-voice").textContent="Arrastra para girar";
         by("arc-view").replaceChildren(canvas);
-        viewer=global.arcadiaStudio(canvas,c,chosenForm(c));
-        canvas.addEventListener("pet-touch",e=>by("arc-voice").textContent=e.detail==="joy"?"¡Qué caricia tan suave! ♥":"¡Hola! ✦");
-        by("arc-voice").textContent=viewer.mood+" · Toca o arrastra para girar";
+        games.hidden=house;
+        viewer=global.arcadiaStudio(canvas,{...c,home:house?global.vqAtlas.home():null,charm:global.vqAtlas.charm(),pace:global.vqAtlas.bond().pace},chosenForm(c));
+        canvas.addEventListener("pet-touch",e=>voice.textContent=global.vqAtlas.bond(e.detail).response||"¡Hola! ✦");
+        by("arc-voice").textContent=house?"Arrastra para girar la habitación":global.vqAtlas.bond().info;
         canvas.addEventListener("webglcontextlost",()=>{if(studio.open&&canvas.isConnected)studio.close()});
         studio.showModal();
         if(unavailable){unavailable=false;updateMap()}
       }catch{
         closeStudio();
         by("arc-notice").textContent="Vista 3D no disponible. Puedes seguir jugando en el Santuario.";
-      }finally{launch.disabled=false}
+      }finally{by("arc-house").disabled=launch.disabled=false}
     };
     for(const b of by("arc-actions").children)b.onclick=()=>{
       viewer?.act(b.dataset.pose);
-      by("arc-voice").textContent=({joy:"¡Qué alegría! ♥",wave:"¡Hola! ✦",sleep:"Dulces sueños…",idle:"¡Estoy aquí!"})[b.dataset.pose];
+      if(b.dataset.pose==="evolve"){
+        const stage=global.VitaCompanion.getStageInfo(read().companion.xp).current;
+        voice.textContent=stage.name+" · Nivel "+stage.level;return;
+      }
+      by("arc-voice").textContent=global.vqAtlas.bond(b.dataset.pose).response||({feed:"¡Qué rica fruta!",fetch:"¡Otra vez!",joy:"¡Qué alegría! ♥",wave:"¡Hola! ✦",sleep:"Dulces sueños…",idle:"¡Estoy aquí!"})[b.dataset.pose];
     };
     el("home").onclick=()=>open(true);
     el("book").onclick=()=>open(false);
     el("stage").onclick=()=>{
       const c=read().companion;
-      const greeting={fox:"Encontré un rincón tranquilo entre los árboles.",dragon:"Hoy guardo el fuego para iluminar tu camino.",axolotl:"Hagamos una pausa junto al agua.",sprout:"Cada brote crece a su ritmo."};
+      const greeting={bunny:"¿Saltamos hasta la luna?",panda:"Tengo una merienda para dos.",kitten:"Miau… ¿una caricia?",wolf:"¿Exploramos la montaña?",sakura:"Hoy llueven pétalos.",fox:"Encontré un rincón tranquilo entre los árboles.",dragon:"Hoy guardo el fuego para iluminar tu camino.",axolotl:"Hagamos una pausa junto al agua.",sprout:"Cada brote crece a su ritmo."};
       el("talk").textContent=c.name+" · "+(greeting[c.species]||greeting.sprout);
       if(document.documentElement.dataset.motion!=="reduced"&&!global.matchMedia("(prefers-reduced-motion: reduce)").matches)
         el("pet").animate?.([{transform:"translateY(0)"},{transform:"translateY(-10px) rotate(-4deg)"},{transform:"translateY(0)"}],{duration:420});
@@ -1268,6 +1434,7 @@
       id(key).onclick=()=>{if(next)showGuide(next,sequence)};
     }
     id("tech-name").textContent=ex.name;
+    global.vqAtlas?.technique(entry,guides.indexOf(entry));
     id("tech-tip").textContent=entry[3];
     const errors=[
       "rebotar los codos contra el suelo","arquear la zona lumbar al empujar","impulsar el peso con el tronco",
@@ -1297,6 +1464,7 @@
  const root=by('content'), box=document.getElementById('lumi-pair');
  const greetings=['Cuenta conmigo','Hoy a tu ritmo','Gracias por acompañarme','Disfruta tu descanso'];
  const names=['Sol','Luna'], gifts=['Flor de luna','Estrella','Hoja dorada'];
+ let cleanup=()=>{},showModels=false;
  let changed=false,queued=false;
  let me=window.togetherActor??0, link=null, busy=false;
  const local=async({op,id,product,grams,revision,gift,greeting,requestId,code})=>{
@@ -1329,8 +1497,8 @@
  const request=connected?cmd=>window.vqPairRequest(cmd):window.togetherQA||local;
  let epoch=0,seen='',activeId=null,revision=null,day=null;
  function invalidate(){
-   epoch++;day=null;revision=null;seen='';activeId=null;changed=false;queued=false;
-   root.replaceChildren();by('status').textContent='';box.open=false;
+   showModels=false;epoch++;day=null;revision=null;seen='';activeId=null;changed=false;queued=false;
+   cleanup();root.replaceChildren();by('status').textContent='';box.open=false;
  }
  function add(parent,tag,text,cls){
    const node=document.createElement(tag);
@@ -1356,14 +1524,18 @@
        by('status').textContent='Hay cambios en el valle. Revisa antes de guardar.';
        return;
      }
+     const homesOpen=!!root.querySelector('.tg-homes[open]')&&activeId===state?.id;
+     const reopen=!!root.querySelector('.tg-route[open]')&&activeId===state?.id;
      day=state?.day;seen=key;activeId=state?.id;revision=state?.rev;by('status').textContent='';
      if(connected)me=state?.me??0;
      changed=false;render(state);
+     if(homesOpen&&root.querySelector('.tg-homes'))root.querySelector('.tg-homes').open=true;
+     if(reopen&&root.querySelector('.tg-route'))root.querySelector('.tg-route').open=true;
      if(op==='leave')by('status').textContent='Acceso cerrado. Los perfiles privados siguen intactos.';
    }catch(error){
      if(generation!==epoch)return;
      revision=null;seen='';
-     root.replaceChildren();
+     cleanup();root.replaceChildren();
      by('status').textContent='Cambio sin confirmar. Revisa el vínculo y las cantidades antes de reintentar.';
      if(error.message==='session')by('status').textContent=window.VitaCloud?.accessDenied?.()?'La sincronización está bloqueada. Revisa tu cuenta en Perfil.':window.VitaCloud?.getUser?.()?'Esperando la verificación de tu cuenta.':'Inicia sesión para abrir tu valle.';
      if(error.message==='missing')by('status').textContent='El servidor de QA aún no tiene activado Lumi Together.';
@@ -1371,7 +1543,9 @@
    }finally{busy=false;root.inert=false;by('user').disabled=false;if(queued){queued=false;refresh()}}
  }
  function render(state){
-   root.replaceChildren();
+   cleanup();root.replaceChildren();
+   const extras=state?.pairExtras;
+   const names=[extras?.profiles[0]?.nickname||'Sol',extras?.profiles[1]?.nickname||'Luna'];
    const other=1-me,name=names[other];
    const call=(op,data)=>run(op,{id:state?.id,...data});
    add(root,'h3',names[me]+' · '+(state?.accepted?'En pareja':'Tu valle'));
@@ -1414,22 +1588,206 @@
      button(root,mine?'Cancelar invitación':'Rechazar',()=>call('leave'),true);
      return;
    }
-   const scene=add(root,'div','','tg-scene'),species=other?'dragon':'fox';
+   const scene=add(root,'div','','tg-scene'),species=extras?.profiles[other]?.pet||(other?'dragon':'fox');
    const pet=VitaCompanion.CREATURES[species];
    scene.innerHTML=VitaCompanion.renderSvg(0,pet.palette,'together',{species});
    add(scene,'strong','Valle de '+name+' · '+pet.name);
    {
-     const friend=me?'dragon':'fox';
+     const friend=extras?.profiles[me]?.pet||(me?'dragon':'fox');
      const icons=add(scene,'div','','tg-friends');
      icons.append(scene.querySelector('svg'));
      icons.insertAdjacentHTML('beforeend',VitaCompanion.renderSvg(0,VitaCompanion.CREATURES[friend].palette,'visiting',{species:friend}));
      scene.prepend(icons);
-     const memory=add(scene,'small','Sol y Luna · Compañeros del valle');
+     const memory=add(scene,'small',names.join(' y ')+' · Compañeros del valle');
+     let rigs=[];
+     function reset(){
+       for(const rig of rigs)rig.close();
+       rigs=[];
+       for(const node of icons.querySelectorAll('canvas'))node.remove();
+       icons.removeAttribute('data-models');
+     }
+     const toggle=button(scene,'Ver en 3D',async()=>{
+       if(rigs.length){showModels=false;reset();toggle.textContent='Ver en 3D';return}
+       toggle.disabled=true;
+       try{
+         await window.loadAtlasStudio();
+         if(!icons.isConnected||!box.open)return;
+         for(const id of [species,friend]){
+           const canvas=add(icons,'canvas','');
+           const info=VitaCompanion.CREATURES[id];
+           canvas.setAttribute('aria-label',info.name);
+           const rig=window.arcadiaStudio(canvas,{species:id,palette:info.palette,xp:0},info.element,true);
+           rigs.push(rig);rig.act('wave');
+         }
+         icons.dataset.models='yes';showModels=true;toggle.textContent='Ver retratos';
+       }catch{reset();showModels=false;memory.textContent='Vista 3D no disponible en este equipo.'}
+       finally{toggle.disabled=false}
+     },true);
+     let expire;
+     cleanup=()=>{clearTimeout(expire);reset()};
+     if(showModels)toggle.click();
+     if(extras?.homes){
+       const shared=extras.homes[other],mine=extras.homes[me];
+       const homes=add(root,'details','','tg-homes');
+       add(homes,'summary','Visitas al hogar');
+       if(shared){
+         const visit=add(homes,'div','','tg-visit');
+         let visiting,loading=false;
+         const leave=()=>{visiting?.close();visiting=null;visit.replaceChildren()};
+         const previous=cleanup;
+         cleanup=()=>{leave();previous()};
+         const enter=button(homes,'Visitar a '+names[other],async()=>{
+           if(loading)return;
+           if(visiting){leave();enter.textContent='Visitar a '+names[other];return}
+           loading=true;
+           try{
+             await window.loadAtlasStudio();
+             if(!homes.isConnected||!homes.open||!box.open)return;
+             visit.replaceChildren();
+             const canvas=add(visit,'canvas','');
+             canvas.setAttribute('aria-label','Visita de las mascotas de '+names.join(' y '));
+             visiting=window.arcadiaStudio(canvas,{species,xp:0,palette:pet.palette,home:shared,guest:friend},pet.element);
+             visiting.act('wave');
+             button(visit,'Jugar juntos',()=>visiting.act('joy'),true);
+             enter.textContent='Salir de la casa';
+           }catch{leave();add(visit,'small','Esta visita necesita WebGL 2.')}
+           finally{loading=false}
+         });
+         homes.ontoggle=()=>{if(!homes.open){leave();enter.textContent='Visitar a '+names[other]}};
+       }else add(homes,'small',names[other]+' aún no ha compartido una casa.');
+       add(homes,'small','Comparte solo la habitación actual y la posición de sus muebles. Los cambios posteriores quedan en tu perfil hasta que actualices la copia.');
+       button(homes,mine?'Actualizar mi casa':'Compartir mi casa',()=>call('home',window.vqAtlas.home()));
+       if(mine)button(homes,'Retirar mi casa',()=>call('home',{room:'closed'}),true);
+     }
+     if(extras?.waves){
+       const wave=add(scene,'small','');
+       wave.setAttribute('role','status');
+       const inbound=extras.waves[other],outbound=extras.waves[me];
+       function updateWave(){
+         const now=Date.now();
+         const received=Date.parse(inbound)+60000-now,sent=Date.parse(outbound)+60000-now;
+         wave.textContent=received>0?names[other]+' te saluda ✦':sent>0?'Saludo enviado':'';
+         wave.hidden=!wave.textContent;
+         if(received>0||sent>0)expire=setTimeout(updateWave,1000);
+       }
+       updateWave();
+       button(scene,'Enviar saludo',()=>call('wave'),true);
+     }
      button(scene,'Saludar en pareja',()=>{
+       rigs.forEach(rig=>rig.act('joy'));
        icons.removeAttribute('data-party');
        void icons.offsetWidth;
        icons.dataset.party='yes';
-       memory.textContent=state.notes.length<2?'¡Sol y Luna se saludan!':'Sol y Luna combinan '+state.notes.map(n=>gifts[n.gift]).join(' + ')+'.';
+       memory.textContent=state.notes.length<2?'¡'+names.join(' y ')+' se saludan!':names.join(' y ')+' combinan '+state.notes.map(n=>gifts[n.gift]).join(' + ')+'.';
+     },true);
+   }
+   if(extras){
+     const mine=extras.profiles[me]||{},theirs=extras.profiles[other]||{};
+     const days=state.sharedDays?.length||0;
+     const level=days>=5?4:days>=3?3:days>=1?2:1;
+     add(scene,'strong',['🌱 Semilla','🌿 Brote','🌳 Árbol','🌸 Floración'][level-1]+' · vínculo semanal '+level);
+     const half={luna:'#30245c',rosa:'#9e4270',bosque:'#126353'};
+     scene.style.backgroundImage='linear-gradient(112deg,'+(half[extras.profiles[0]?.style]||half.luna)+'b0,'+(half[extras.profiles[1]?.style]||half.bosque)+'9a),url("icons/valley.webp")';
+     const profile=add(root,'details','');
+     add(profile,'summary','Nuestro refugio');
+     const form=add(profile,'form','');
+     add(form,'small','Tu pareja verá solo lo que compartas aquí. Puedes retirarlo en cualquier momento.');
+     const input=(label,type,value)=>{
+       const node=add(add(form,'label',label),'input','');
+       node.type=type;node.value=value||'';return node;
+     };
+     const nick=input('Apodo','text',mine.nickname);nick.maxLength=24;
+     const anniversary=input('Fecha especial','date',mine.anniversary);
+     anniversary.min='1900-01-01';anniversary.max=state.day;
+     const petSelect=add(add(form,'label','Compañero del valle'),'select','');
+     for(const [k,c] of Object.entries(VitaCompanion.CREATURES))petSelect.add(new Option(c.name,k));
+     petSelect.value=mine.pet||(me?'dragon':'fox');
+     const palette=add(add(form,'label','Tu mitad del paisaje'),'select','');
+     for(const k of Object.keys(half))palette.add(new Option(k,k));
+     palette.value=mine.style||'luna';
+     form.oninput=()=>changed=true;
+     form.onsubmit=e=>{
+       e.preventDefault();
+       call('portrait',{nickname:nick.value.trim(),pet:petSelect.value,style:palette.value,anniversary:anniversary.value});
+     };
+     add(form,'button','Compartir perfil del valle').type='submit';
+     button(profile,'Retirar mi perfil y mis cartas',()=>{
+       if(confirm('¿Eliminar tu perfil compartido y todas tus cartas de este valle?'))call('private');
+     },true);
+     for(const date of new Set([mine.anniversary,theirs.anniversary].filter(Boolean))){
+       add(profile,'p',(state.day.slice(5)===date.slice(5)?'🌸 ¡Feliz aniversario! · ':'Fecha especial · ')+date);
+     }
+     const letters=add(root,'details','');
+     add(letters,'summary','Cartas y recuerdos');
+     const note=add(letters,'input','');note.maxLength=200;note.placeholder='Escribe algo bonito';note.setAttribute('aria-label','Carta para tu pareja');
+     note.oninput=()=>changed=true;
+     add(letters,'small','Se conservan las últimas diez cartas de cada persona en el valle.');
+     button(letters,'Enviar a '+name,()=>{if(note.value.trim())call('card',{text:note.value.trim()})});
+     for(const i of [other,me]){
+       for(const card of extras.cards[i]||[]){
+         const envelope=add(letters,'details','');
+         add(envelope,'summary','♡ '+names[i]+' · '+card.day);
+         add(envelope,'p',card.text);
+       }
+     }
+     if(extras.journey){
+       const stages=[
+         ['Sendero de los helechos','Camina un minuto o mueve los pies sentado.','Haz cinco círculos suaves con los hombros.'],
+         ['Puente de cristal','Haz una pausa para beber agua.','Descansa la vista mirando a lo lejos.'],
+         ['Mirador de las estrellas','Respira despacio tres veces.','Recuerda algo agradable del día.']
+       ];
+       const steps=extras.journey,stage=Math.min(steps[0]||0,steps[1]||0);
+       const route=add(root,'details','','tg-route');
+       add(route,'summary',stage===3?'✦ Expedición completada':'Expedición en pareja · '+stage+'/3');
+       const map=add(route,'div','','tg-itinerary');
+       stages.forEach(([name],i)=>{
+         const pin=add(map,'span',i<stage?'✓':String(i+1));
+         pin.setAttribute('aria-label',name);pin.dataset.done=String(i<stage);
+       });
+       add(route,'strong',stages[stage]?.[0]||'¡Llegaron juntos al mirador!');
+       if(stage<3){
+         if(steps[me]>stage)add(route,'p','Tu parte está lista. Falta '+names[other]+'.');
+         else{
+           add(route,'p',stages[stage][1+((me+stage)%2)]);
+           button(route,'Completar mi etapa',()=>call('journey',{day:state.day,step:stage}));
+         }
+       }
+       add(route,'small','Avanzan cuando ambos confirman. Se reinicia a medianoche UTC.');
+     }
+     const meet=add(root,'details','');
+     add(meet,'summary','Entrenar juntos');
+     const time=Date.parse(extras.meet);
+     if(time>Date.now()-300000){
+       const stamp=add(meet,'output','');
+       const tick=()=>{
+         if(!stamp.isConnected||!box.open)return;
+         const left=Math.ceil((time-Date.now())/1000);
+         stamp.textContent=left>0?'Empiecen en '+left+' s':'¡A entrenar! Cada uno a su ritmo.';
+         if(left>0)setTimeout(tick,1000);
+       };
+       tick();meet.open=true;
+       button(meet,'Elegir mi rutina',()=>document.getElementById('today-workout').click());
+     }else{
+       add(meet,'small','Comparte una salida dentro de un minuto. Solo se comparte la hora de inicio.');
+       button(meet,'Proponer salida',()=>call('meet'));
+     }
+     button(scene,'Guardar postal',async()=>{
+       try{
+         const canvas=document.createElement('canvas');canvas.width=960;canvas.height=650;
+         const ctx=canvas.getContext('2d');
+         const load=async src=>{const img=new Image();img.src=src;await img.decode();return img};
+         ctx.drawImage(await load('icons/valley.webp'),0,0,960,650);
+         ctx.fillStyle='#180d3780';ctx.fillRect(0,0,960,650);
+         ctx.font='bold 40px system-ui';ctx.fillStyle='white';ctx.textAlign='center';
+         ctx.fillText('VitaQuest · '+state.day,480,76);
+         for(const i of [0,1]){
+           const id=extras.profiles[i]?.pet||(i?'dragon':'fox');
+           if(!Object.hasOwn(VitaCompanion.CREATURES,id))return;
+           ctx.drawImage(await load('icons/lumi-'+id+'.webp'),60+420*i,112,420,420);
+           ctx.fillText(names[i],270+420*i,565,360);
+         }
+         const link=document.createElement('a');link.download='Valle-'+state.day+'.png';link.href=canvas.toDataURL();link.click();
+       }catch{by('status').textContent='No se pudo crear la postal en este dispositivo.'}
      },true);
    }
    const received=state.notes.find(n=>n.author===other);
@@ -1454,6 +1812,19 @@
      const count=Number(!!state.marks[0])+Number(!!state.marks[1]);
      const goals=[!!state.marks[0],!!state.marks[1],state.notes.some(n=>n.author===0),state.notes.some(n=>n.author===1)];
      const total=goals.filter(Boolean).length;
+     const pairGifts=state.notes.slice().sort((a,b)=>a.author-b.author);
+     if(pairGifts.length){
+       const garland=add(scene,'div','','tg-garland');
+       for(const note of pairGifts){
+         const charm=add(garland,'span',['✿','✦','❧'][note.gift]);
+         charm.setAttribute('aria-label',gifts[note.gift]+' de '+names[note.author]);
+         charm.dataset.gift=note.gift;
+       }
+     }
+     if(count===2){
+       scene.dataset.bloom=total===4?'gold':'silver';
+       add(scene,'small',total===4?'✦ Jardín dorado · 4/4':'✧ Dúo del día','tg-badge');
+     }
      if(Array.isArray(state.sharedDays)){
        const days=state.sharedDays.length;
        const weekly=add(root,'details','','tg-weekly');
@@ -1507,7 +1878,7 @@
      greetings.forEach(g=>hello.add(new Option(g)));
      const row=add(quest,'div','','tg-row'),pick=add(row,'select','');
      pick.setAttribute('aria-label','Regalo');
-     gifts.forEach(g=>pick.add(new Option(g)));
+     gifts.forEach((g,i)=>pick.add(new Option(['✿ ','✦ ','❧ '][i]+g)));
      button(row,'Regalar',()=>call('gift',{gift:pick.selectedIndex,greeting:hello.selectedIndex}));
    }else add(quest,'small',received?'¡Misión compartida completa!':'Regalo entregado');
    const pantry=add(root,'section','');
@@ -1613,7 +1984,7 @@
    const tools=add(root,'div','','tg-tools');
    button(tools,'Actualizar valle',()=>{if(!changed||confirm('¿Descartar el borrador para actualizar?'))run()},true);
    button(tools,'Desvincular',()=>{
-     if(confirm('Se borrarán la despensa común, los pedidos, el reto y los regalos de ambos. ¿Continuar?'))call('leave');
+     if(confirm('Se borrarán las cartas, perfiles compartidos, despensa, pedidos, reto y regalos de ambos. ¿Continuar?'))call('leave');
    },true);
  }
  function refresh(){
@@ -1628,7 +1999,7 @@
  if(connected||window.togetherQA){
    by('user').parentElement.style.display='none';
    window.addEventListener('together-change',refresh);
-   window.addEventListener('together-closed',()=>{changed=false;root.replaceChildren();refresh()});
+   window.addEventListener('together-closed',()=>{changed=false;cleanup();root.replaceChildren();refresh()});
  }
  if(connected){
    by('switch').style.display='none';
@@ -1640,8 +2011,8 @@
        by('status').textContent='Sin conexión. Tu borrador sigue aquí. Revisa antes de enviar.';
        return;
      }
-     epoch++;day=null;revision=null;seen='';queued=false;
-     root.replaceChildren();
+     showModels=false;epoch++;day=null;revision=null;seen='';queued=false;
+     cleanup();root.replaceChildren();
      by('status').textContent='Sin conexión. Consultaremos el valle al volver.';
    });
    let lastPoll=0,timer;
@@ -1656,7 +2027,7 @@
      if(box.getClientRects().length){
        lastPoll=now;run('read',{seen:revision,day},true);
      }
-     timer=setTimeout(poll,30000);
+     timer=setTimeout(poll,showModels?6000:30000);
    };
    box.addEventListener('toggle',poll);
    window.addEventListener('online',()=>{
@@ -1668,5 +2039,5 @@
    window.addEventListener('focus',poll);
  }
  by('user').onchange=()=>{me=Number(by('user').value);run()};
- box.ontoggle=()=>{if(box.open)run();else if(connected)invalidate()};
+ box.ontoggle=()=>{if(box.open)run();else if(connected)invalidate();else cleanup()};
 })();

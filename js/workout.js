@@ -78,6 +78,20 @@
           }
         }
       });
+      if(exercises.some(e=>e.kind==="pair")){
+        const paired=[];
+        for(let i=0;i<exercises.length;i++){
+          const group=timeline.filter(x=>x.exerciseIndex===i);
+          if(exercises[i].kind==="pair"&&exercises[i+1]?.kind==="normal"&&exercises[i].sets===exercises[i+1].sets){
+            const next=timeline.filter(x=>x.exerciseIndex===i+1);
+            for(const step of group.filter(x=>x.type==="work")){
+              paired.push(step,...next.filter(x=>x.setNumber===step.setNumber));
+            }
+            i++;
+          }else paired.push(...group);
+        }
+        return paired;
+      }
       return timeline;
     }
     if (routine.format === "circuit") {

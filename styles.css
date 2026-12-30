@@ -4133,7 +4133,7 @@ body:has(dialog[open],#identity-profile:not([hidden])) .valley *{animation-play-
 #ce-evo summary{padding:14px 0;cursor:pointer;color:var(--primary);font-weight:650}
 #cel #ce-phase{width:100%}
 #ce-preview{display:grid;place-items:center;background:radial-gradient(ellipse closest-side,#ac9df655,transparent)}
-#ce-preview svg{width:146px;height:146px}
+#ce-preview svg{width:min(100%,210px);height:auto;aspect-ratio:1}
 #ce-story{font-size:.87rem;line-height:1.5;margin:8px 0 16px}
 #post-view.visiting{grid-template-columns:repeat(2,minmax(0,1fr))}
 #post-view.visiting svg{width:100%;max-width:150px}
@@ -4583,3 +4583,114 @@ html[data-skin] :is(.food-view-nav-menu,.workout-views-menu) .route-options butt
 #tech #demo-nav button{width:46px;margin:0}
 #tech #demo-nav button:disabled{opacity:.4}
 .routine-card button.demo-start{font-size:.85rem;margin-top:6px}
+
+/* Arcadia XVI */
+#month-score,#day-sessions{padding:10px 12px;background:var(--wash);border-radius:14px;line-height:1.5;font-size:.85rem}
+#month-score{color:var(--primary);font-weight:650}
+#journey-record .stages-list>summary,#identity-profile #month-today{min-height:44px;cursor:pointer;color:var(--primary);font:inherit}
+#identity-profile #month-today{background:none;border:none}
+#identity-profile #month-today[hidden]{display:none}
+#journey-record .month-grid{grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;align-items:center}
+#journey-record #month-days button{padding:0;min-width:0;width:100%;height:40px;background:var(--wash);color:var(--primary);font-weight:700}
+#journey-record #month-days button[aria-pressed=true]{background:var(--primary);color:var(--game-ink);box-shadow:none}
+#journey-record #month-days [aria-current]{outline-offset:1px}
+:is(svg[data-creature=bunny],#profile-pet[data-species=bunny]){--model:url("icons/lumi-bunny.webp")}
+:is(svg[data-creature=kitten],#profile-pet[data-species=kitten]){--model:url("icons/lumi-kitten.webp")}
+:is(svg[data-creature=panda],#profile-pet[data-species=panda]){--model:url("icons/lumi-panda.webp")}
+:is(svg[data-creature=wolf],#profile-pet[data-species=wolf]){--model:url("icons/lumi-wolf.webp")}
+:is(svg[data-creature=sakura],#profile-pet[data-species=sakura]){--model:url("icons/lumi-sakura.webp")}
+/* Atlas */
+#arc-actions{display:grid;grid-template-columns:repeat(3,1fr)}
+#atlas-room{position:relative}
+.atlas-furniture{position:absolute;z-index:4;width:19%;min-height:44px;padding:0;translate:-50% -50%;touch-action:none;background:none;cursor:grab}
+.atlas-furniture svg{width:100%;filter:drop-shadow(0 4px 4px #130c3466)}
+[data-region=lake] .valley,[data-room=terrace] #ce-stage{background-blend-mode:soft-light;background-color:#327bb2}
+[data-region=summit] .valley,[data-room=library] #ce-stage{background-blend-mode:soft-light;background-color:#9c5931}
+[data-region=stars] .valley{background-blend-mode:overlay;background-color:#342575}
+html[data-world=sakura]{--vista:#9a386a;--accent-atlas:#ffbcd7}
+html[data-world=ribbon]{--vista:#bf3767;--accent-atlas:#ffcedd}
+html[data-world=nebula]{--vista:#512b96;--accent-atlas:#d6b4ff}
+html[data-world=forest]{--vista:#176750;--accent-atlas:#99e7bc}
+html[data-world=ocean]{--vista:#125a8c;--accent-atlas:#a0e8ff}
+html[data-world]:not([data-world=default]) :is(.passport,.valley,.hall){box-shadow:inset 0 0 50px var(--vista),0 0 0 1px var(--accent-atlas)}
+html[data-world]:not([data-world=default]) :is(.card,.profile-list,.asc-trio button){background-image:linear-gradient(130deg,color-mix(in srgb,var(--vista) 14%,transparent),transparent)}
+html[data-world]:not([data-world=default]) .btn-primary{background:var(--vista);color:white}
+html[data-world=ribbon] .passport:after{content:"♡ ฅ^•ﻌ•^ฅ";position:absolute;right:10px;top:4px;color:#ffdfea}
+[data-frame=sun] #profile-face{outline:3px solid #ffc763}
+[data-frame=moon] #profile-face{outline:3px solid #d4c6ff}
+[data-frame=leaf] #profile-face{outline:3px solid #85f6c2}
+[data-layout=simple] #tab-dashboard :is(#suggested,.home-tools,#valley-paths,#cel-path){display:none}
+#atlas-dock{display:none}
+@media(max-width:759px){
+ html[data-dock=yes] body:not(:has(#identity-profile:not([hidden]),dialog[open],input:focus,textarea:focus,#tab-workouts.active #timer-stage:fullscreen)) #atlas-dock{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;bottom:0;left:0;right:0;background:var(--bg-elev);padding:4px 5px calc(5px + env(safe-area-inset-bottom));z-index:35;border-top:var(--edge)}
+ html[data-dock=yes] .main-content{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+ #atlas-dock button{display:grid;justify-items:center;gap:2px;align-content:center;border:none;background:none;color:var(--muted);min-width:0;padding:0;font-size:clamp(.65rem,3vw,.78rem);min-height:52px}
+ #atlas-dock button[aria-current=page]{color:var(--primary);font-weight:700}
+ #atlas-dock svg{width:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+ #atlas-dock button:nth-child(3) svg{background:var(--vista,#734398);color:white;border-radius:50%;width:28px;padding:2px}
+}
+.atlas-stack{display:grid;gap:9px;padding-block:10px;min-width:0}
+.atlas-stack label{display:grid;gap:5px;font-size:.91rem}
+.atlas-stack :is(button,input,select){min-height:44px;min-width:0;max-width:100%;font:inherit}
+#atlas-rig canvas{width:100%;max-height:310px;object-fit:contain}
+#atlas-rig label{display:flex;gap:10px;align-items:center}
+#atlas-rig input{min-width:0;flex:1}
+#atlas-rig[hidden],#poses[hidden],#tech button[hidden]{display:none!important}
+.atlas-sort,.atlas-pick{display:flex;gap:5px;grid-column:1/-1;align-items:center;flex-wrap:wrap;min-width:0}
+.atlas-pick{display:grid;grid-template-columns:48px minmax(0,1fr)}
+.atlas-pick button{overflow-wrap:anywhere;white-space:normal}
+#rb-exercises-list .rb-series label:last-child{grid-column:1/-1}
+.atlas-fold{margin-block:8px;min-width:0}
+.atlas-fold>summary{min-height:46px;cursor:pointer;padding-block:12px}
+.atlas-stack textarea{width:100%;min-height:100px}
+.atlas-stack output{overflow-wrap:anywhere}
+.atlas-photos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.atlas-photos img{width:100%;aspect-ratio:3/4;object-fit:contain;border-radius:12px}
+#arc-games{display:flex;gap:5px;margin:8px 0}
+#arc-games button{flex:1}
+#arc-games button[aria-pressed=true]{background:var(--text);color:var(--card)}
+#arc-actions[hidden]{display:none}
+#arc-grid{position:absolute;inset:24% 12.5% 16%;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr)}
+#arc-studio #arc-grid button{min-height:0;background:transparent;border:0;color:#34254d;font-size:1.45rem;font-weight:800;padding:0}
+#arc-grid button:focus-visible{outline:3px solid #42265f;outline-offset:-5px}
+#arc-studio #arc-grid button[data-found]{color:#24584b;background:#ffffff55}
+#arc-view:has(#arc-grid) canvas{pointer-events:none}
+#arc-studio #arc-walk{position:absolute;inset:0;width:100%;height:100%;border:none;background:transparent;cursor:crosshair}
+#arc-view:has(#arc-walk) canvas{pointer-events:none}
+#arc-steps{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
+#arc-steps button:last-of-type{flex:1 0 98px}
+#arc-steps button:disabled{opacity:.65}
+@media(max-width:380px){#arc-studio #arc-games button{padding:2px;font-size:.78rem}}
+#arc-steps select{flex:1 1 120px;min-width:0;min-height:44px}
+#tg-content .tg-friends[data-models] svg{display:none}
+#tg-content .tg-friends canvas{width:46%;height:auto;filter:drop-shadow(0 5px 7px #190c3780)}
+.tg-itinerary{display:flex;justify-content:space-around;padding:1em;border-radius:16px;background:linear-gradient(#32305844,#20114188),url("icons/valley.webp") center/cover}
+.tg-itinerary span{display:grid;place-items:center;border-radius:50%;width:36px;height:36px;background:#292049;color:white;border:2px solid #d8c7ff}
+.tg-itinerary [data-done=true]{background:#ffda7a;color:#302349;border-color:white}
+#cel #atlas-room .atlas-furniture{background:transparent;border:none;box-shadow:none;padding:0}
+#cel #atlas-room .atlas-furniture:focus-visible{outline:2px solid #ffe4a8}
+#atlas-room:has(.atlas-furniture:nth-of-type(3):not([hidden])) :is(#ce-plant,#ce-gems){visibility:hidden}
+#arc-games[hidden]{display:none}
+#cel .arc-tools #arc-house{margin-bottom:8px;border-radius:18px;min-height:52px}
+#cel #arc-story{margin:4px 0 10px}
+#arc-story summary{cursor:pointer;font-weight:650}
+#arc-story .atlas-stack{padding-top:8px}
+#arc-story p{margin:0;line-height:1.45}
+.tg-visit canvas{display:block;width:100%;height:auto;background:linear-gradient(#34245890,#15152890),url("icons/valley.webp") center/cover;border-radius:20px;touch-action:none}
+#arc-actions [data-pose=evolve]{grid-column:1/-1}
+#arc-land{position:absolute;inset:0;z-index:-2;width:100%;height:100%;pointer-events:none;mask-image:linear-gradient(transparent,#000 23%,#000 86%,transparent);-webkit-mask-image:linear-gradient(transparent,#000 23%,#000 86%,transparent)}
+.valley:has(#arc-land) #arc-horizon{height:30%}
+#wellness-week{padding:12px;background:var(--wash);border-radius:16px}
+.wellness-bars{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:10px}
+.wellness-bars div{display:grid;grid-template-rows:44px auto;gap:5px;text-align:center;align-items:end;border-radius:8px;background:linear-gradient(var(--wash) 44px,transparent 44px)}
+.wellness-bars i{display:block;background:var(--primary);border-radius:6px;height:0}
+#rb-exercises-list .rb-series:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
+#rb-exercises-list .rb-series label:nth-child(n+3){grid-column:1/-1}
+#atlas-cardio p button{display:block;margin-top:6px}
+#atlas-food .atlas-pick button small{display:block;font-weight:400;margin-top:.25em}
+.wellness-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(110px,100%),1fr));gap:10px}
+.wellness-fields label{min-width:0;align-content:end}
+.wellness-fields :is(input,select){width:100%;padding-inline:8px}
+.wellness-actions{display:flex;gap:6px;flex-wrap:wrap}
+.wellness-actions button{flex:1 1 100px}
+#cel .wellness-actions button:first-child,.wellness-actions button:first-child{background:var(--primary);color:var(--game-ink)}

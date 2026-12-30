@@ -51,7 +51,7 @@
     if(method!=="POST"||url.pathname!=="/rest/v1/rpc/vitaquest_qa_pair"||url.search||!pairReady())return false;
     try{
       const body=JSON.parse(options.body);
-      return body.actor===currentUser.id && ["read","rotate","invite","accept","leave","save","gift","need","bought","mission","receive"].includes(body.cmd.op);
+      return body.actor===currentUser.id && ["read","rotate","invite","accept","leave","save","gift","need","bought","mission","receive","portrait","private","card","meet","wave","journey","home"].includes(body.cmd.op);
     }catch{return false}
   }
   global.vqPairRequest=async cmd=>{

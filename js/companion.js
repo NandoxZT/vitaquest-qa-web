@@ -45,6 +45,11 @@
   };
 
   const CREATURES = {
+    sakura: { name:"Dragón sakura", emoji:"🌸", element:"Tierra", cost:0, palette:"rose" },
+    wolf: { name:"Lobo de hielo", emoji:"❄", element:"Agua", cost:0, palette:"cyan" },
+    panda: { name:"Panda rojo", emoji:"🐾", element:"Fuego", cost:0, palette:"amber" },
+    kitten: { name:"Gato celeste", emoji:"🐱", element:"Agua", cost:0, palette:"cyan" },
+    bunny: { name:"Conejo lunar", emoji:"🌙", element:"Aire", cost:0, palette:"violet" },
     sprout: { name: "Brote", emoji: "🌱", element: "Planta", cost: 0, palette: "emerald" },
     fox: { name: "Zorro", emoji: "🦊", element: "Fuego", cost: 0, palette: "amber" },
     dragon: { name: "Dragón", emoji: "🐉", element: "Rayo", cost: 0, palette: "violet" },
@@ -244,8 +249,8 @@
         detail:'<path d="M88 68Q64 52 65 33q23 6 30 29Q94 34 123 25q-2 26-29 43z" fill="#9cce92"/><path d="M77 113q19-14 40 0-9 21-21 17-13-3-19-17z" fill="#e2dbba"/>'
       }
     };
-    const speciesId=Object.hasOwn(models,species)?species:"sprout";
-    const model = models[speciesId];
+    const speciesId=Object.hasOwn(CREATURES,species)?species:"sprout";
+    const model = models[speciesId]||models.sprout;
     const eyes = [77,118].map(x => `<g transform="translate(${x} 97)">
       <g class="bright-eye"><ellipse rx="8" ry="10" fill="#25192d"/><path d="M-6 2Q0 6 6 2Q1 14-6 2" fill="${p.main}"/>
       <circle cx="-2" cy="-4" r="3" fill="white"/><circle cx="4" cy="2" r="1.5" fill="white"/><path fill="white" d="M3-8l.9 2.3L6-5l-2.1.8L3-2l-.8-2.2L0-5l2.2-.7Z"/></g>

@@ -130,7 +130,25 @@
       $("month-back").disabled=year<=1900;
       $("month-title").textContent=cursor.toLocaleDateString("es",{month:"long",year:"numeric"});
       const summary=$("month-days"),detail=$("day-sessions");
-      detail.textContent=days.size?days.size+" días con sesiones · Toca un día marcado":"Sin sesiones registradas este mes";
+      const records=new Map((s.dailyHistory||[]).map(row=>[row.date,row]));
+      const key=d=>[year,String(month+1).padStart(2,"0"),String(d).padStart(2,"0")].join("-");
+      if(+cursor===+origin)records.set(key(now.getDate()),{
+        waterMl:s.water.currentMl,habitsDone:s.habits.filter(h=>h.done).length,habitsTotal:s.habits.length,workouts:s.workoutsCompletedToday
+      });
+      let selected=null;
+      const sessionCount=[...days.values()].reduce((n,list)=>n+list.length,0);
+      for(let d=1;d<=new Date(year,month+1,0).getDate();d++){
+        const row=records.get(key(d));
+        if(!row)continue;
+        const items=days.get(d)||[];
+        if(!items.length&&row.workouts>0)items.push(row.workouts+" ses.");
+        if(row.waterMl>0)items.push(row.waterMl+" ml de agua");
+        if(row.habitsDone>0)items.push(row.habitsDone+" de "+row.habitsTotal+" hábitos");
+        if(items.length)days.set(d,items);
+      }
+      $("month-score").textContent=(days.size===1?"1 día":days.size+" días")+" con actividad"+(sessionCount?" · "+sessionCount+(sessionCount===1?" sesión":" sesiones"):"");
+      $("month-today").hidden=+cursor===+origin;
+      detail.textContent=days.size?"Toca un día marcado":"Sin registros este mes";
       summary.replaceChildren();
       for(let d=1;d<=new Date(year,month+1,0).getDate();d++){
         const rows=days.get(d),cell=document.createElement(rows?"button":"span");
@@ -139,7 +157,9 @@
         if(rows){
           cell.className="earned";
           cell.type="button";
-          cell.setAttribute("aria-label",d+" · "+rows.length+" sesiones");
+          cell.setAttribute("aria-label",d+" · "+rows.join(" · "));
+          cell.setAttribute("aria-pressed","false");
+          selected=cell;
           cell.onclick=()=>{
             summary.querySelectorAll("button").forEach(btn=>btn.setAttribute("aria-pressed",String(btn===cell)));
             detail.textContent=d+" · "+rows.join(" · ");
@@ -148,7 +168,9 @@
         if(+cursor===+origin&&d===now.getDate())cell.setAttribute("aria-current","date");
         summary.append(cell);
       }
+      selected?.click();
     }
+    $("month-today").onclick=()=>{cursor.setTime(+origin);draw();$("month-back").focus()};
     $("month-back").onclick=()=>{cursor.setMonth(cursor.getMonth()-1);draw()};
     $("month-next").onclick=()=>{cursor.setMonth(cursor.getMonth()+1);draw()};
     draw();

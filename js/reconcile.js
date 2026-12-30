@@ -156,6 +156,11 @@
         return pause("water");
     }
     function merge(a,b,c,path) {
+      // Older snapshots have no Atlas collections. Merge first independent writes by id or day.
+      if(a===undefined){
+        if(["state.outings","state.receipts"].includes(path) && [b,c].every(Array.isArray))a=[];
+        if(["state.wellnessDays","state.keepsakes","state.atlasPrefs","state.favouriteFoods"].includes(path) && [b,c].every(record))a={};
+      }
       if(derived.has(path)) return derived.get(path);
       if (![...derived.keys()].some(k=>k.startsWith(path+"."))) {
         if (equal(b,c) || equal(a,c)) return b;

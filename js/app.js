@@ -305,12 +305,22 @@
   }
 
   // ---------------- WATER & REMINDERS ----------------
+  function celebrateGoal(index){
+    if(state.reduceMotion||document.documentElement.dataset.motion==="reduced"||
+       document.documentElement.classList.contains("still-world")||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+    const target=$("quick-entry").open?$("check-count"):$("ring-"+index);
+    if(target.getClientRects().length)target.animate?.([
+      {transform:"scale(1)"},{transform:"scale(1.18)",filter:"drop-shadow(0 0 10px var(--primary))"},{transform:"scale(1)"}
+    ],{duration:650,easing:"ease-out"});
+  }
+
   function addWater(ml) {
     const amount=Math.round(Number(ml));
     if(!Number.isFinite(amount)||amount<10||amount>2500)return false;
     handleDailyRollover(state);
 
     waterDay=null;
+    const reached=state.water.currentMl<state.water.goalMl&&state.water.currentMl+amount>=state.water.goalMl;
     state.water.currentMl += amount;
     completeCompanionQuest("water", amount);
     const rewarded = (state.water.rewardedTodayCount || 0) < 8;
@@ -327,7 +337,9 @@
     state.companion.lastMessage = "¡Bien hecho! Mantenerte hidratado me llena de vitalidad.";
     hideWaterAlert();
     resetWaterCountdown();
-    return persistAndRender();
+    const saved=persistAndRender();
+    if(reached&&saved)celebrateGoal(0);
+    return saved;
   }
 
   function undoLastWater() {
@@ -417,7 +429,7 @@
     } else {
       spendOrRevertPoints(habit.points);
     }
-    persistAndRender();
+    if(persistAndRender()&&habit.done&&state.habits.every(h=>h.done))celebrateGoal(2);
   }
 
   function addHabit(title, points) {
@@ -1268,7 +1280,7 @@
   function renderFoodCatalog() {
     const query = ($("food-search-input").value || "").trim().toLowerCase();
     const list = $("food-catalog-list");
-    const foods = getAllFoods(state).filter((f) => f.name.toLowerCase().includes(query));
+    const foods = getAllFoods(state).filter((f) => window.vqAtlas?.allowed(f.name)!==false && f.name.toLowerCase().includes(query));
 
     list.innerHTML = "";
     if (foods.length === 0) {
@@ -2374,7 +2386,7 @@
 
     document.querySelectorAll("#species-selector .chip-btn").forEach((btn) => {
       const item = window.VitaCompanion.getCreatureInfo(btn.dataset.species);
-      const owned = comp.unlockedSpecies.includes(btn.dataset.species);
+      const owned = !item.cost||comp.unlockedSpecies.includes(btn.dataset.species);
       btn.classList.toggle("active", btn.dataset.species === (comp.species || "sprout"));
       btn.classList.toggle("locked", !owned);
       btn.disabled = !owned && (state.pointsBank || 0) < item.cost;
@@ -2870,6 +2882,7 @@
     }
     let planKey="",checked=new Set(),completedGoods=new Set(),goodsOwner;
     function planView(days,week,ready){
+      ready=ready.filter(({recipe})=>[recipe,...recipe.items].every(item=>window.vqAtlas?.allowed(item.name)!==false));
       const r=selected(),owner=VitaStore.localScope();
       const key=JSON.stringify([owner,days[0],r?.id]);
       if(planKey!==key){checked.clear();planKey=key}
@@ -3195,7 +3208,7 @@
       const progress=(total===null?String(v):v+" de "+total)+" "+unit;
       metric.title=progress;
       metric.setAttribute("aria-label",progress+". Abrir "+["hidratación","nutrición","hábitos","entrenamiento"][i]);
-      metric.classList.toggle("daily-done",i===2&&total>0&&v===total);
+      metric.classList.toggle("daily-done",(i===0||i===2)&&total>0&&v>=total);
     });
 
   }
@@ -3221,6 +3234,7 @@
     renderMissions();
     renderPetHistory();
     homeSummary();
+    window.vqAtlas?.refresh();
     updateWaterCountdownTick();
   }
 
@@ -3231,6 +3245,8 @@
     seconds.hidden=seconds.disabled=sets;
     row.lastElementChild.hidden=!sets;
     for(const input of row.lastElementChild.querySelectorAll("input"))input.disabled=!sets;
+    const recovery=row.querySelector(".rb-recovery");
+    recovery.disabled=!sets||row.querySelector(".atlas-set-kind")?.value==="pair";
     $("rb-units").textContent=sets?"Ejercicios · a tu ritmo":"Ejercicios · segundos";
   }
   function addBuilderExerciseRow(defaultName, defaultSec) {
@@ -3263,7 +3279,7 @@
 
     const series=document.createElement("div");
     series.className="rb-series";
-    series.innerHTML='<label>Series<input type="number" min="1" max="10" value="3" required></label><label>Reps o tiempo<input type="text" value="8–12" maxlength="24" required></label>';
+    series.innerHTML='<label>Series<input type="number" min="1" max="10" value="3" required></label><label>Reps o tiempo<input type="text" value="8–12" maxlength="24" required></label><label>Descanso (s)<input class="rb-recovery" type="number" inputmode="numeric" min="30" max="300" placeholder="General"></label>';
     const swap=document.createElement("select");
     swap.setAttribute("aria-label","Sustituir ejercicio por equipo");
     swap.style.gridColumn="1 / -1";
@@ -4838,13 +4854,20 @@
         const exName = inputs[0].value.trim();
         const exSec = Math.max(5, Number(inputs[1].value) || 30);
         if (exName) {
-          if(sets)exercises.push({name:exName,sets:Number(inputs[2].value),reps:inputs[3].value.trim()||"ritmo libre",cue:"Mantén el control en cada repetición."});
+          if(sets){
+            const kind=row.querySelector(".atlas-set-kind")?.value||"normal";
+            const cues={warm:"Calentamiento · Usa carga ligera.",drop:"Descendente · Reduce la carga entre series.",pair:"Superserie · Alterna con el siguiente ejercicio."};
+            const rest=row.querySelector(".rb-recovery");
+            const override=kind!=="pair"&&rest.value!==""?{restSec:rest.valueAsNumber}:{};
+            exercises.push({name:exName,kind,...override,sets:Number(inputs[2].value),reps:inputs[3].value.trim()||"ritmo libre",cue:cues[kind]||"Mantén el control en cada repetición."});
+          }
           else exercises.push({ name: exName, seconds: exSec, cue: "Mantén ritmo firme y buena postura." });
         }
       });
 
       if (!name || exercises.length === 0) return;
 
+      if(sets&&exercises.some((ex,i)=>ex.kind==="pair"&&(exercises[i+1]?.kind!=="normal"||exercises[i+1]?.sets!==ex.sets)))return showToast("Para una superserie, coloca después un ejercicio normal con igual número de series.");
       const totalSec = workoutCtrl.getTotalDurationSec({format:sets?"sets":"time",exercises,restSec});
       const pointsReward = Math.max(20, Math.round(totalSec / 6));
 
@@ -5208,6 +5231,7 @@
       $("body-height").value = state.personalProfile.heightCm ?? "";
     }
     bindEvents();
+    window.vqAtlas=window.mountAtlas({read:()=>state,save:persistAndRender,logFoodEntry,getAllFoods,switchTab,showToast,addBuilderExerciseRow});
     window.addEventListener("vitaquest:remote-state", () => {
       $("save-warning").hidden=true;
       $("retry-save").onclick=null;

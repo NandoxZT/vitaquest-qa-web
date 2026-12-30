@@ -32,6 +32,37 @@
     if (!isRecord(state) || !isRecord(state.companion) || !isRecord(state.water)) {
       throw new BackupError("El respaldo no contiene el estado requerido.");
     }
+    for(const key of ["wellnessDays","keepsakes","atlasPrefs","favouriteFoods"])
+      if(state[key]!=null&&!isRecord(state[key]))throw new BackupError("Registro de actividad inválido");
+    for(const [date,row] of Object.entries(state.wellnessDays||{})){
+      if(!validDay(date)||!isRecord(row)||!["","good","quiet","low","rest"].includes(row.mood||""))throw new BackupError("Bienestar inválido");
+      for(const [key,max] of Object.entries({weight:600,waist:350,steps:200000,sleep:24,energy:5}))range(row[key],max,key==="steps"||key==="energy");
+    }
+    for(const [date,item] of Object.entries(state.keepsakes||{})){
+      if(!validDay(date)||typeof item!=="string"||item.length>64)throw new BackupError("Cofre inválido");
+    }
+    for(const [key,value] of Object.entries(state.atlasPrefs||{})){
+      if(key.startsWith("spot_")? !Array.isArray(value)||value.length!==2||!value.every(n=>Number.isFinite(n)&&n>=0&&n<=100) :
+          typeof value!=="string"||value.length>200)throw new BackupError("Preferencia inválida");
+    }
+    for(const food of Object.values(state.favouriteFoods||{})){
+      if(!isRecord(food)||typeof food.name!=="string"||typeof food.portion!=="string"||
+         !["kcal","prot","carbs","fat"].every(k=>Number.isFinite(food[k])&&food[k]>=0))throw new BackupError("Favorito inválido");
+    }
+    for(const key of ["outings","receipts"]){
+      const rows=state[key]??[];
+      if(!Array.isArray(rows)||rows.some(x=>!isRecord(x)||!validDay(x.day)||typeof x.id!=="string")||
+        new Set(rows.map(x=>x.id)).size!==rows.length)throw new BackupError("Registro inválido");
+      for(const row of rows){
+        if(key==="outings"){
+          if(!["walk","run"].includes(row.kind)||!(row.km>0)||!(row.seconds>0))throw new BackupError("Distancia inválida");
+          range(row.km,500);range(row.seconds,Number.MAX_SAFE_INTEGER,true);
+        }else{
+          if(!(row.cents>0))throw new BackupError("Importe inválido");
+          range(row.cents,100000000,true);
+        }
+      }
+    }
     if(state.coachGoal!=null && !["strength","size","endurance"].includes(state.coachGoal)) throw new BackupError("Objetivo de entrenamiento inválido");
     if (state.visualTheme != null && !["shadow","pink","royal","zen","cyber","pure","cherry","sakura","stellar","forest","gold","ocean","cottage","tokyo"].includes(state.visualTheme))
       throw new BackupError("Tema desconocido");

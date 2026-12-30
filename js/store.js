@@ -1333,13 +1333,13 @@
     state.companion = Object.assign({}, def.companion, state.companion || {});
     state.companion.stats = Object.assign({}, def.companion.stats, state.companion.stats || {});
     if (!Array.isArray(state.companion.unlockedSpecies)) state.companion.unlockedSpecies = def.companion.unlockedSpecies.slice();
-    state.companion.unlockedSpecies = Array.from(new Set(state.companion.unlockedSpecies.filter((id) => ["sprout", "fox", "dragon", "axolotl"].includes(id))));
-    if (["sprout", "fox", "dragon", "axolotl"].includes(state.companion.species) && !state.companion.unlockedSpecies.includes(state.companion.species)) state.companion.unlockedSpecies.push(state.companion.species);
+    state.companion.unlockedSpecies = Array.from(new Set(state.companion.unlockedSpecies.filter((id) => ["sprout", "fox", "dragon", "axolotl", "bunny", "kitten", "panda", "wolf", "sakura"].includes(id))));
+    if (["sprout", "fox", "dragon", "axolotl", "bunny", "kitten", "panda", "wolf", "sakura"].includes(state.companion.species) && !state.companion.unlockedSpecies.includes(state.companion.species)) state.companion.unlockedSpecies.push(state.companion.species);
     state.companion.petNames = state.companion.petNames && typeof state.companion.petNames === "object"
       ? Object.assign({}, def.companion.petNames, state.companion.petNames)
       : { ...def.companion.petNames, [state.companion.species || "sprout"]: state.companion.name || "Lumi" };
     const activeSpecies = state.companion.species || "sprout";
-    const validSpecies = ["sprout", "fox", "dragon", "axolotl"];
+    const validSpecies = ["sprout", "fox", "dragon", "axolotl", "bunny", "kitten", "panda", "wolf", "sakura"];
     const legacyXp = Math.max(0, Number(state.companion.xp) || 0);
     const hasPerSpeciesXp = state.companion.perSpeciesXp && typeof state.companion.perSpeciesXp === "object";
     const perSpeciesXp = { [activeSpecies]: legacyXp, ...(hasPerSpeciesXp ? state.companion.perSpeciesXp : {}) };
