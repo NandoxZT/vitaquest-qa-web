@@ -202,11 +202,11 @@
       const term=normalize(search.value);
       matches.replaceChildren();matches.hidden=!term;
       if(!term)return;
-      const choices=profile.querySelectorAll("#week-rank,#hero-kit,#profile-theme,#astralis-history,#astralis-week,#astralis-focus,#atlas-gallery,.profile-list>details,.profile-list>button,#sync-card,.profile-list>label");
+      const choices=profile.querySelectorAll("#week-rank,#hero-kit,#profile-theme,#astralis-history,#weight-history,#astralis-week,#astralis-focus,#atlas-gallery,.profile-list>details,.profile-list>button,#sync-card,.profile-list>label");
       for(const item of choices){
         if(item.hidden||getComputedStyle(item).display==="none")continue;
         const title=item.id==="sync-card"?"Sincronización":(item.querySelector("summary")||item).textContent.trim();
-        const tags=({"sync-card":"nube guardar cuenta","profile-backup":"exportar importar respaldo","edit-personal":"meta","profile-theme":"apariencia oscuro claro","wardrobe":"ropa avatar","journey-record":"progreso historial","versions":"version actualizar recuperar","astralis-focus":"pausa enfoque estudiar","astralis-week":"descanso resumen","astralis-report":"problemas ayuda encuesta"})[item.id]||"";
+        const tags=({"astralis-history":"álbum recuerdos récords evolución","weight-history":"gráficas cintura sueño pasos energía","sync-card":"nube guardar cuenta","profile-backup":"exportar importar respaldo","edit-personal":"meta","profile-theme":"apariencia oscuro claro","wardrobe":"ropa avatar","journey-record":"progreso historial","versions":"version actualizar recuperar","astralis-focus":"pausa enfoque estudiar","astralis-week":"descanso resumen","astralis-report":"problemas ayuda encuesta"})[item.id]||"";
         if(!normalize(title+" "+tags).includes(term))continue;
         const button=document.createElement("button");
         button.type="button";button.textContent=title;

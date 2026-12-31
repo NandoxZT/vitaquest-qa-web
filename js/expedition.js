@@ -231,6 +231,20 @@
         if(badge)btn.append(badge);
         btn.setAttribute("aria-label",label);
         if(!existing)btn.onclick=run;
+        btn.classList.add("ely-action");
+        if(title==="Perfil y ajustes"){
+          const icon=document.createElementNS("http://www.w3.org/2000/svg","svg");
+          icon.setAttribute("viewBox","0 0 24 24");icon.setAttribute("aria-hidden","true");
+          const glyph=[
+            "M4 21a8 8 0 0116 0M8 7a4 4 0 108 0a4 4 0 10-8 0",
+            "M4 16L17 3l4 4L8 20l-5 1Z M14 6l4 4",
+            "M12 3a9 9 0 100 18c5 0-2-6 4-6s7-12-4-12ZM7 11h1M11 7h1M16 9h1",
+            "M12 3a9 9 0 109 11A9 9 0 0112 3Z",
+            "M3 9h4l6-5v16l-6-5H3ZM17 8q4 4 0 8M20 5q6 7 0 14",
+            "M6 17a5 5 0 010-10a7 7 0 0113 2a4 4 0 01-1 8M12 12v10m-4-4 4 4 4-4"
+          ][items.findIndex(row=>row[0]===label)];
+          icon.innerHTML='<path d="'+glyph+'"/>';btn.prepend(icon);
+        }
         const canPin=run&&i<5;
         if(canPin){
           destinations.set(label,btn);
@@ -301,6 +315,8 @@
         group.hidden=!!active&&group!==active;
         group.open=group===active;
       }
+      if(active)active.after(related);
+      else nav.before(related);
       modal.scrollTop=0;
     }
     modal.addEventListener("cancel",event=>{
@@ -1279,9 +1295,13 @@
         }).catch(()=>{});
         camera.hidden=house||!navigator.mediaDevices?.getUserMedia;
         const room=house?global.vqAtlas.home():null;
-        viewer=global.arcadiaStudio(canvas,{...c,home:room,guest:room?.guest,charm:global.vqAtlas.charm(),pace:global.vqAtlas.bond().pace},chosenForm(c));
-        canvas.addEventListener("pet-touch",e=>voice.textContent=global.vqAtlas.bond(e.detail).response||"¡Hola! ✦");
-        by("arc-voice").textContent=house?"Arrastra para girar la habitación":global.vqAtlas.bond().info;
+        viewer=global.arcadiaStudio(canvas,{...c,home:room,guest:room?.guest,lanterns:global.vqAtlas.hasReward("lanterns"),festival:global.vqAtlas.hasReward("festival"),charm:global.vqAtlas.charm(),pace:global.vqAtlas.bond().pace},chosenForm(c));
+        canvas.addEventListener("pet-touch",e=>{
+          const greeting=e.detail==="wave"?"¡Hola!":"¡Gracias por la caricia!";
+          voice.textContent=(greeting+" "+global.vqAtlas.bond(e.detail).response.trim()).trim();
+        });
+        canvas.addEventListener("room-touch",e=>voice.textContent=({lamp:"Luz cambiada",books:"¡Hora del cuento!",bed:"Dulces sueños…",plant:"¡Qué bien huele!"})[e.detail]||"¡Voy!");
+        by("arc-voice").textContent=house?(room.guest?"Toca un mueble · Arrastra para girar":"Toca el suelo o un mueble · Arrastra para girar"):global.vqAtlas.bond().info;
         canvas.addEventListener("webglcontextlost",()=>{if(studio.open&&canvas.isConnected)studio.close()});
         studio.showModal();
         if(unavailable){unavailable=false;updateMap()}
@@ -1789,7 +1809,26 @@
              canvas.setAttribute('aria-label','Visita de las mascotas de '+names.join(' y '));
              visiting=window.arcadiaStudio(canvas,{species,xp:0,palette:pet.palette,home:shared,guest:friend},pet.element);
              visiting.act('wave');
-             button(visit,'Jugar juntos',()=>visiting.act('joy'),true);
+             const result=add(visit,'output','');
+             let sequence=[],index=0;
+             const moves=[['Salto','joy'],['Saludo','wave'],['Mimo','cuddle']];
+             const controls=add(visit,'div','');controls.hidden=true;
+             function round(){
+               index=0;sequence.push(Math.floor(Math.random()*3));
+               result.textContent='Repite · '+sequence.map(i=>moves[i][0]).join(' › ');
+               controls.hidden=false;
+             }
+             button(visit,'Jugar juntos',()=>{sequence=[];visiting.act('joy');round()},true);
+             moves.forEach(([label,pose],i)=>button(controls,label,()=>{
+               visiting.act(pose);
+               if(i!==sequence[index]){
+                 index=0;result.textContent='Otra vez · '+sequence.map(i=>moves[i][0]).join(' › ');return;
+               }
+               if(++index===sequence.length){
+                 if(index===4){controls.hidden=true;result.textContent='¡Dúo perfecto! ✦'}
+                 else round();
+               }else result.textContent=index+' / '+sequence.length;
+             },true));
              enter.textContent='Salir de la casa';
            }catch{leave();add(visit,'small','Esta visita necesita WebGL 2.')}
            finally{loading=false}
@@ -1865,13 +1904,18 @@
      add(letters,'summary','Cartas y recuerdos');
      const note=add(letters,'input','');note.maxLength=200;note.placeholder='Escribe algo bonito';note.setAttribute('aria-label','Carta para tu pareja');
      note.oninput=()=>changed=true;
+     const gift='✦ Jardín de estrellas ✦ ';
+     if(window.vqAtlas?.hasReward('letter'))button(letters,'Añadir regalo',()=>{
+       if(!note.value.startsWith(gift)&&note.value.length+gift.length<=200)note.value=gift+note.value;
+       note.focus();
+     },true);
      add(letters,'small','Se conservan las últimas diez cartas de cada persona en el valle.');
      button(letters,'Enviar a '+name,()=>{if(note.value.trim())call('card',{text:note.value.trim()})});
      for(const i of [other,me]){
        for(const card of extras.cards[i]||[]){
          const envelope=add(letters,'details','');
          add(envelope,'summary','♡ '+names[i]+' · '+card.day);
-         add(envelope,'p',card.text);
+         add(envelope,'p',card.text,card.text.startsWith(gift)?'ely-gift':'');
        }
      }
      if(extras.journey){

@@ -205,6 +205,7 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
   axolotl:["Tranquilo","feed","¡Burbujas de alegría!",.88]
  };
  function bond(action){
+  if(action==="cuddle")action="joy";
   const id=read().companion.species||"sprout";
   const [trait,favorite,phrase,pace]=traits[id]||traits.sprout;
   const key="friend_"+id+"_";
@@ -219,8 +220,8 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
   }
   const rank=count>=14?"Inseparables":count>=7?"Cómplices":count>=3?"Amigos":"Conociéndonos";
   const tip={joy:"Mimar",feed:"Dar fruta",wave:"Saludar",fetch:"Lanzar"}[favorite];
-  return {pace,info:trait+" · "+rank+" · "+count+"/14 días · ♥ "+tip,
-   response:(action===favorite?phrase:"")+(grew?" ♥ "+count+"/14 días":"")};
+  return {pace:pace*(1+count/140),info:trait+" · "+rank+" · "+count+"/14 días · ♥ "+tip,
+   response:(action===favorite?phrase:action&&count>=7?"¡Otra vez, "+rank.toLowerCase()+"!":"")+(grew?" ♥ "+count+"/14 días":"")};
  }
  const inventory=panel($("ce-room"),"Colección del valle","atlas-inventory");
  const discoveries=()=>[
@@ -298,7 +299,45 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
   el("small","Cambia la estación en Jardín. Conservas las insignias al repetir.",chapter);
  }
  let lastStory;
+ const hasReward=id=>prefs()["ely_"+id]==="on";
+ const boutique=panel($("arc-shop-room"),"Estilos y regalos","ely-shop");
+ const rewardOffers=[["lanterns","Faroles de casa",15],["festival","Saludo estelar",20],["cover","Portada aurora",25],["theme","Tema Boreal",30],["letter","Carta de regalo · Together",10]];
+ let pending="";
+ boutique.parentNode.ontoggle=()=>{pending="";paintOffers()};
+ function paintOffers(){
+  const scope=owner(),s=read();
+  boutique.replaceChildren();
+  for(const [id,label,cost] of rewardOffers){
+   const key="ely_"+id,owned=["on","off"].includes(prefs()[key]),active=hasReward(id);
+   const text=owned?(active?"Desactivar":"Activar"):(pending===id?"Confirmar · ":"")+cost+" pts";
+   const b=button(boutique,label+" · "+text,()=>{
+    if(scope!==owner()||s!==read()||!b.isConnected)return;
+    if(!owned&&pending!==id){pending=id;paintOffers();boutique.children[rewardOffers.findIndex(o=>o[0]===id)].focus();return}
+    pending="";
+    const before=s.atlasPrefs,balance=s.pointsBank;
+    if(!owned){
+     if(!Number.isFinite(balance)||balance<cost)return;
+     s.pointsBank-=cost;
+    }
+    s.atlasPrefs={...before,[key]:active?"off":"on"};
+    if(!save()){
+     s.atlasPrefs=before;s.pointsBank=balance;refresh();$("arc-wallet").textContent=balance+" pts";
+     showToast("No se pudo guardar el cambio.");
+    }
+   });
+   if(owned)b.setAttribute("aria-pressed",String(active));
+   else b.disabled=!(s.pointsBank>=cost);
+  }
+ }
+ function paintRewards(){
+  html.dataset.elyTheme=hasReward("theme")?"on":"off";
+  html.dataset.elyCover=hasReward("cover")?"on":"off";
+  const days=VitaCompanion.ascension(read().companion).days;
+  Array.from($("ely-landmarks").children).forEach((item,i)=>item.hidden=days<[1,3,5,7][i]);
+  pending="";if(boutique.parentNode.open)paintOffers();
+ }
  function refresh(){
+  paintRewards();
   if(plateOwner!==owner()){
    plateOwner=owner();
    const saved=local("plate-sizes",null);
@@ -587,6 +626,14 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
  const foodChoices=el("div",null,food);
  const clean=v=>String(v).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
  const allowed=name=>!(prefs().avoid||"").split(",").map(s=>clean(s.trim())).some(s=>s&&clean(name).includes(s));
+ function toggleFood(item){
+  const s=read(),old=s.favouriteFoods,key="food-"+item.name,fav={...old};
+  if(fav[key])delete fav[key];
+  else fav[key]={name:item.name,portion:String(item.portion||"1 porción"),kcal:item.kcal,prot:item.prot,carbs:item.carbs,fat:item.fat};
+  s.favouriteFoods=fav;
+  if(!save()){s.favouriteFoods=old;showToast("No se pudo guardar el favorito.")}
+  drawFood();
+ }
  function drawFood(){
   foodChoices.replaceChildren();
   const s=read(),starred=s.favouriteFoods||{},seen=new Set();
@@ -599,8 +646,7 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
    const row=el("div",null,foodChoices);row.className="atlas-pick";
    const key="food-"+item.name;
    button(row,starred[key]?"★":"☆",()=>{
-    const fav={...starred};if(fav[key])delete fav[key];else fav[key]={name:item.name,portion:String(item.portion||"1 porción"),kcal:item.kcal,prot:item.prot,carbs:item.carbs,fat:item.fat};
-    s.favouriteFoods=fav;save();drawFood();
+    toggleFood(item);
    }).setAttribute("aria-label","Favorito · "+item.name);
    const factor=Number(amount.value);
    const portions={name:item.name,portion:(factor===1?"":factor+" × ")+(item.portion||"1 porción")};
@@ -774,13 +820,18 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
  });
  const actions=el("div");actions.className="wellness-actions";
  actions.append(recordBtn,removeBtn);measurements.after(actions,summary);
- const history=panel(health,"Evolución del peso","weight-history");
- history.parentNode.ontoggle=()=>{
-  if(!history.parentNode.open)return;
-  const rows=Object.entries(read().wellnessDays||{}).filter(([,r])=>Number.isFinite(r.weight)).sort(([a],[b])=>a.localeCompare(b)).slice(-30);
+ const charts=panel(health,"Evolución corporal","weight-history");
+ const measure=choice(charts,"Medida",{weight:"Peso",waist:"Cintura",sleep:"Sueño",steps:"Pasos",energy:"Energía"});
+ const history=el("div",null,charts);
+ measure.onchange=()=>charts.parentNode.ontoggle();
+ charts.parentNode.ontoggle=()=>{
+  if(!charts.parentNode.open)return;
+  const metric=measure.value,unit={weight:" kg",waist:" cm",sleep:" h",steps:" pasos",energy:"/5"}[metric];
+
+  const rows=Object.entries(read().wellnessDays||{}).filter(([,r])=>Number.isFinite(r[metric])).sort(([a],[b])=>a.localeCompare(b)).slice(-30);
   history.replaceChildren();
-  if(!rows.length){el("small","Aún no hay registros de peso.",history);return}
-  const kg=rows.map(([,r])=>r.weight),low=Math.min(...kg),high=Math.max(...kg);
+  if(!rows.length){el("small","Aún no hay registros de esta medida.",history);return}
+  const kg=rows.map(([,r])=>r[metric]),low=Math.min(...kg),high=Math.max(...kg);
   if(rows.length>1){
    const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 280 80");
    const line=document.createElementNS(svg.namespaceURI,"polyline");
@@ -788,7 +839,7 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
    line.setAttribute("stroke","currentColor");line.setAttribute("fill","none");line.setAttribute("stroke-width","3");svg.append(line);
    history.append(svg);
   }
-  el("small",rows[0][0]+" → "+rows.at(-1)[0]+" · "+kg.at(-1)+" kg · Δ "+(kg.at(-1)-kg[0]).toFixed(1)+" kg",history);
+  el("small",rows[0][0]+" → "+rows.at(-1)[0]+" · "+kg.at(-1)+unit+" · Δ "+(kg.at(-1)-kg[0]).toFixed(1)+unit,history);
  };
  // Private photographs stay on this device, separate from the synchronized state.
  function transaction(action){
@@ -809,7 +860,11 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
  const revoke=()=>{photoEpoch++;urls.forEach(url=>URL.revokeObjectURL(url));urls=[]};
   const picker=field(container,"Foto local · JPEG, PNG o WebP","file",{accept:"image/jpeg,image/png,image/webp"});
   const galleryHost=el("div",null,container);galleryHost.className="atlas-photos";
-  const empty=()=>{revoke();galleryHost.replaceChildren();picker.value=""};
+  const compare=button(container,"Comparar primera y última",()=>{
+   compare.setAttribute("aria-pressed",String(galleryHost.classList.toggle("ely-compare")));
+  });
+  compare.hidden=true;
+  const empty=()=>{revoke();galleryHost.replaceChildren();compare.hidden=true;picker.value=""};
   const keys=()=>owner()+":photos:"+key();
   async function draw(){
    empty();const id=keys(),epoch=photoEpoch;
@@ -817,7 +872,9 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
    try{
     const photos=await transaction(store=>store.get(id))||[];
     if(id!==keys()||epoch!==photoEpoch)return;
-    for(const photo of photos){
+    compare.hidden=key()!=="progress"||photos.length<2;
+    galleryHost.classList.remove("ely-compare");compare.setAttribute("aria-pressed","false");
+    for(const photo of photos.slice().sort((a,b)=>a.day.localeCompare(b.day))){
      const box=el("div",null,galleryHost),img=el("img",null,box);
      img.alt=photo.day;img.src=URL.createObjectURL(photo.blob);urls.push(img.src);
      button(box,"Quitar · "+photo.day,async()=>{
@@ -1122,11 +1179,38 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
  }
  maxCost.oninput=suggest;limitPanel.parentNode.ontoggle=suggest;
  const memory=panel(health,"Mi historia","astralis-history");
+ if($("lumi-pair"))button(memory,"Postales en pareja ›",()=>{
+  $("close-profile").click();
+  document.querySelector('#atlas [aria-label="Lumi Together"]')?.click();
+  const cards=$("lumi-pair").querySelector(".tg-album");
+  if(cards){cards.open=true;cards.scrollIntoView({block:"center"})}
+ });
  const recordsView=el("div",null,memory);
  let windowEnd=0;
  function showHistoryPage(){
   const s=read(),byDay=new Map((s.dailyHistory||[]).map(row=>[row.date,row]));
-  const dates=[...new Set([...byDay.keys(),...Object.keys(s.keepsakes||{}),...Object.keys(s.wellnessDays||{}),today()])].sort().reverse();
+  const album=new Map(),loads=new Map();
+  function remember(at,text){
+   const date=new Date(at);
+   if(!Number.isFinite(+date))return;
+   const day=date.toLocaleDateString("sv-SE");
+   if(!album.has(day))album.set(day,new Set());
+   album.get(day).add(text);
+  }
+  for(const entry of s.companion.progressHistory||[])remember(entry.at,entry.name+" · "+entry.title);
+  const sessions=VitaInsights.completed(s.routineSessions||[]).sort((a,b)=>Date.parse(a.completedAt)-Date.parse(b.completedAt));
+  if(sessions.length)remember(sessions[0].completedAt,"Primera sesión registrada · "+(sessions[0].routineName||"Entrenamiento"));
+  for(const session of sessions){
+   for(const log of session.exerciseLogs||[]){
+    if(!log.exerciseName||VitaInsights.timed(log.targetReps))continue;
+    const key=clean(log.exerciseName),best=(log.sets||[]).filter(VitaInsights.loaded).reduce((n,x)=>Math.max(n,x.loadKg),0);
+    if(best>(loads.get(key)||0)){
+     if(loads.has(key))remember(session.completedAt,"Récord · "+log.exerciseName+" · "+best+" kg");
+     loads.set(key,best);
+    }
+   }
+  }
+  const dates=[...new Set([...album.keys(),...byDay.keys(),...Object.keys(s.keepsakes||{}),...Object.keys(s.wellnessDays||{}),today()])].sort().reverse();
   recordsView.replaceChildren();
   for(const date of dates.slice(windowEnd,windowEnd+7)){
    const item=el("div",null,recordsView);item.className="star-review";
@@ -1134,6 +1218,11 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
    const day=date===today()?{habitsDone:s.habits.filter(h=>h.done).length,workouts:s.workoutsCompletedToday}:byDay.get(date);
    if(day)el("span",(day.habitsDone||0)+" hábitos · "+(day.workouts||0)+" sesiones",item);
    if(s.wellnessDays?.[date])el("small","Diario de bienestar registrado",item);
+   if(album.has(date)){
+    const events=el("details",null,item);
+    el("summary","Recuerdos · "+album.get(date).size,events);
+    for(const event of album.get(date))el("p",event,events);
+   }
    if(s.keepsakes?.[date])el("span","✦ "+s.keepsakes[date],item);
   }
   if(windowEnd>0)button(recordsView,"Más recientes",()=>{windowEnd-=7;showHistoryPage()});
@@ -1249,5 +1338,5 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
 
  window.addEventListener("vitaquest:profile-selected",()=>{healthDraw();summary.textContent="";amount.value="1";excluded.value=prefs().avoid||"";drawFood();resetRun();renderRuns();if(timer)cook.click();if(breath)breathe.click();refresh()});
  refresh();
- return {charm,home,bond,refresh,technique,allowed,discoveries,collect};
+ return {hasReward,toggleFood,charm,home,bond,refresh,technique,allowed,discoveries,collect};
 };

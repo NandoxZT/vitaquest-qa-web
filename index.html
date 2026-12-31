@@ -31,6 +31,7 @@
       <p id="valley-title" class="eyebrow"></p>
       <div id="realm-viewport" tabindex="0" role="region" aria-label="Mapa del valle">
         <div id="realm-map">
+          <div id="ely-landmarks" aria-hidden="true"><i hidden><svg viewBox="0 0 48 48"><ellipse cx="24" cy="36" rx="22" ry="8" fill="#529663"/><path stroke="#b7e784" stroke-width="4" d="M12 34V22M24 36V12M36 34V22"/><g fill="#ff93b0"><circle cx="12" cy="20" r="7"/><circle cx="36" cy="20" r="7"/></g><circle cx="24" cy="12" r="9" fill="#ffdf92"/></svg></i><i hidden><svg viewBox="0 0 48 48"><path d="M4 38h40M9 43h32" stroke="#77dcf9" stroke-width="4"/><path d="M4 33Q24 7 44 33" stroke="#723c36" stroke-width="9"/><path d="M4 29Q24 3 44 29M6 34V14M42 34V14M6 15Q24 0 42 15" stroke="#ffc67f" stroke-width="4"/></svg></i><i hidden><svg viewBox="0 0 48 48"><ellipse cx="24" cy="38" rx="23" ry="8" fill="#89eafb"/><rect x="3" y="5" width="42" height="28" rx="9" fill="#647790"/><path d="M18 9Q19 32 13 37M28 9Q29 32 34 37" stroke="#77d4ff" stroke-width="11"/><path d="M16 12L13 36M26 12L28 34M10 40H35" stroke="#edffff" stroke-width="3"/></svg></i><i hidden><svg viewBox="0 0 48 48"><path d="M10 40V23M38 40V23M24 40V13" stroke="#ffe6ba" stroke-width="13"/><path d="M5 22L10 14L15 22ZM33 22L38 14L43 22ZM17 13L24 3L31 13Z" stroke="#d47598" stroke-width="5"/><rect x="20" y="30" width="8" height="14" rx="4" fill="#713f56"/></svg></i></div>
           <span class="realm-sky" aria-hidden="true"></span>
           <svg viewBox="0 0 100 150" preserveAspectRatio="none" aria-hidden="true">
             <path id="realm-road"/><path id="realm-sparks"/>
@@ -824,7 +825,7 @@
             <h3>Diario de comidas</h3>
             <span class="muted" id="food-log-count">0 alimentos</span>
           </div>
-          <p class="muted" id="diary-total"></p><div id="food-log-container" class="meal-groups"></div>
+          <p class="muted" id="diary-total"></p><button type="button" hidden class="chip-btn" id="ely-recipe"></button><div id="food-log-container" class="meal-groups"></div>
         </article>
         <article id="food-section-pantry" class="card mt-1 food-view-panel hidden">
           <div class="card-header"><h2>Despensa</h2><span id="pantry-count" class="muted">0 productos</span></div>
@@ -978,7 +979,7 @@
 <label><span id="live-unit">Reps</span><input type="number" inputmode="numeric" min="1" max="9999" step="1" id="live-reps"></label>
 <label>kg<input type="number" inputmode="decimal" min="0" max="1000" step="0.01" id="live-kg"></label>
 <label>RIR<input type="number" inputmode="numeric" min="0" max="10" step="1" id="live-rir"></label>
-<small id="live-reference"></small></fieldset>
+<button type="button" hidden class="chip-btn" id="ely-load"></button><small id="live-reference"></small></fieldset>
 <small id="ce-recovery" hidden></small><div id="rest-tools" hidden><button id="rest-smart" type="button" hidden></button><div id="rest-presets"><small id="rest-last" hidden></small><small id="rest-next"></small><progress id="rest-series" aria-label="Series completadas del ejercicio"></progress><div id="rest-readout"><strong id="rest-left"></strong><small id="rest-end">Ajustar desde ahora</small></div><button type="button" data-seconds="60">1 min</button><button type="button" data-seconds="90">90 s</button><button type="button" data-seconds="120">2 min</button><button type="button" data-seconds="180">3 min</button></div><details id="custom-rest"><summary>Otro descanso</summary><label>Segundos <input type="number" inputmode="numeric" id="rest-seconds" min="1" max="600" required value="75"></label><button type="button" id="apply-rest">Aplicar</button></details><button type="button" id="less-rest">−15 s</button><button type="button" id="more-rest">+15 s</button></div>
             <div class="timer-controls">
                 <button id="workout-start-btn" class="btn btn-primary" type="button" disabled>▶ Iniciar</button>
@@ -1574,7 +1575,7 @@
     <button id="open-updates" type="button" class="profile-row btn btn-secondary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14-3l2 2m0-5v5h-5m5 7a8 8 0 0 1-14 3l-2-2m0 5v-5h5"/></svg>Actualizaciones</button>
     <button id="profile-notify" class="profile-row btn btn-ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11a7 7 0 0 1 14 0v3l2 3H3l2-3zM10 20h4"/></svg>Permitir notificaciones</button>
     <span role="status" id="notification-result"></span>
-    <details class="more" id="versions"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5m0-9v.2"/></svg>Versión y recuperación</summary><small id="client-edition">VitaQuest QA · Celestial XII · web 145</small>
+    <details class="more" id="versions"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5m0-9v.2"/></svg>Versión y recuperación</summary><small id="client-edition">VitaQuest QA · Elysia · web 146</small>
       <strong id="edition-platform"></strong>
       <p id="edition-help"></p>
       <button type="button" class="chip-btn" id="edition-check" hidden>Buscar versión web</button>

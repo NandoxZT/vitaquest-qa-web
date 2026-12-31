@@ -566,7 +566,8 @@
     return changes.join(" · ");
   }
   function guideSession(vm,ex){
-    const box=$("lumi-set");
+    const box=$("lumi-set"),reuse=$("ely-load");
+    reuse.hidden=true;
     box.hidden=vm.routine?.format!=="sets"||!ex||vm.status==="done";
     if(box.hidden)return;
     const s=vm.current;
@@ -581,6 +582,15 @@
       previous=session.exerciseLogs?.find(log=>log.exerciseKey===key)?.sets?.[s.setNumber-1];
       if(previous&&[previous.reps,previous.loadKg,previous.rir].some(Number.isFinite))break;
       previous=null;
+    }
+    if(Number.isFinite(previous?.loadKg)&&previous.loadKg>0&&!$("live-set").hidden){
+      reuse.hidden=false;
+      reuse.textContent="Usar "+previous.loadKg+" kg";
+      reuse.onclick=()=>{
+        const input=$("live-kg");
+        input.value=previous.loadKg;
+        input.dispatchEvent(new Event("input",{bubbles:true}));
+      };
     }
     const label=previous&&[[previous.reps,VitaInsights.timed(ex.reps)?"s":"reps"],[previous.loadKg,"kg"],[previous.rir,"RIR"]].filter(([n])=>Number.isFinite(n)).map(([n,u])=>n+" "+u).join(" · ");
     box.textContent="Lumi · "+(label?"Último registro de esta serie · "+label+
@@ -1646,7 +1656,23 @@
     persistAndRender();showToast("Borrador creado. Revisa que las combinaciones tengan sentido para ti.");
   }
 
+  function suggestFromPantry() {
+    const suggest=$("ely-recipe"),cal=state.calories;
+    const ready=Expedition.readyRecipes(cal.recipes||[],cal.pantryItems||[],VitaStore.getTodayKey())
+      .find(({recipe})=>[recipe,...recipe.items].every(i=>window.vqAtlas?.allowed(i.name||"")!==false));
+    suggest.hidden=!ready;
+    if(ready){
+      suggest.textContent="De tu despensa · "+ready.recipe.name+" ›";
+      suggest.onclick=()=>{
+        document.querySelector("[data-food-view=recipes]").click();
+        $("recipe-pick").value=ready.recipe.id;
+        $("recipe-pick").dispatchEvent(new Event("change"));
+        $("recipe-pick").scrollIntoView({block:"center"});
+      };
+    }
+  }
   function renderFoodLogs() {
+    if(!$("food-section-diary").classList.contains("hidden"))suggestFromPantry();
     const container = $("food-log-container");
     const meals = ["Desayuno", "Almuerzo", "Cena", "Snack"];
     $("food-log-count").textContent = `${state.calories.foodLogs.length} alimento(s)`;
@@ -1685,7 +1711,13 @@
           li.className = "meal-log-item";
 
           const left = document.createElement("span");
-          left.textContent = `${item.name} · ${item.kcal} kcal`;
+          left.textContent = foodSymbol(item.name)+" "+item.name+" · "+item.kcal+" kcal";
+          const star=document.createElement("button"),key="food-"+item.name;
+          star.type="button";star.className="icon-btn-sm";
+          star.setAttribute("aria-label","Favorito · "+item.name);
+          star.setAttribute("aria-pressed",String(!!state.favouriteFoods?.[key]));
+          star.textContent=state.favouriteFoods?.[key]?"★":"☆";
+          star.onclick=()=>window.vqAtlas.toggleFood(item);
 
           const del = document.createElement("button");
           del.type = "button";
@@ -1694,7 +1726,7 @@
           del.title = "Eliminar alimento";
           del.addEventListener("click", () => deleteFoodLog(item.id));
 
-          li.append(left, del);
+          li.append(left, star, del);
           ul.appendChild(li);
         });
       }
@@ -3442,10 +3474,12 @@
         if(starter.hidden)return;
         const frame=document.createElement("div"), picks=document.createElement("div");
         const title=document.createElement("strong");title.textContent="Elige a tu compañero";
-        starter.append(title,frame,picks);
+        const trait=document.createElement("small");trait.setAttribute("aria-live","polite");
+        starter.append(title,frame,picks,trait);
         async function select(id){
           stopPreview();const token=revision;
           starter.dataset.pet=id;
+          trait.textContent={sprout:"Paciente · Le encantan los mimos",fox:"Travieso · Persigue la pelota",dragon:"Valiente · Le encantan los retos"}[id];
           const creature=VitaCompanion.getCreatureInfo(id);
           for(const b of picks.children)b.setAttribute("aria-pressed",String(b.dataset.pet===id));
           const poster=new Image();poster.src="icons/lumi-"+id+".webp";poster.alt=creature.name;
@@ -4922,7 +4956,7 @@
     $("pantry-form").addEventListener("submit",event=>{event.preventDefault();const grams=Number((weight.valueAsNumber*Number(unit.value)).toFixed(3));if(grams<1||grams>100000)return showToast("Indica entre 1 y 100000 g.");if(!addPantryProduct({expiry:$("pantry-expiry").value,name:$("pantry-name").value,kcal100:$("pantry-kcal").value,prot100:$("pantry-prot").value,carbs100:$("pantry-carbs").value,fat100:$("pantry-fat").value},grams))return;event.target.reset();configureWeight();weight.value="500";});
     $("pantry-plan-btn").addEventListener("click",createPantryPlan);
     $("bc-pantry-btn").addEventListener("click",()=>{if(scannedProduct)addPantryProduct(scannedProduct,$("pantry-scan-qty").value);});
-    document.querySelectorAll("[data-food-view]").forEach(button=>button.addEventListener("click",()=>{if(button.dataset.foodView!=="recorder")stopCameraScanner();if(button.dataset.foodView==="recipes")drawKitchen();document.querySelectorAll("[data-food-view]").forEach(item=>{item.classList.toggle("active",item===button);item.setAttribute("aria-pressed",String(item===button))});document.querySelectorAll(".food-view-panel").forEach(panel=>panel.classList.toggle("hidden",panel.id!=="food-section-"+button.dataset.foodView));}));
+    document.querySelectorAll("[data-food-view]").forEach(button=>button.addEventListener("click",()=>{if(button.dataset.foodView!=="recorder")stopCameraScanner();if(button.dataset.foodView==="recipes")drawKitchen();if(button.dataset.foodView==="diary")suggestFromPantry();document.querySelectorAll("[data-food-view]").forEach(item=>{item.classList.toggle("active",item===button);item.setAttribute("aria-pressed",String(item===button))});document.querySelectorAll(".food-view-panel").forEach(panel=>panel.classList.toggle("hidden",panel.id!=="food-section-"+button.dataset.foodView));}));
     $("bc-add-btn").addEventListener("click", () => {
       if (!scannedProduct) return;
       if (!Number.isFinite(scannedProduct.kcal100)) { showToast("Faltan las calorías del producto. Revisa la etiqueta o ingrésalas en Personalizado."); return; }
