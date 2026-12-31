@@ -51,8 +51,22 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
   options.push({node,key,device});
   return node;
  }
- const worlds={default:"Tema actual",sakura:"Sakura Dream",ribbon:"Kitty Ribbon",nebula:"Nebula",forest:"Emerald Forest",ocean:"Ocean Breeze"};
+ const worlds={default:"Tema actual",sakura:"Sakura Dream",ribbon:"Strawberry Ribbon",nebula:"Astralis",forest:"Emerald Forest",ocean:"Atlantis",obsidian:"Obsidian",cloud:"Cotton Cloud",crimson:"Crimson",ice:"Crystal Kingdom",gold:"Golden Hour",matcha:"Matcha",cyber:"Cyber Neon"};
  pref(style,"world","Mundo",worlds);
+ const covers={valley:"Valle",aurora:"Aurora",grove:"Bosque",sunset:"Atardecer",midnight:"Medianoche"};
+ const cover=pref(style,"cover","Portada del perfil",covers);
+ const award=pref(style,"badge","Insignia destacada",{none:"Sin insignia",orbit:"Órbita",wings:"Alas de luz",nova:"Nova"});
+ const passport=document.querySelector("#identity-profile .passport");
+ const emblem=el("span",null,passport);emblem.id="realm-emblem";
+ const customize=button($("profile-tools"),"Portada",()=>{
+  for(let parent=cover.parentElement;parent;parent=parent.parentElement)if(parent.tagName==="DETAILS")parent.open=true;
+  cover.focus();cover.click();
+ });
+ customize.id="realm-cover";
+ award.onchange=()=>{
+  if(award.value==="none"||VitaCompanion.ascension(read().companion).awards.some(a=>a.earned&&a.id===award.value))store("badge",award.value);
+  else refresh();
+ };
  pref(style,"frame","Marco del retrato",{none:"Sencillo",sun:"Oro",moon:"Luna",leaf:"Jade"});
  pref(style,"layout","Inicio",{full:"Completo",simple:"Esencial"});
  pref(style,"dock","Barra inferior",{yes:"Visible",no:"Oculta"},true);
@@ -66,17 +80,57 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
   try{if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(text);showToast("Tarjeta copiada")}}
   catch(e){if(e.name!=="AbortError")showToast("No se pudo compartir en este equipo.")}
  });
+ const positions=new Map();
+ let scrollOwner;
+ function visit(id){
+  const area=shell.dataset.area;
+  if(scrollOwner!==owner()){positions.clear();scrollOwner=owner()}
+  positions.set(area,window.scrollY);
+  switchTab(id);
+  if(area!==id&&positions.has(id)&&id!=="workouts"){
+   window.scrollTo({top:positions.get(id),behavior:"instant"});
+  }
+ }
  const dock=el("nav",null,document.body);dock.id="atlas-dock";dock.setAttribute("aria-label","Accesos principales");
- for(const [title,id,icon] of [["Inicio","dashboard","M3 11L12 3L21 11V21H15V14H9V21H3Z"],["Entrenar","workouts","M2 9V15M5 6V18M19 6V18M22 9V15M5 12H19"],["Registrar","add","M5 12H19M12 5V19"],["Comidas","calories","M4 3V9Q8 14 12 9V3M8 3V21M20 21V3Q15 6 16 13H20"],["Lumi","companion","M4 10L3 3L9 6H15L21 3L20 10Q25 21 12 21Q0 21 4 10M8 12V13M16 12V13"]]){
-  const b=button(dock,title,()=>id==="add"?$("log-now").click():switchTab(id));
+ for(const [title,id,icon] of [["Inicio","dashboard","M3 11L12 3L21 11V21H15V14H9V21H3Z"],["Entrenar","workouts","M2 9V15M5 6V18M19 6V18M22 9V15M5 12H19"],["Registrar","add","M5 12H19M12 5V19"],["Bienestar","calories","M4 3V9Q8 14 12 9V3M8 3V21M20 21V3Q15 6 16 13H20"],["Lumi","companion","M4 10L3 3L9 6H15L21 3L20 10Q25 21 12 21Q0 21 4 10M8 12V13M16 12V13"]]){
+  const b=button(dock,title,()=>id==="add"?$("log-now").click():visit(id));
   b.dataset.areaLink=id;
   b.insertAdjacentHTML("afterbegin",'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icon+'"/></svg>');
  }
  const last=dock.lastElementChild;
  const icons={companion:last.querySelector("path").getAttribute("d"),habits:"M3 12L9 18L21 5",profile:"M8 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M4 21a8 7 0 0 1 16 0"};
- last.onclick=()=>shortcut.value==="profile"?$("open-profile").click():switchTab(shortcut.value);
+ last.onclick=()=>shortcut.value==="profile"?$("open-profile").click():visit(shortcut.value);
  const shell=document.querySelector(".app-shell");
- const highlight=()=>{for(const b of dock.children)b.setAttribute("aria-current",shell.dataset.area===b.dataset.areaLink?"page":"false")};
+ const highlight=()=>{
+  const current=shell.dataset.area==="habits"&&last.dataset.areaLink!=="habits"?"calories":shell.dataset.area;
+  for(const b of dock.children)b.setAttribute("aria-current",current===b.dataset.areaLink?"page":"false");
+ };
+ for(const area of ["calories","habits"]){
+  const panel=$("tab-"+area);
+  const nav=el("nav");nav.className="realm-wellness";nav.setAttribute("aria-label","Bienestar");
+  panel.prepend(nav);
+  for(const [title,id] of [["Nutrición","calories"],["Agua","water"],["Hábitos","habits"]]){
+   const b=button(nav,title,()=>{
+    const target=id==="calories"?"calories":"habits";
+    if(target!==area)switchTab(target);
+    if(id==="calories")document.querySelector('[data-food-view="balance"]').click();
+    if(id==="habits")$("add-habit-form").closest("article").scrollIntoView({block:"start"});
+    else window.scrollTo(0,0);
+   });
+   b.dataset.wellness=id;
+   if(area==="calories"&&id==="calories")b.setAttribute("aria-current","page");
+  }
+ }
+ const trackHabits=()=>{
+  if(shell.dataset.area!=="habits")return;
+  const active=$("add-habit-form").closest("article").getBoundingClientRect().top<innerHeight*.48?"habits":"water";
+  for(const b of document.querySelectorAll("#tab-habits [data-wellness]")){
+   const next=active===b.dataset.wellness?"page":"false";
+   if(b.getAttribute("aria-current")!==next)b.setAttribute("aria-current",next);
+  }
+ };
+ window.addEventListener("scroll",trackHabits,{passive:true});
+ new MutationObserver(trackHabits).observe(shell,{attributes:true,attributeFilter:["data-area"]});
  new MutationObserver(highlight).observe(shell,{attributes:true,attributeFilter:["data-area"]});highlight();
  const map=document.querySelector(".valley");
  const garden=$("arc-garden-room");
@@ -255,6 +309,17 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
    const value=device?local(key,null):prefs()[key];
    node.value=[...node.options].some(o=>o.value===value)?value:node.options[0].value;
   }
+  const awards=VitaCompanion.ascension(read().companion).awards;
+  for(const medal of awards){
+   const option=award.querySelector('[value="'+medal.id+'"]');
+   option.disabled=!medal.earned;
+   option.textContent=medal.title+(medal.earned?"":" · "+medal.days+" d de misión");
+  }
+  const selected=awards.find(a=>a.earned&&a.id===award.value);
+  if(!selected)award.value="none";
+  emblem.hidden=!selected;
+  emblem.textContent=selected?"✦ "+selected.title:"";
+  passport.dataset.cover=cover.value;
   if(last.dataset.areaLink!==shortcut.value){
    last.dataset.areaLink=shortcut.value;
    last.lastChild.textContent=shortcut.selectedOptions[0].text;
@@ -286,7 +351,7 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
   chest.disabled=!!bag[today()]||!read().habits.some(h=>h.done);
   chest.textContent=bag[today()]?"Hoy · "+bag[today()]:chest.disabled?"Completa un hábito para abrir el cofre":"Abrir cofre de hoy";
  }
- const tech=$("tech"),view=el("div"),pose=el("canvas",null,view);
+ const tech=$("tech"),view=el("div");let pose=el("canvas",null,view);
  $("tech-area").after(view);
  view.hidden=true;view.id="atlas-rig";
  const launch=button(null,"Explorar en 3D",async()=>{
@@ -300,6 +365,13 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
   }catch{launch.textContent="3D no disponible · Usa las posiciones"}
  });
  view.before(launch);
+ const views=el("div",null,view);views.id="rig-views";
+ for(const [label,degrees] of [["Frente",0],["Lado",90],["Espalda",180]]){
+  button(views,label,()=>{
+   angle.value=typeof guide[0]==="string"?degrees:degrees-90;
+   drawRig();
+  });
+ }
  const frame=field(view,"Movimiento","range",{min:0,max:100,value:0});
  const angle=field(view,"Girar","range",{min:-180,max:180,value:0});
  let rig,guide,playFrame;
@@ -320,10 +392,39 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
  });
  el("small","Modelo orientativo. Coral indica la zona principal. Usa las dos posiciones para revisar los apoyos.",view);
  function closeRig(){
-  stopRig();rig?.close();rig=null;view.hidden=true;launch.hidden=false;
+  stopRig();if(rig){rig.close();const next=el("canvas");pose.replaceWith(next);pose=next;rig=null}view.hidden=true;launch.hidden=false;
   $("poses").hidden=false;$("alternate").hidden=false;
  }
- function technique(entry,index){
+ const anatomy=el("div");anatomy.id="tech-anatomy";
+ $("tech-area").before(anatomy);
+ const stats=el("div",null,anatomy);
+ stats.append($("tech-area"));
+ const record=el("small",null,stats);
+ const diagram=el("div",null,anatomy);
+ diagram.setAttribute("aria-hidden","true");
+ function muscleMap(index){
+  const zones=["chest tri","shoulder tri","shoulder","quad glute","ham glute","curl","back","calf","glute ham","chest tri","chest tri","quad glute","back","quad glute"][index].split(" ");
+  const tone=key=>zones.includes(key)?"#ff916d":"#747da6";
+  const half=rear=>`
+    <path fill="${tone(rear?"back":"chest")}" d="M0 15Q5 16 10 19L8 28Q2 30 0 26Z"/>
+    <path fill="${tone("shoulder")}" d="M9 18Q16 18 15 26L10 25Z"/>
+    <path fill="${tone(rear?"tri":"curl")}" d="M10 26L15 27 16 36 12 36Z"/>
+    <path fill="${tone(rear?"glute":"hip")}" d="M.5 40L8 39 10 47Q5 51 .5 48Z"/>
+    <path fill="${tone(rear?"ham":"quad")}" d="M1 50L10 49 8 65H4Z"/>
+    <path fill="${tone(rear?"calf":"shin")}" d="M4 67H9Q11 72 7 81H5Z"/>`;
+  diagram.innerHTML='<svg viewBox="0 0 94 102">'+[false,true].map((rear,i)=>`
+    <g transform="translate(${23+i*48} 0)"><circle cy="8" r="6" fill="#aab2d6"/>
+    <path fill="#52587d" d="M-3 12H3L4 16 10 19 7 35 9 44H-9L-7 35-10 19-4 16Z"/>
+    <path fill="none" stroke="#52587d" stroke-linecap="round" stroke-width="4" d="M-14 33L-18 49M14 33L18 49M-6 46V84H-9M6 46V84H9"/>
+    ${half(rear)}<g transform="scale(-1 1)">${half(rear)}</g>
+    <text y="98" font-size="9" fill="#f2efff" text-anchor="middle">${rear?"Espalda":"Frente"}</text></g>`).join("")+"</svg>";
+ }
+ function technique(entry,index,name){
+  muscleMap(index);
+  const best=Expedition.loadRecord(name,read().routineSessions);
+  record.hidden=!best;
+  record.textContent=best?"Mayor carga · "+best.loadKg+" kg × "+best.reps+" rep.":"";
+
   closeRig();guide=[entry[1],entry[2],index];
   launch.textContent="Explorar en 3D";
  }
@@ -393,12 +494,28 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
    return true;
  }
  const rir=$("live-rir");
+ const reserve=el("div");reserve.id="realm-rir";
+ reserve.setAttribute("role","group");reserve.setAttribute("aria-label","Repeticiones en reserva");
+ $("live-reference").before(reserve);
+ const reserveHint=el("small","Repeticiones en reserva",reserve);
+ for(const value of [0,1,2,3,4]){
+  const pick=button(reserve,String(value),()=>{
+   rir.value=rir.valueAsNumber===value?"":String(value);
+   rir.dispatchEvent(new Event("input",{bubbles:true}));
+   rir.dispatchEvent(new Event("change",{bubbles:true}));
+  });
+  pick.dataset.rir=String(value);
+ }
  function showRpe(){
   const value=rir.valueAsNumber;
+  for(const pick of reserve.querySelectorAll("button"))pick.setAttribute("aria-pressed",String(Number(pick.dataset.rir)===value));
+  reserveHint.textContent=!rir.checkValidity()?"Indica un RIR de 0 a 10":!Number.isFinite(value)?"Repeticiones en reserva":value===0?"Sin repeticiones en reserva":value===1?"Quedaba una repetición":"Quedaban "+value+" repeticiones";
+
   rir.parentElement.firstChild.textContent=Number.isInteger(value)&&value>=0&&value<=4?"RIR · RPE "+(10-value):"RIR";
  }
  rir.addEventListener("input",showRpe);
- new MutationObserver(showRpe).observe($("live-set"),{attributes:true,attributeFilter:["hidden"]});
+ showRpe();
+ new MutationObserver(showRpe).observe($("live-set"),{attributes:true,attributeFilter:["hidden","data-key"]});
  function weekKeys(day){
   const anchor=Date.parse(day+"T12:00:00Z");
   return Array.from({length:7},(_,i)=>new Date(anchor-i*86400000).toISOString().slice(0,10));
@@ -815,7 +932,29 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
   return input;
  });
  const lower=button(plates,"",()=>{targetLoad.value=lower.dataset.weight;splitLoad()});
+ const barPreview=el("div");barPreview.id="realm-bar";
+ barPreview.setAttribute("aria-hidden","true");load.before(barPreview);
+ function drawWeights(pairs){
+  const sorted=[...pairs].sort(([a],[b])=>b-a);
+  barPreview.hidden=false;
+  for(const side of ["left","right"]){
+   const sleeve=el("div",null,barPreview);
+   sleeve.className=side;
+   for(const [u,n] of sorted){
+    const kg=u/4;
+    const color=({25:"#ec6879",20:"#5596ed",15:"#f5bf58",10:"#45c597",5:"#e2dfea"})[kg]||"#ad84eb";
+    // For large stacks, group identical weights. The exact count is shown below.
+    for(let i=0;i<Math.min(n,4);i++){
+     const disc=el("i",null,sleeve);
+     disc.style.setProperty("--disc",color);
+     disc.style.height=(22+Math.min(52,Math.sqrt(kg)*12))+"px";
+    }
+   }
+  }
+  el("strong",targetLoad.valueAsNumber+" kg"+(sorted.some(([,n])=>n>4)?" · Discos agrupados":""),barPreview);
+ }
  function splitLoad(){
+  barPreview.hidden=true;barPreview.replaceChildren();
   lower.hidden=true;
   if(!targetLoad.checkValidity()||!bar.checkValidity()||+targetLoad.value<+bar.value){load.textContent="Revisa los pesos. El total debe incluir la barra.";return}
   // One unit is half a kg across the two sides. Find the fewest pairs.
@@ -839,6 +978,7 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
   }
   const pairs=new Map();
   for(let i=goal;i>0;i-=pick[i])pairs.set(pick[i],(pairs.get(pick[i])||0)+1);
+  drawWeights(pairs);
   load.textContent=goal?"Cada lado · "+[...pairs].sort(([a],[b])=>b-a).map(([u,n])=>n+" × "+u/4+" kg").join(" + "):"Solo la barra";
  }
  targetLoad.oninput=bar.oninput=splitLoad;splitLoad();
@@ -1097,7 +1237,7 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
  const feedback=choice(report,"Experiencia",{good:"Fácil de usar",lost:"Me costó encontrarlo",slow:"Se siente lento",broken:"Algo falló"});
  const preview=el("output",null,report);
  function reportText(){
-  return preview.textContent=["VitaQuest · web 133",area.selectedOptions[0].text,feedback.selectedOptions[0].text,navigator.onLine?"En línea":"Sin conexión"].join(" · ");
+  return preview.textContent=["VitaQuest · web 136",area.selectedOptions[0].text,feedback.selectedOptions[0].text,navigator.onLine?"En línea":"Sin conexión"].join(" · ");
  }
  area.onchange=feedback.onchange=reportText;report.parentNode.ontoggle=reportText;
  button(report,"Compartir comentario",()=>shareText(reportText()));

@@ -3476,13 +3476,12 @@ html[data-skin] .route[open]>summary.hall:after{content:"Cerrar ⌃"}
 
 /* Encuentro · rutas, ficha, entrenamiento y diario */
 #routes{position:absolute;top:6px;left:8px;z-index:1;min-height:44px;border:1px solid #ffdf9b80;background:#17182edb;color:#fff3d6;padding:5px 14px;border-radius:32px;font:650 .84rem system-ui}
-.valley[data-way] #routes{display:none}
+#tab-dashboard .valley[data-way] #weather-open{display:none}
+#tab-dashboard .valley[data-way] .wayfinder{max-width:calc(100% - 108px)}
+#tab-dashboard .valley[data-way] #follow{padding:4px 8px;white-space:normal}
+#tab-dashboard .valley[data-way] #routes{padding-inline:9px}
 #route-book label,.quick-tour label{display:grid;gap:6px;margin:12px 0;color:var(--text)}
 #route-book select,#tour-interest{font-size:1rem;width:100%;min-height:46px}
-#route-book .postcard{display:flex;align-items:end;height:124px;border-radius:var(--radius);padding:14px;color:#ffefca;background:linear-gradient(transparent 20%,#11112fee),url("icons/valley.webp") 0 4% / 160% auto;font:700 1.3rem Georgia,serif}
-#route-book[data-trail=calories] .postcard{background-position:100% 24%}
-#route-book[data-trail=habits] .postcard{background-position:0 65%}
-#route-book[data-trail=companion] .postcard{background-position:100% 78%}
 #route-guide{padding:0 0 0 22px;margin:16px 0;line-height:1.45}
 #route-guide li{margin-bottom:10px;padding-left:5px}
 #route-guide li::marker{font-weight:700;color:var(--primary)}
@@ -4607,11 +4606,11 @@ html[data-skin] :is(.food-view-nav-menu,.workout-views-menu) .route-options butt
 [data-region=lake] .valley,[data-room=terrace] #ce-stage{background-blend-mode:soft-light;background-color:#327bb2}
 [data-region=summit] .valley,[data-room=library] #ce-stage{background-blend-mode:soft-light;background-color:#9c5931}
 [data-region=stars] .valley{background-blend-mode:overlay;background-color:#342575}
-html[data-world=sakura]{--vista:#9a386a;--accent-atlas:#ffbcd7}
-html[data-world=ribbon]{--vista:#bf3767;--accent-atlas:#ffcedd}
-html[data-world=nebula]{--vista:#512b96;--accent-atlas:#d6b4ff}
-html[data-world=forest]{--vista:#176750;--accent-atlas:#99e7bc}
-html[data-world=ocean]{--vista:#125a8c;--accent-atlas:#a0e8ff}
+html[data-world=sakura],[data-palette=sakura]{--vista:#9a386a;--accent-atlas:#ffbcd7}
+html[data-world=ribbon],[data-palette=ribbon]{--vista:#bf3767;--accent-atlas:#ffcedd}
+html[data-world=nebula],[data-palette=nebula]{--vista:#512b96;--accent-atlas:#d6b4ff}
+html[data-world=forest],[data-palette=forest]{--vista:#176750;--accent-atlas:#99e7bc}
+html[data-world=ocean],[data-palette=ocean]{--vista:#125a8c;--accent-atlas:#a0e8ff}
 html[data-world]:not([data-world=default]) :is(.passport,.valley,.hall){box-shadow:inset 0 0 50px var(--vista),0 0 0 1px var(--accent-atlas)}
 html[data-world]:not([data-world=default]) :is(.card,.profile-list,.asc-trio button){background-image:linear-gradient(130deg,color-mix(in srgb,var(--vista) 14%,transparent),transparent)}
 html[data-world]:not([data-world=default]) .btn-primary{background:var(--vista);color:white}
@@ -4784,3 +4783,224 @@ html[data-landscape=vista] .valley .terrain{filter:saturate(1.12) contrast(1.04)
 #atlas.inside .atlas-cluster .pin-row{grid-template-columns:minmax(0,1fr) 44px;border:var(--edge);border-radius:12px;background:var(--bg-elev)}
 html[data-skin] #atlas.inside .travel-list .atlas-cluster button{white-space:normal;overflow-wrap:anywhere;min-width:0;padding:8px;font-size:.86rem;line-height:1.28;border:0;min-height:46px}
 #atlas.inside .atlas-cluster button.pin{width:44px}
+
+/* Celestial I */
+[data-cover=valley]{--sky-paint:#a375460c;--sky-y:58%}
+[data-cover=aurora]{--sky-paint:#2e8b9477;--sky-y:7%}
+[data-cover=grove]{--sky-paint:#11624966;--sky-y:84%}
+[data-cover=sunset]{--sky-paint:#db55397a;--sky-y:35%}
+[data-cover=midnight]{--sky-paint:#28155f9c;--sky-y:15%}
+#identity-profile .passport[data-cover],.choice-grid .realm-sample[data-cover]{
+ background:linear-gradient(102deg,#110d27ed 0%,#160f2ba8 50%,transparent),linear-gradient(0deg,var(--sky-paint),transparent),url("icons/valley.webp") center var(--sky-y)/cover;
+ color:#fff;
+}
+#identity-profile .passport[data-cover]{border:1px solid #ffecbb5a;box-shadow:inset 0 -28px 42px #180d3138,0 8px 22px #100a251a;min-height:194px}
+#identity-profile #profile-face{width:48px;height:48px}
+#identity-profile #profile-level,#identity-profile #hero-next{font-size:.8rem;color:#fff}
+#realm-emblem{position:absolute;bottom:9px;right:9px;font-size:.78rem;color:#ffe9b0;background:#211632de;padding:5px 10px;border:1px solid #ffe3a74d;border-radius:20px}
+#identity-profile #profile-tools{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#identity-profile #profile-tools button{font-size:.82rem;padding:6px;white-space:normal;line-height:1.25}
+#identity-profile .hero-stats{border:var(--edge);background:linear-gradient(135deg,var(--wash),transparent),var(--bg-elev)}
+#identity-profile .hero-stats b{font-variant-numeric:tabular-nums;color:var(--primary)}
+#hero-medals{grid-template-columns:repeat(auto-fit,minmax(min(92px,100%),1fr))}
+#hero-medals li{font-size:.8rem;text-align:center;overflow-wrap:anywhere}
+#hero-medals li::before{display:block;content:"✦";font-size:1.5rem;color:var(--primary)}
+#hero-medals li[data-earned=true]::before{color:#f5b740;text-shadow:0 0 9px #f5b74066}
+.realm-wellness{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;border:var(--edge);border-radius:20px;padding:4px;background:var(--bg-elev);margin-bottom:12px}
+.realm-wellness button{min-height:44px;padding:4px;border:0;background:transparent;font-size:.9rem;color:var(--muted);border-radius:16px}
+.realm-wellness [aria-current=page]{background:var(--primary);color:var(--game-ink);font-weight:700}
+#atlas-dock button[aria-current=page] svg{background:var(--wash);border-radius:16px;padding:3px 10px;width:42px;height:27px}
+#atlas-dock button{font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:no-preference){
+ html:not([data-motion=reduced]):not([data-quality=eco]) :is(#atlas-dock,.realm-wellness,#profile-tools,.choice-grid,.atlas-cluster) button{transition:transform .15s ease-out,background-color .2s}
+ html:not([data-motion=reduced]):not([data-quality=eco]) :is(#atlas-dock,.realm-wellness,#profile-tools,.choice-grid,.atlas-cluster) button:active{transform:scale(.95)}
+}
+.choice-grid .realm-sample{height:66px;width:100%;border-radius:13px;box-shadow:inset 0 0 0 1px #ffffff45;font-size:1.4rem}
+.choice-grid .realm-sample[data-palette]{background:radial-gradient(ellipse at 88% 90%,var(--accent-atlas,#ecdffe),transparent 58%),linear-gradient(125deg,var(--vista,#533879) 10%,transparent),url("icons/valley.webp") center 36%/cover}
+html[data-world=obsidian],[data-palette=obsidian]{--vista:#14141d;--accent-atlas:#ffd787}
+html[data-world=cloud],[data-palette=cloud]{--vista:#73528c;--accent-atlas:#ffdaf5}
+html[data-world=crimson],[data-palette=crimson]{--vista:#942040;--accent-atlas:#ff9292}
+html[data-world=ice],[data-palette=ice]{--vista:#315485;--accent-atlas:#c1edff}
+html[data-world=gold],[data-palette=gold]{--vista:#8c421b;--accent-atlas:#ffcd78}
+html[data-world=matcha],[data-palette=matcha]{--vista:#49612e;--accent-atlas:#d2ec91}
+html[data-world=cyber],[data-palette=cyber]{--vista:#4313a1;--accent-atlas:#6ef4e8}
+#choice-sheet .choice-grid{grid-auto-rows:max-content}
+#choice-sheet .realm-sample{flex-shrink:0;height:55px}
+html[data-skin] .app-shell .realm-wellness button[aria-current=page]{background:var(--primary);color:var(--game-ink);box-shadow:0 2px 7px #120b2926}
+#identity-profile .profile-page>.settings-fold{margin-top:7px}
+#identity-profile #hero-kit summary{cursor:pointer}
+#identity-profile .passport #profile-pet{bottom:14%}
+#identity-profile #profile-tools button{cursor:pointer}
+
+/* Celestial II */
+#realm-rir{grid-column:1/-1;display:grid;gap:6px;grid-template-columns:repeat(5,minmax(0,1fr));text-align:center}
+#realm-rir small{grid-column:1/-1;color:var(--muted);font-size:.82rem}
+#realm-rir button{padding:0;min-height:44px;min-width:0;font-weight:700;font-variant-numeric:tabular-nums;border:var(--edge);border-bottom:3px solid var(--effort,#67c2a4);border-radius:14px;background:var(--wash);color:inherit}
+#realm-rir [data-rir="0"]{--effort:#ee798c}
+#realm-rir [data-rir="1"]{--effort:#ea9667}
+#realm-rir [data-rir="2"]{--effort:#e6bd5a}
+#realm-rir [aria-pressed=true]{background:var(--effort,#67c2a4);color:#151227}
+#realm-bar:not([hidden]){isolation:isolate;position:relative;display:flex;justify-content:space-between;align-items:center;padding:12px 7% 35px;min-height:124px;border-radius:20px;background:radial-gradient(ellipse at 50% 0%,#534579,#1a192b 85%);overflow:hidden}
+#realm-bar:before{content:"";position:absolute;left:3%;right:3%;height:9px;border-radius:3px;background:linear-gradient(#8c92b4,#fafaff 30%,#6c6b87);box-shadow:0 6px 8px #0006}
+#realm-bar div{position:relative;width:38%;display:flex;align-items:center;gap:1px}
+#realm-bar .left{flex-direction:row-reverse}
+#realm-bar div:before{content:"";width:6px;height:22px;background:linear-gradient(#8e95ab,#fff,#767784);border-radius:2px}
+#realm-bar i{flex:0 1 15px;border-radius:5px;background:linear-gradient(100deg,#ffffff55,transparent 40%,#0005),var(--disc);box-shadow:inset 1px 1px #ffffff73,0 4px 7px #0004}
+#realm-bar strong{position:absolute;inset:auto 0 9px;color:white;text-align:center;letter-spacing:.03em}
+#timer-stage.is-rest .timer-ring-progress{filter:drop-shadow(0 0 3px color-mix(in srgb,var(--cyan) 60%,transparent));stroke-linecap:round}
+#rest-left,.realm-dial{position:relative;display:grid;place-items:center;isolation:isolate;aspect-ratio:1;font-variant-numeric:tabular-nums}
+#rest-left{width:90px;font-size:1.24rem;flex:none;--track:var(--cyan);--fill:var(--remaining)}
+#rest-left:before,.realm-dial:before{content:"";position:absolute;inset:0;z-index:-1;border-radius:50%;background:conic-gradient(var(--track) var(--fill,0%),color-mix(in srgb,currentColor 19%,transparent) 0);mask:radial-gradient(closest-side,transparent 85%,black 88%);-webkit-mask:radial-gradient(closest-side,transparent 85%,black 88%)}
+.macro-fold .macro-bar-item{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:center;gap:9px}
+.macro-fold .macro-bar-item .progress-track{display:none}
+.macro-fold .macro-bar-item .macro-label{display:grid;gap:2px;justify-content:start;overflow-wrap:anywhere;text-align:left}
+.realm-dial{width:52px;font-weight:700;font-size:.74rem}
+#realm-prot{--track:#629cf7}
+#realm-carbs{--track:#e4ae41}
+#realm-fat{--track:#ee7cac}
+
+/* Celestial III */
+#route-book{width:min(96vw,520px);max-height:94dvh}
+#route-book #valley-title{margin:4px 0 10px}
+#realm-viewport{position:relative;overflow:auto;overscroll-behavior:contain;isolation:isolate;border-radius:21px;height:clamp(240px,43dvh,450px);flex:none;background:#20223c;scrollbar-width:thin;scrollbar-color:#ffd58688 transparent}
+#realm-map{position:relative;isolation:isolate;background:linear-gradient(180deg,#17102d33,transparent 44%,#0c0d2070),url(icons/valley.webp) center 46%/cover}
+#realm-map:before,#realm-map>svg{content:"";position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+[data-sky=night] #realm-map:before{background:radial-gradient(circle at 50% 46%,#ffe37726,transparent 30%),linear-gradient(#15144566,#21165244)}
+[data-sky=sunset] #realm-map:before{background:linear-gradient(#ff894958,transparent 75%)}
+[data-sky=dawn] #realm-map:before{background:linear-gradient(#ffd8d558,transparent)}
+#realm-map path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+#realm-road{stroke:#5e321f99;stroke-width:4.4}
+#realm-sparks{stroke:#fff3ad;stroke-width:1.6;stroke-dasharray:1 3;filter:drop-shadow(0 0 1px #ffad31)}
+@media(prefers-reduced-motion:no-preference){
+ html:not([data-motion=reduced]):not(.still-world):not([data-quality=eco]) #route-book[open] #realm-sparks{animation:realm-follow 2s linear 3}
+ @keyframes realm-follow{to{stroke-dashoffset:-16}}
+}
+#route-book #realm-map button{position:absolute;transform:translate(-50%,-50%);margin:0;padding:8px 12px;width:auto;min-height:44px;border-radius:18px;background:#1a1630e8;color:white;border:1px solid #fff6;font:600 .86rem system-ui;box-shadow:0 5px 16px #10092066;cursor:pointer}
+#route-book #realm-map [aria-pressed=true]{background:#ffe1a1;color:#312027;box-shadow:0 0 0 4px #ffd17655,0 0 23px #ffe8a888}
+#realm-map [data-stop=workouts]{left:19%;top:23%}
+#realm-map [data-stop=calories]{left:81%;top:26%}
+#realm-map [data-stop=habits]{left:22%;top:68%}
+#realm-map [data-stop=companion]{left:78%;top:73%}
+#route-book #realm-map #realm-nest{left:50%;top:46%;background:radial-gradient(ellipse closest-side,#ffdf9477,transparent);border:none;box-shadow:none;padding:0}
+#realm-nest img{display:block;width:clamp(60px,10dvh,98px);margin:auto;filter:drop-shadow(0 5px 6px #22133988)}
+#realm-nest span{display:block;border-radius:14px;background:#1a1630ed;font-size:.78rem;padding:4px 7px}
+#realm-lens{display:flex;align-items:center;gap:4px;margin-top:8px}
+#realm-lens strong{flex:1;min-width:0;line-height:1.15}
+#route-book #realm-lens button{width:auto;min-width:44px;min-height:44px;background:var(--wash);color:inherit;border:var(--edge);border-radius:14px;font:inherit;padding:4px;cursor:pointer}
+#realm-lens button:disabled{opacity:.5}
+#route-book .realm-destination{grid-template-columns:auto minmax(0,1fr);align-items:center;font-size:.88rem}
+#realm-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#realm-actions button{padding:8px;white-space:normal}
+#realm-tips summary{padding:14px 0;color:var(--primary);cursor:pointer}
+#realm-map:after{content:"";position:absolute;inset:0;pointer-events:none;background-size:93px 113px,143px 127px;opacity:.62}
+[data-weather=snow] #realm-map:after{background-image:radial-gradient(circle at 13% 34%,#fff 1px,transparent 2px),radial-gradient(circle at 83% 85%,#f3ffff 1.4px,transparent 2px)}
+[data-weather=bloom] #realm-map:after{background-image:radial-gradient(ellipse 4px 2px at 24% 33%,#ffc6e1 72%,transparent),radial-gradient(ellipse 2px 4px at 80% 80%,#ffe0dc 72%,transparent)}
+[data-weather=amber] #realm-map:after{background-image:radial-gradient(ellipse 3px 5px at 30% 80%,#ffd263 70%,transparent),radial-gradient(ellipse 5px 3px at 20% 20%,#ff9a5a 70%,transparent)}
+[data-weather=rain] #realm-map:after{background-image:radial-gradient(ellipse 1px 10px at 15% 30%,#c2e9ff,transparent),radial-gradient(ellipse 1px 13px at 80% 42%,#b8dfff,transparent);background-size:29px 53px,47px 73px}
+#realm-map button{z-index:1}
+@media(prefers-reduced-motion:no-preference){
+ html:not([data-motion=reduced]):not(.still-world):not([data-quality=eco]) #route-book[open] #realm-map:after{animation:realm-drift 8s linear 2}
+ @keyframes realm-drift{to{background-position:0 113px,0 127px}}
+}
+
+#house-views:not([hidden]){display:grid;grid-template-columns:1fr 1fr 1.55fr;gap:4px;margin-top:8px}
+#arc-studio #house-views button[aria-pressed=true]{background:var(--text);color:var(--card);font-weight:700}
+
+/* Celestial V */
+#quick-entry>form{touch-action:pan-x;position:relative}
+#quick-entry>form:before{content:"";position:absolute;left:44%;width:12%;height:4px;top:0;border-radius:8px;background:currentColor;opacity:.34}
+#quick-orbit{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;position:relative;padding:4px 0 22px;isolation:isolate}
+#quick-orbit:before{content:"";position:absolute;inset:30% 13% -20%;border:1px dashed var(--primary);border-radius:50%;opacity:.45;z-index:-1;clip-path:inset(0 0 45%)}
+#quick-entry #quick-orbit button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:0 2px;text-align:center;background:none;color:var(--text);font-weight:600;line-height:1.2;font-family:inherit;font-size:.86rem;border:none;cursor:pointer;overflow-wrap:anywhere}
+#quick-orbit button:not(:nth-child(2)){transform:translateY(19px)}
+#quick-orbit svg{order:-1;box-sizing:border-box;width:50px;height:50px;padding:12px;border-radius:50%;fill:none;stroke:currentColor;stroke-linecap:round;stroke-width:1.8;color:#442338;background:linear-gradient(145deg,#ffe9b2,#ffa89a);box-shadow:0 4px 12px #10092133,inset 0 0 0 2px #ffffff55}
+#orbit-habits svg{background:linear-gradient(145deg,#c2fff2,#74d8c3);color:#123d41}
+#quick-training svg{background:linear-gradient(145deg,#ebdbff,#bb9aff);color:#321851}
+#quick-training:not([data-active=true]) b,#quick-training[data-active=true] svg{display:none}
+#quick-entry #quick-orbit #quick-training[data-active=true]{transform:none;background:var(--wash);border-radius:16px;min-height:76px;margin:0}
+#quick-training[data-active=true] b{font-variant-numeric:tabular-nums;color:var(--primary)}
+#quick-entry #habit-check{margin-top:14px}
+
+/* Celestial VI */
+#jump-settings{margin-left:auto;color:var(--primary);background:var(--wash);font:inherit;font-size:.85rem;border:var(--edge);border-radius:15px;min-height:44px;padding:0 10px;cursor:pointer}
+#find-setting{scroll-margin-top:84px}
+#week-rank{margin:10px 0;padding:0 14px;border-radius:20px;border:var(--edge);background:linear-gradient(120deg,var(--wash),transparent),var(--bg-elev)}
+#week-rank summary{display:flex;align-items:center;gap:14px;cursor:pointer;min-height:72px;padding:8px 0;list-style:none;font-size:.94rem}
+#week-rank summary::-webkit-details-marker{display:none}
+#week-rank summary:after{content:"⌄";margin-left:auto}
+#week-rank[open] summary:after{transform:rotate(180deg)}
+#week-rank small{display:block;font-size:.83rem;line-height:1.4;margin-top:3px}
+#week-rank>small{padding-bottom:14px}
+#rank-crystal{position:relative;flex:0 0 40px;height:44px;transform-style:preserve-3d;transform:perspective(180px) rotateX(-14deg) rotateY(27deg)}
+#week-rank[open] #rank-crystal{transform:perspective(180px) rotateX(20deg) rotateY(152deg)}
+@media(prefers-reduced-motion:no-preference){html[data-motion=system]:not(.still-world) #rank-crystal{transition:transform .55s ease-out}}
+#rank-crystal i{position:absolute;left:6px;top:-2px;width:28px;height:24px;clip-path:polygon(50% 0,100% 100%,0 100%);transform-origin:bottom;transform:rotateY(var(--turn,0deg)) translateZ(14px) rotateX(var(--tilt,35.68deg));background:linear-gradient(145deg,white,var(--gem) 65%,#151132)}
+#rank-crystal i:nth-child(n+5){--tilt:144.32deg;filter:brightness(.72)}
+#rank-crystal i:nth-child(4n+2){--turn:90deg;filter:brightness(1.2)}
+#rank-crystal i:nth-child(4n+3){--turn:180deg}
+#rank-crystal i:nth-child(4n){--turn:270deg;filter:brightness(.86)}
+#week-chart{font-size:.86rem;font-variant-numeric:tabular-nums}
+#week-chart b{float:right}
+#week-chart span{display:block;height:8px;border-radius:6px;margin:6px 0 12px;background:linear-gradient(to right,var(--primary) var(--fill),var(--wash) var(--fill));mask:repeating-linear-gradient(90deg,black 0 calc(100% / 7 - 3px),transparent 0 calc(100% / 7))}
+#identity-profile .card-header #jump-settings{width:auto;flex:0 0 auto}
+#identity-profile #identity-title{font-size:clamp(1.1rem,5.8vw,1.55rem)}
+#week-chart span{background:linear-gradient(to right,var(--primary) var(--fill),color-mix(in srgb,var(--text) 16%,transparent) var(--fill))}
+
+/* Celestial VII */
+#style-cards-grid{gap:10px}
+#style-cards-grid .world{position:relative;isolation:isolate;overflow:hidden;text-align:center;font-size:.87rem;padding:64px 4px 9px;overflow-wrap:anywhere}
+#style-cards-grid .world:after{content:"";position:absolute;inset:0 0 auto;height:56px;background:var(--realm-sky) center/100% 100%;z-index:-1}
+#style-cards-grid .world:before{display:none}
+#style-cards-grid .world[aria-pressed=true]:before{display:grid;place-items:center;position:absolute;right:5px;top:5px;width:24px;height:24px;font-size:1rem;background:#191629;color:white;border:1px solid white;border-radius:50%}
+#appearance-dialog #use-theme{position:sticky;bottom:0;z-index:2;width:100%;box-shadow:0 0 0 5px var(--card)}
+#cel #ce-stage:before,#realm-map .realm-sky{content:"";position:absolute;inset:0 0 auto;height:55%;background:var(--realm-sky) center top/100% 100% no-repeat;mask-image:linear-gradient(black,transparent 97%);opacity:.8;pointer-events:none}
+#realm-map .realm-sky{height:34%;z-index:-1}
+html[data-sky=night] #cel #ce-stage:before,html[data-sky=night] #realm-map .realm-sky{filter:brightness(.68)}
+
+/* Celestial VIII */
+#tech-anatomy{display:grid;grid-template-columns:minmax(0,1fr) 94px;align-items:center;gap:8px;padding:9px 12px;margin-bottom:10px;background:var(--wash);border-radius:18px}
+#tech-anatomy svg{display:block;width:100%;background:linear-gradient(150deg,#293958,#15152d);border-radius:12px;padding:4px}
+#tech #tech-area{margin:0 0 4px;line-height:1.32;overflow-wrap:anywhere}
+#tech-anatomy small{font-size:.82rem;line-height:1.4}
+#rig-views{display:flex;gap:4px;margin-bottom:6px}
+#tech #rig-views button{flex:1;padding:4px;font-size:.82rem}
+#atlas-rig>small{display:block;margin:8px 0;line-height:1.4}
+#atlas-rig canvas{display:block;max-height:min(30dvh,280px)}
+#atlas-rig>button{width:100%}
+
+/* Celestial IX */
+.food-catalog-info i{font-style:normal;margin-right:6px}
+#recipe-gallery:not([hidden]){display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;min-width:0;padding:3px 0 7px}
+#recipe-gallery button{flex:0 0 108px;scroll-snap-align:start;display:grid;justify-items:center;align-content:center;gap:3px;background:var(--wash);color:var(--text);border:1px solid var(--card-border);border-radius:16px;padding:8px;font:inherit;font-size:.85rem;overflow-wrap:anywhere;cursor:pointer}
+#recipe-gallery button[aria-pressed=true]{border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary)}
+#recipe-gallery span{font-size:1.55rem}
+.dish-view:not([hidden]){display:grid;grid-template-columns:clamp(76px,23vw,108px) minmax(0,1fr);align-items:center;gap:12px;padding:12px;background:var(--wash);border-radius:20px;font-size:.85rem;line-height:1.45;overflow-wrap:anywhere;grid-column:1/-1}
+.dish-view>div:first-child{aspect-ratio:1;display:grid;place-items:center;border:4px solid #fff9ee;border-radius:50%;box-shadow:0 5px 10px #14102633}
+.dish-view b{display:grid;place-items:center;text-align:center;width:72%;aspect-ratio:1;border-radius:50%;background:var(--card);color:var(--text);font-size:.78rem}
+.dish-view>div+div div:before{content:"";display:inline-block;margin-right:6px;width:9px;height:9px;border-radius:50%;background:var(--slice)}
+.dish-view>strong{grid-column:1/-1;color:var(--primary)}
+
+/* Celestial X */
+#tg-content .tg-album{min-width:0;background:var(--wash);border:var(--edge);border-radius:18px;padding:0 12px}
+#tg-content .tg-album[open]{padding-bottom:12px}
+.tg-album canvas{display:block;width:100%;height:auto;border-radius:12px;margin:10px 0}
+#tg-content .tg-dates{display:flex;overflow-x:auto;gap:6px}
+#tg-content .tg-dates button{width:auto;flex:none;min-height:44px}
+#tg-content .tg-dates button[aria-pressed=true]{background:var(--primary);color:var(--game-ink)}
+#tg-content .tg-album label{display:flex;flex-direction:row;justify-content:center;gap:8px;align-items:center;min-height:44px}
+#tg-content .tg-album input[type=checkbox]{width:20px;height:20px;min-height:0}
+.tg-album small{display:block;margin-bottom:10px}
+@media(prefers-reduced-motion:no-preference){
+ html[data-motion=system]:not(.still-world):not([data-quality=eco]) .tg-album[open] canvas{animation:album-reveal .45s ease-out}
+}
+@keyframes album-reveal{from{opacity:.45;transform:translateY(6px) rotate(-2deg)}}
+
+/* Celestial XI */
+#feedback-preview{display:grid;justify-items:center;gap:6px;padding:10px;background:var(--wash);border-radius:16px}
+#identity-profile #try-feedback{display:flex;align-items:center;justify-content:center;gap:10px;min-height:46px;width:100%;font:inherit;font-weight:650;border:var(--edge);border-radius:14px;color:var(--text);background:var(--bg-elev);cursor:pointer}
+#try-feedback span{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:linear-gradient(145deg,#fff3be,#f6af66);color:#4b283c}
+#feedback-result{text-align:center}
+#feedback-result:empty{display:none}
+#check-count{display:inline-block;color:var(--primary)}
+html[data-motion=reduced] .toast,.still-world .toast,html[data-quality=eco] .toast{animation:none}
+@media(prefers-reduced-motion:reduce){.toast{animation:none}}

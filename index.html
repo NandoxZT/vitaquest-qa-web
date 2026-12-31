@@ -28,10 +28,32 @@
     <!-- Sidebar / Bottom Navigation -->
     <dialog class="modal travel" id="route-book" aria-label="Rutas de Lumi">
       <form method="dialog"><b>Rutas de Lumi</b><button aria-label="Cerrar">×</button></form>
-      <p id="valley-title" class="eyebrow"></p><label>¿Qué quieres hacer?<select id="route-interest"></select></label>
-      <div class="postcard"><strong id="route-name"></strong></div>
-      <ol id="route-guide"></ol>
-      <button class="btn btn-primary" id="trace-route" type="button">Mostrar camino en el mapa</button>
+      <p id="valley-title" class="eyebrow"></p>
+      <div id="realm-viewport" tabindex="0" role="region" aria-label="Mapa del valle">
+        <div id="realm-map">
+          <span class="realm-sky" aria-hidden="true"></span>
+          <svg viewBox="0 0 100 150" preserveAspectRatio="none" aria-hidden="true">
+            <path id="realm-road"/><path id="realm-sparks"/>
+          </svg>
+          <button type="button" data-stop="workouts">Arena</button>
+          <button type="button" data-stop="calories">Posada</button>
+          <button type="button" data-stop="habits">Manantial</button>
+          <button type="button" data-stop="companion">Torre</button>
+          <button type="button" id="realm-nest" aria-label="Visitar el santuario de Lumi"><img alt=""><span>Santuario</span></button>
+        </div>
+      </div>
+      <div id="realm-lens">
+        <strong id="route-name" aria-live="polite"></strong>
+        <button type="button" id="realm-minus" aria-label="Alejar mapa">−</button>
+        <button type="button" id="realm-scale" aria-label="Restablecer mapa">100%</button>
+        <button type="button" id="realm-plus" aria-label="Acercar mapa">+</button>
+      </div>
+      <label class="realm-destination">Destino<select id="route-interest"></select></label>
+      <div id="realm-actions">
+        <button class="btn btn-secondary" id="trace-route" type="button">Marcar ruta</button>
+        <button class="btn btn-primary" id="realm-go" type="button">Entrar →</button>
+      </div>
+      <details id="realm-tips"><summary>Consejos de Lumi</summary><ol id="route-guide"></ol></details>
     </dialog>
     <dialog class="modal travel" id="walkthrough" aria-labelledby="walk-label">
 <form method="dialog"><b id="walk-label">Primeros pasos con Lumi</b><button aria-label="Salir del recorrido">×</button></form>
@@ -556,15 +578,15 @@
                   <strong id="cal-burned-display" class="text-green">0 kcal</strong>
                 </div>
                 <details class="macro-fold"><summary>Macronutrientes</summary><div class="macros-bars">
-                  <div class="macro-bar-item">
+                  <div class="macro-bar-item"><span class="realm-dial" id="realm-prot" aria-hidden="true"></span>
                     <div class="macro-label"><span>Proteínas</span><strong id="macro-prot-val">0g</strong></div>
                     <div class="progress-track sm"><div class="progress-fill bg-blue" id="macro-prot-bar" style="width:0%"></div></div>
                   </div>
-                  <div class="macro-bar-item">
+                  <div class="macro-bar-item"><span class="realm-dial" id="realm-carbs" aria-hidden="true"></span>
                     <div class="macro-label"><span>Carbohidratos</span><strong id="macro-carbs-val">0g</strong></div>
                     <div class="progress-track sm"><div class="progress-fill bg-amber" id="macro-carbs-bar" style="width:0%"></div></div>
                   </div>
-                  <div class="macro-bar-item">
+                  <div class="macro-bar-item"><span class="realm-dial" id="realm-fat" aria-hidden="true"></span>
                     <div class="macro-label"><span>Grasas</span><strong id="macro-fat-val">0g</strong></div>
                     <div class="progress-track sm"><div class="progress-fill bg-pink" id="macro-fat-bar" style="width:0%"></div></div>
                   </div>
@@ -625,7 +647,7 @@
 <form id="plate-form"><label>Arroz cocido<input aria-label="Cantidad de Arroz cocido" id="qty-f6" type="number" required min="0" step="any" value="1"><select aria-label="Medida de Arroz cocido" id="unit-f6"><option value="150">tazas (≈ 150 g)</option><option value="1">gramos</option></select></label><label>Menestra de lentejas<input aria-label="Cantidad de Menestra de lentejas" id="qty-f16" type="number" required min="0" step="any" value="1"><select aria-label="Medida de Menestra de lentejas" id="unit-f16"><option value="170">tazas (≈ 170 g)</option><option value="1">gramos</option></select></label><label>Huevo<input aria-label="Cantidad de Huevo" id="qty-f1" type="number" required min="0" step="any" value="1"><select aria-label="Medida de Huevo" id="unit-f1"><option value="50">unidades (≈ 50 g)</option><option value="1">gramos</option></select></label>
 <label>Nombre del plato<input id="plate-name" maxlength="60" value="Arroz con menestra y huevo"></label>
 <label>Comida<select id="plate-meal"><option>Almuerzo</option><option>Cena</option><option>Desayuno</option></select></label>
-<p id="plate-total" role="status"></p><div class="arena-controls"><button class="btn btn-primary" type="submit">Registrar plato</button><button class="btn btn-secondary" id="plate-save" type="button">Guardar porciones</button></div>
+<div id="plate-visual"></div><p id="plate-total" role="status"></p><div class="arena-controls"><button class="btn btn-primary" type="submit">Registrar plato</button><button class="btn btn-secondary" id="plate-save" type="button">Guardar porciones</button></div>
 <label>Mis platos<select id="plate-presets"><option value="">Seleccionar plato</option></select></label></form></details>
 <div id="food-catalog-panel">
               <div class="search-row">
@@ -765,10 +787,10 @@
               <form id="recipe-form" class="premium-stack">
                 <label>Nombre<input id="recipe-name" required maxlength="64" placeholder="Ej. Bolón de verde"></label>
                 <label>Porciones de la receta<input id="recipe-serves" type="number" inputmode="numeric" min="1" max="30" required value="2"></label>
-                <label>Ingrediente<select id="recipe-stock"></select></label>
+                <div id="recipe-gallery" role="group" aria-label="Lotes disponibles"></div><label>Ingrediente<select id="recipe-stock"></select></label>
                 <label>Gramos para toda la receta<input id="recipe-grams" type="number" inputmode="numeric" min="1" max="10000"></label>
                 <button type="button" class="btn btn-secondary" id="recipe-add">Añadir ingrediente</button>
-                <div id="recipe-draft"></div>
+                <div id="recipe-preview" aria-live="polite"></div><div id="recipe-draft"></div>
                 <p role="status" id="recipe-error"></p>
                 <button type="submit" class="btn btn-primary">Guardar receta</button>
               </form>
@@ -778,7 +800,7 @@
           <article class="card" id="recipe-card" hidden>
             <span class="eyebrow">Mis recetas</span>
             <select id="recipe-pick" aria-label="Receta"></select>
-            <strong id="recipe-macros"></strong><small>Estimación por porción según tus ingredientes. Comprueba la etiqueta.</small>
+            <div id="recipe-visual"></div><strong id="recipe-macros"></strong><small>Estimación por porción según tus ingredientes. Comprueba la etiqueta.</small>
             <div id="recipe-meter" aria-hidden="true"></div><div id="recipe-key"><span>Proteínas</span><span>Carbohidratos</span><span>Grasas</span></div><div id="recipe-availability"></div><div id="recipe-list"></div>
             <label>Registro de hoy<select id="recipe-meal"><option>Desayuno</option><option>Almuerzo</option><option>Cena</option><option>Snack</option></select></label>
             <label class="consume-option"><input id="recipe-consume" type="checkbox"> Descontar ingredientes de la despensa</label>
@@ -1345,6 +1367,11 @@
     <details id="guide-options"><summary>Personalizar mi guía</summary><label>Estilo <select id="guide-tone"><option value="warm">Cercano</option><option value="short">Directo</option><option value="quest">Aventurero</option></select></label><label><input id="guide-memory" type="checkbox"> Recordar tema, tiempo y equipo en este perfil</label><small>Solo en este dispositivo. Prueba «como siempre». Al desactivar se olvidan estas preferencias. No se guarda el texto.</small></details>
   </dialog>
   <dialog id="quick-entry" class="modal travel" aria-label="Registrar"><form method="dialog"><b>Registrar</b><button aria-label="Cerrar">×</button></form>
+  <div id="quick-orbit">
+    <button id="fast-food"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 3V9Q8 14 12 9V3M8 3V21M20 21V3Q15 6 16 13H20"/></svg>Comida</button>
+    <button id="orbit-habits" aria-controls="habit-check" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>Hábitos</button>
+    <button type="button" id="quick-training"><span>Entrenar</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 9V15M5 6V18M19 6V18M22 9V15M5 12H19"/></svg><b aria-hidden="true">→</b></button>
+  </div>
   <section class="quick-water" aria-labelledby="quick-water-title">
     <div><b id="quick-water-title">Agua de hoy</b><span id="quick-total"></span></div>
     <progress id="quick-progress" aria-label="Objetivo de agua"></progress>
@@ -1357,12 +1384,11 @@
       <button type="submit">Añadir</button></form>
     </details>
   </section>
-  <details id="habit-check"><summary>Hábitos de hoy <span id="check-count"></span></summary>
+  <details id="habit-check" hidden><summary>Hábitos de hoy <span id="check-count"></span></summary>
     <div id="quick-checks"></div>
     <button type="button" id="fast-habit">Gestionar hábitos →</button>
   </details>
-  <div class="fast"><button id="fast-food">Registrar comida →</button></div>
-  <button type="button" id="quick-training"><span>Entrenamiento</span><b aria-hidden="true">→</b></button></dialog>
+</dialog>
 <dialog id="repeat-meal" class="modal" aria-labelledby="repeat-meal-title"><form id="repeat-meal-form" class="welcome-sheet">
 <h2 id="repeat-meal-title">Repetir comida</h2>
 <label>Origen<select id="repeat-meal-source"><option value="yesterday">Desde ayer</option><option value="favorites">Mis favoritas</option></select></label><label>Comida<select id="repeat-meal-type"></select></label>
@@ -1455,11 +1481,17 @@
 </dialog>
 <section id="identity-profile" aria-labelledby="identity-title" hidden>
   <div class="profile-page identity-stack">
-    <div class="card-header"><h2 id="identity-title">Mi perfil</h2><button id="close-profile" class="btn btn-ghost" aria-label="Cerrar perfil">✕</button></div>
+    <div class="card-header"><h2 id="identity-title">Mi perfil</h2><button type="button" id="jump-settings">Ajustes</button><button id="close-profile" class="btn btn-ghost" aria-label="Cerrar perfil">✕</button></div>
     <div class="passport"><div id="profile-pet" aria-hidden="true"></div><div class="portrait"><span id="profile-face"></span><b id="rank-medal"></b></div><div><strong id="profile-name"></strong>
       <p id="profile-goal"></p><small id="profile-level"></small><progress id="hero-xp" max="100" aria-label="Progreso de Lumi"></progress><small id="hero-next"></small></div></div>
     <div class="hero-stats"><span><b id="hero-days"></b>Días de misión</span><span><b id="hero-awards"></b>Insignias</span><span><b id="hero-points"></b>Puntos</span></div>
     <div id="profile-tools"><button type="button" id="profile-edit-now">Editar perfil</button><button type="button" id="profile-theme">Tema y colores</button></div>
+    <details id="week-rank">
+      <summary><span id="rank-crystal" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+        <span><strong id="week-tier"></strong><small id="week-gap"></small></span></summary>
+      <div id="week-chart"></div>
+      <small>Sumas 2 puntos por día activo y 1 por rutina. El rango se reinicia cada lunes.</small>
+    </details>
     <details class="more" id="hero-kit"><summary>Equipo y logros</summary><p id="hero-outfit"></p><ul id="hero-medals"></ul><button type="button" class="chip-btn" id="practice-open">Practicar con Lumi</button></details>
     <input id="find-setting" type="search" placeholder="Buscar en mi perfil" aria-label="Buscar en mi perfil" autocomplete="off" aria-controls="setting-results">
     <div id="setting-results" hidden></div>
@@ -1507,6 +1539,10 @@
       <label><input type="checkbox" id="identity-sound"> Sonidos</label>
       <label><input type="checkbox" id="identity-haptic"> Vibración en hitos (si está disponible)</label>
       <label><input type="checkbox" id="identity-motion"> Animaciones · según el sistema</label>
+      <div id="feedback-preview">
+        <button type="button" id="try-feedback"><span aria-hidden="true">✦</span> Probar efectos</button>
+        <small id="feedback-result" role="status"></small>
+      </div>
       <h4>Valle y recordatorios</h4>
       <label>Personalidad de Lumi<select id="pet-style"><option value="friend">Cercana</option><option value="explorer">Exploradora</option><option value="calm">Serena</option></select></label>
       <label>Luz del valle<select id="world-time"><option value="">Según la hora local</option><option value="dawn">Amanecer</option><option value="day">Día</option><option value="sunset">Atardecer</option><option value="night">Noche</option></select></label>
@@ -1538,7 +1574,7 @@
     <button id="open-updates" type="button" class="profile-row btn btn-secondary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14-3l2 2m0-5v5h-5m5 7a8 8 0 0 1-14 3l-2-2m0 5v-5h5"/></svg>Actualizaciones</button>
     <button id="profile-notify" class="profile-row btn btn-ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11a7 7 0 0 1 14 0v3l2 3H3l2-3zM10 20h4"/></svg>Permitir notificaciones</button>
     <span role="status" id="notification-result"></span>
-    <details class="more" id="versions"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5m0-9v.2"/></svg>Versión y recuperación</summary><small id="client-edition">VitaQuest QA · Astralis VI · web 133</small>
+    <details class="more" id="versions"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5m0-9v.2"/></svg>Versión y recuperación</summary><small id="client-edition">VitaQuest QA · Celestial XII · web 145</small>
       <strong id="edition-platform"></strong>
       <p id="edition-help"></p>
       <button type="button" class="chip-btn" id="edition-check" hidden>Buscar versión web</button>
@@ -1555,10 +1591,10 @@
 <dialog id="appearance-dialog" class="modal">
     <div class="modal-box">
       <div class="card-header">
-        <h3>🎨 Personalizar Estilo y Tema</h3>
-        <button id="close-appearance-dialog" class="btn btn-ghost btn-sm" type="button">✕</button>
+        <h3>Elige tu mundo</h3>
+        <button aria-label="Cerrar sin guardar" id="close-appearance-dialog" class="btn btn-ghost btn-sm" type="button">✕</button>
       </div>
-      <p class="muted">Prueba cada mundo antes de guardar los cambios.</p>
+      <p class="muted">Toca un paisaje para probarlo.</p>
       <div class="style-cards-grid" id="style-cards-grid"></div>
       <button id="use-theme" class="btn btn-primary" type="button">Usar este tema</button>
       <div class="modal-actions">
@@ -1668,6 +1704,7 @@
 <dialog id="arc-studio" aria-labelledby="arc-title">
 <form method="dialog"><h2 id="arc-title"></h2><button aria-label="Cerrar visor">×</button></form>
 <div id="arc-view"></div>
+<div id="house-views" role="group" aria-label="Vista de la casa" hidden><button type="button" data-view="home">Casa</button><button type="button" data-view="near">Cerca</button><button type="button" data-view="above">Desde arriba</button></div>
 <p id="arc-voice" role="status">Arrastra para girar</p>
 <div id="arc-games"><button type="button" data-game="">Cuidar</button><button type="button" data-game="walk">Paseo</button><button type="button" data-game="trail">Estrellas</button><button type="button" data-game="memory">Parejas</button></div>
 <div id="arc-actions"><button type="button" data-pose="feed">Dar fruta</button><button type="button" data-pose="fetch">Lanzar</button><button type="button" data-pose="joy">Mimar</button><button type="button" data-pose="wave">Saludar</button><button type="button" data-pose="sleep">Dormir</button><button type="button" data-pose="idle">Despertar</button><button type="button" data-pose="evolve">Celebrar nivel</button></div></dialog>

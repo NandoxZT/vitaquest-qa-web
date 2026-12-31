@@ -9,12 +9,12 @@
     pure:["Cumbres de cristal","#538eca","#f6fbff","#4d72ac","#fff"],
     cyber:["Ciudad orbital","#090f31","#0060bd","#101b47","#60f7ff"]
   };
-  function scenery(id){
-    const host=$("vista");
+  function scenery(id,sample){
+    const host=sample||$("vista");
     if(!host||host.dataset.world===id)return;
     host.dataset.world=id;
     const [label,top,haze,rock,light]=palettes[id]||palettes.shadow;
-    $("valley-title").textContent=label;
+    if(!sample&&Object.hasOwn(palettes,id))$("valley-title").textContent=label;
     const motifs={
       pink:'<path fill="#ffb4df" stroke="#fff0f9" d="M20 21Q-1-5 4 17Q5 23 14 23Q6 37 20 26Q35 37 26 23Q43 21 35 7Q28 6 20 21Z"/><path stroke="#752958" d="M20 18v10m0-10-4-5m4 5 4-5"/>',
       zen:'<path fill="#c1ecab" d="M3 25Q19 23 35 7Q34 30 3 25Z"/><path stroke="#467263" fill="none" d="M2 28Q21 24 31 12"/>',
@@ -23,7 +23,7 @@
       cyber:'<g stroke="#96ffff" fill="none" stroke-width="2"><ellipse cx="20" cy="21" rx="18" ry="5"/><path d="M7 21L14 13H26L33 21"/><circle cx="20" cy="21" r="2"/></g>',
       shadow:'<path fill="#fbeb9a" d="M20 4l4 13 9 3-9 4-4 12-4-12-9-4 9-3Z"/><circle cx="20" cy="20" r="17" fill="#fffbbb" opacity=".16"/>'
     };
-    $("world-sign").innerHTML='<svg viewBox="0 0 40 40">'+(motifs[id]||motifs.shadow)+'</svg>';
+    if(!sample)$("world-sign").innerHTML='<svg viewBox="0 0 40 40">'+(motifs[id]||motifs.shadow)+'</svg>';
     const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join("");
     const ridge='<path d="M0 62L33 38 56 51 112 19 152 51 176 36 221 64 250 35 278 47 330 22 400 59V145H0Z" fill="'+rock+'" opacity=".6"/>';
     const snow='<path fill="#fff" opacity=".79" d="M74 41l38-22 31 25-27-12-4 5-9-6zm205 6 51-25 37 19-33-9-7 5-8-4z"/>';
@@ -456,5 +456,5 @@
       if(target==="travel")$("find-place").focus();
     });
   }
-  global.Lumina={orbit,avatar,bind,profile,illustrate,category};
+  global.Lumina={scenery,orbit,avatar,bind,profile,illustrate,category};
 })(window);

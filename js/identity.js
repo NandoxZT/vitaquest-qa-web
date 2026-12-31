@@ -26,9 +26,12 @@
     const id = preview || selected(s);
     const [title,bg,card,elev,text,muted,accent,alt,edge]=themes[id];
     const root=document.documentElement;
-    root.dataset.skin=id;
-    root.dataset.theme=light(id)?"light":"dark";
-    root.dataset.motion=s.reduceMotion?"reduced":"system";
+    // Reassigning the same data attributes wakes the landscape and WebGL observers.
+    const mode=s.reduceMotion?"reduced":"system";
+    if(root.dataset.motion!==mode)root.dataset.motion=mode;
+    const theme=light(id)?"light":"dark";
+    if(root.dataset.skin!==id)root.dataset.skin=id;
+    if(root.dataset.theme!==theme)root.dataset.theme=theme;
     root.style.colorScheme=root.dataset.theme;
     const tokens={bg,card,"bg-elev":elev,text,muted,"card-border":edge,line:edge,
       primary:accent,"primary-hover":accent,cyan:alt,blue:alt,purple:accent,
@@ -168,12 +171,38 @@
       }else target.focus({preventScroll:true});
       target.scrollIntoView({block:"center"});
     }
+    $("jump-settings").onclick=()=>{
+      search.focus({preventScroll:true});
+      search.scrollIntoView({block:"start"});
+    };
+    function weeklyCard(state){
+      const {rank,score,summary}=window.VitaStore.getWeeklyRank(state);
+      $("rank-crystal").style.setProperty("--gem",rank.color);
+      $("week-tier").textContent="Rango semanal · "+rank.name;
+      const left=rank.next?.min-score;
+      $("week-gap").textContent=rank.next?left+(left===1?" punto":" puntos")+" para "+rank.next.name:score+" puntos · Rango máximo";
+      const chart=$("week-chart");
+      chart.replaceChildren();
+      for(const [label,value] of [["Días activos",summary.activeDays],["Días con hábitos",summary.habitDays],["Días con ≥80 % de agua",summary.waterDays]]){
+        const row=document.createElement("div");
+        const count=document.createElement("b");
+        count.textContent=value+" / 7";
+        row.append(label,count);
+        const bar=document.createElement("span");
+        bar.style.setProperty("--fill",Math.min(100,value*100/7)+"%");
+        row.append(bar);
+        chart.append(row);
+      }
+      const total=document.createElement("strong");
+      total.textContent=summary.workouts+(summary.workouts===1?" rutina":" rutinas")+" · "+score+" puntos esta semana";
+      chart.append(total);
+    }
     $("profile-edit-now").onclick=()=>jump($("edit-personal"));
     search.oninput=()=>{
       const term=normalize(search.value);
       matches.replaceChildren();matches.hidden=!term;
       if(!term)return;
-      const choices=profile.querySelectorAll("#hero-kit,#profile-theme,#astralis-history,#astralis-week,#astralis-focus,#atlas-gallery,.profile-list>details,.profile-list>button,#sync-card,.profile-list>label");
+      const choices=profile.querySelectorAll("#week-rank,#hero-kit,#profile-theme,#astralis-history,#astralis-week,#astralis-focus,#atlas-gallery,.profile-list>details,.profile-list>button,#sync-card,.profile-list>label");
       for(const item of choices){
         if(item.hidden||getComputedStyle(item).display==="none")continue;
         const title=item.id==="sync-card"?"Sincronización":(item.querySelector("summary")||item).textContent.trim();
@@ -212,7 +241,17 @@
       if(e.key==="Enter")matches.querySelector("button")?.click();
       if(e.key==="Escape"&&search.value){e.stopPropagation();resetSearch()}
     };
+    $("try-feedback").onclick=()=>{
+      $("feedback-result").textContent=window.VitaAudio.milestone({
+        soundEnabled:$("identity-sound").checked,haptic:$("identity-haptic").checked,
+        reduceMotion:!$("identity-motion").checked
+      },$("try-feedback").firstElementChild);
+    };
+    for(const key of ["sound","motion","haptic"]){
+      $("identity-"+key).addEventListener("change",()=>{$("feedback-result").textContent=""});
+    }
     $("open-profile").onclick=()=>{
+      $("feedback-result").textContent="";
       resetSearch();
       const s=read(), p=s.personalProfile||{}, user=window.VitaCloud.getUser();
       $("profile-access").hidden=!!user || !!document.documentElement.dataset.localPilot;
@@ -250,13 +289,15 @@
       $("hero-outfit").textContent=s.companion.name+" · "+(outfit&&outfit.id!=="none"?outfit.label:"Sin accesorio");
       $("hero-medals").replaceChildren(...journey.awards.map(a=>{
         const li=document.createElement("li");
-        li.textContent=(a.earned?"✦ ":"◇ ")+a.title+(a.earned?"":" · "+a.days+" d de misión");
+        li.dataset.earned=String(a.earned);
+        li.textContent=a.title+(a.earned?"":" · "+a.days+" d de misión");
         return li;
       }));
       $("hero-xp").value=stage.progressPct;
       $("hero-next").textContent=s.companion.xp+" XP · "+(stage.next?stage.missingXp+" para "+stage.next.name:"Nivel máximo");
       Lumina.profile(s);
       Lumina.avatar();
+      weeklyCard(s);
       $("hero-days").textContent=journey.days;
       $("hero-awards").textContent=journey.awards.filter(a=>a.earned).length+" / "+journey.awards.length;
       $("hero-points").textContent=s.pointsBank;

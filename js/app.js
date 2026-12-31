@@ -309,12 +309,8 @@
 
   // ---------------- WATER & REMINDERS ----------------
   function celebrateGoal(index){
-    if(state.reduceMotion||document.documentElement.dataset.motion==="reduced"||
-       document.documentElement.classList.contains("still-world")||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
     const target=$("quick-entry").open?$("check-count"):$("ring-"+index);
-    if(target.getClientRects().length)target.animate?.([
-      {transform:"scale(1)"},{transform:"scale(1.18)",filter:"drop-shadow(0 0 10px var(--primary))"},{transform:"scale(1)"}
-    ],{duration:650,easing:"ease-out"});
+    window.VitaAudio.milestone(state,target);
   }
 
   function addWater(ml) {
@@ -335,13 +331,16 @@
       earnPoints(5, "Hidratación");
       msg = `+${amount} ml de agua (+5 pts)`;
     }
-    showToast(`💧 ${msg}`);
+
 
     state.companion.lastMessage = "¡Bien hecho! Mantenerte hidratado me llena de vitalidad.";
     hideWaterAlert();
     resetWaterCountdown();
     const saved=persistAndRender();
-    if(reached&&saved)celebrateGoal(0);
+    if(saved){
+      showToast(reached?"✦ Meta de agua cumplida · +"+amount+" ml":"💧 "+msg);
+      if(reached)celebrateGoal(0);
+    }
     return saved;
   }
 
@@ -611,6 +610,7 @@
         end.dataset.stamp=stamp;
         end.textContent=vm.ready?"Sigue a tu ritmo":vm.restEndsAt?"Fin a las "+new Date(vm.restEndsAt).toLocaleTimeString("es",{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"Ajustar desde ahora";
       }
+      $("rest-left").style.setProperty("--remaining",100*vm.remainingSec/vm.stepTotalSec+"%");
       const left=vm.ready?"Listo":formatMMSS(vm.remainingSec);
       if($("rest-left").textContent!==left)$("rest-left").textContent=left;
     }
@@ -649,7 +649,7 @@
     const training=$("quick-training");
     if(live.hidden && training.dataset.active==="true"){
       training.dataset.active="false";
-      training.firstElementChild.textContent="Entrenamiento";
+      training.firstElementChild.textContent="Entrenar";
       training.lastElementChild.textContent="→";
       training.removeAttribute("aria-label");
     }else if(!live.hidden){
@@ -1081,7 +1081,7 @@
     const total = state.habits.length;
     const doneCount = state.habits.filter((h) => h.done).length;
 
-    $("check-count").textContent=doneCount+" / "+total;
+    $("check-count").textContent=total&&doneCount===total?"✓ "+total+" de "+total:doneCount+" / "+total;
     const checks=$("quick-checks");
     const focused=document.activeElement;
     const rows=state.habits.map(h=>{
@@ -1095,6 +1095,7 @@
     });
     const activeIndex=Array.from(checks.querySelectorAll("input")).indexOf(focused);
     checks.replaceChildren(...rows.map(row=>row.label));
+    if(!rows.length)checks.textContent="Crea tu primer hábito para marcarlo aquí.";
     if(activeIndex>=0)rows[activeIndex]?.input.focus({preventScroll:true});
     $("dash-habits-done").textContent = doneCount;
     $("dash-habits-total").textContent = total;
@@ -1195,9 +1196,14 @@
     $("macro-carbs-val").textContent = `${Math.round(totals.carbs)}g / ${carbsTarget}g`;
     $("macro-fat-val").textContent = `${Math.round(totals.fat)}g / ${fatTarget}g`;
 
-    $("macro-prot-bar").style.width = `${Math.min(100, (totals.prot / protTarget) * 100)}%`;
-    $("macro-carbs-bar").style.width = `${Math.min(100, (totals.carbs / carbsTarget) * 100)}%`;
-    $("macro-fat-bar").style.width = `${Math.min(100, (totals.fat / fatTarget) * 100)}%`;
+    for(const [key,target] of Object.entries({prot:protTarget,carbs:carbsTarget,fat:fatTarget})){
+      const percent=target>0?Math.max(0,100*totals[key]/target):0;
+      const fill=Math.min(100,percent)+"%";
+      $("macro-"+key+"-bar").style.width=fill;
+      const dial=$("realm-"+key);
+      dial.style.setProperty("--fill",fill);
+      dial.textContent=Math.round(percent)+"%";
+    }
 
     renderFoodCatalog();
     renderFoodLogs();
@@ -1299,6 +1305,9 @@
       info.className = "food-catalog-info";
       info.innerHTML = `<strong>${escapeHtml(food.name)}</strong><span>${escapeHtml(food.portion)} · ${food.kcal} kcal (P:${food.prot}g C:${food.carbs}g G:${food.fat}g)</span>`;
 
+      const icon=document.createElement("i");
+      icon.setAttribute("aria-hidden","true");icon.textContent=foodSymbol(food.name);
+      info.querySelector("strong").prepend(icon);
       const actions = document.createElement("div");
       actions.className = "food-qty-actions";
 
@@ -2860,6 +2869,39 @@
     };
   }
 
+  function foodSymbol(name){
+    const groups=[[/avena|trigo|cereal|harina/i,"🌾"],[/arroz/i,"🍚"],[/huevo/i,"🥚"],[/lenteja|fr[ée]jol|menestra|garbanzo/i,"🫘"],[/pollo/i,"🍗"],[/leche|yogur/i,"🥛"],[/plátano|banan/i,"🍌"],[/queso/i,"🧀"],[/tomate/i,"🍅"],[/papa|patata/i,"🥔"],[/pescado|atún/i,"🐟"],[/pan /i,"🍞"],[/manzana/i,"🍎"],[/aguacate/i,"🥑"]];
+    return groups.find(([pattern])=>pattern.test(name))?.[1]||"🍽️";
+  }
+  function plateView(host,items,serves=1){
+    host.replaceChildren();
+    const valid=items.filter(x=>Number.isFinite(x.grams)&&x.grams>0);
+    const sum=valid.reduce((n,x)=>n+x.grams,0);
+    host.hidden=!sum||!Number.isFinite(sum)||!Number.isInteger(serves)||serves<1||serves>30;
+    if(host.hidden)return;
+    const dish=document.createElement("div"),key=document.createElement("div");
+    host.className="dish-view";
+    const grams=n=>Number((n/serves).toFixed(1))+" g";
+    const slices=valid.length>4?[...valid.slice(0,3),{name:"Otros",grams:valid.slice(3).reduce((n,x)=>n+x.grams,0)}]:valid;
+    let offset=0;
+    const colors=["#ffcd78","#86d6bd","#ff948a","#ad9aff"];
+    const stops=slices.map((x,i)=>{
+      const row=document.createElement("div");
+      row.style.setProperty("--slice",colors[i]);
+      row.textContent=x.name+" · "+grams(x.grams);
+      key.append(row);
+      const start=offset;
+      offset+=100*x.grams/sum;
+      return colors[i]+" "+start+"% "+offset+"%";
+    });
+    dish.style.background="conic-gradient("+stops.join(",")+")";
+    const weight=document.createElement("b");
+    weight.textContent=grams(sum);dish.append(weight);
+    const title=document.createElement("strong");
+    title.textContent=host.id==="plate-visual"?"Peso del plato":"Por porción";
+    key.prepend(title);
+    host.append(dish,key);
+  }
   function kitchen(){
     const $=id=>document.getElementById("recipe-"+id);
     const draft=[];
@@ -2881,7 +2923,18 @@
       }
       parent.append(row);
     };
+    function previewDraft(){
+      const serves=$("serves").valueAsNumber;
+      plateView($("preview"),draft,serves);
+      if($("preview").hidden)return;
+      const info=document.createElement("strong");
+      const nutrients=VitaInsights.serving({items:draft,serves});
+      info.textContent="≈ "+Math.round(nutrients.kcal)+" kcal · "+nutrients.prot.toFixed(1)+" g de proteína";
+      $("preview").append(info);
+    }
+    document.getElementById("recipe-serves").addEventListener("input",previewDraft);
     function draftView(){
+      previewDraft();
       $("draft").replaceChildren();
       draft.forEach((x,i)=>line($("draft"),x.name+" · "+x.grams+" g",()=>{draft.splice(i,1);draftView()}));
       $("error").textContent="";
@@ -3057,6 +3110,25 @@
       const available=stock.filter(x=>x.qtyG>0&&(!x.expiry||x.expiry>=today));
       pick($("stock"),available.map(x=>new Option(x.name+" · "+x.qtyG+" g"+(x.expiry?" · "+x.expiry:""),x.id)));
       $("add").disabled=!available.length;
+      const gallery=$("gallery");
+      gallery.hidden=!available.length;
+      gallery.replaceChildren();
+      function markLot(){
+        for(const tile of gallery.children)tile.setAttribute("aria-pressed",String(tile.dataset.lot===$("stock").value));
+      }
+      $("stock").onchange=markLot;
+      for(const item of available.slice(0,8)){
+        const tile=document.createElement("button");
+        tile.type="button";tile.dataset.lot=item.id;
+        const icon=document.createElement("span");
+        icon.setAttribute("aria-hidden","true");icon.textContent=foodSymbol(item.name);
+        const amount=document.createElement("small");
+        amount.textContent=item.qtyG+" g"+(item.expiry?" · "+item.expiry.slice(5):"");
+        tile.append(icon,item.name,amount);
+        tile.onclick=()=>{$("stock").value=item.id;markLot();$("grams").focus()};
+        gallery.append(tile);
+      }
+      markLot();
       pick($("date"),days.map(day=>new Option(new Date(day+"T12:00").toLocaleDateString("es-EC",{weekday:"short",day:"numeric"}),day)));
       pick($("pick"),recipes().map(x=>new Option(x.name,x.id)));
       const r=selected();
@@ -3076,6 +3148,7 @@
         if(sum)Array.from($("key").children).forEach((el,i)=>{
           el.textContent=["Proteínas","Carbohidratos","Grasas"][i]+" "+Math.round(100*energy[i]/sum)+"%";
         });
+        plateView($("visual"),r.items,r.serves);
         $("macros").textContent=Math.round(v.kcal)+" kcal · P "+v.prot.toFixed(1)+" g · C "+v.carbs.toFixed(1)+" g · G "+v.fat.toFixed(1)+" g";
         $("list").replaceChildren();
         for(const x of r.items)line($("list"),x.name+" · "+(x.grams/r.serves).toFixed(1)+" g");
@@ -3320,6 +3393,7 @@
   }
   function refreshPlate() {
     const plate = readPlate();
+    plateView($("plate-visual"),plate.grams.map((grams,i)=>({grams,name:["Arroz","Menestra","Huevo"][i]})));
     $("plate-total").textContent = "≈ " + Math.round(plate.kcal) + " kcal · " + Math.round(plate.prot) + " g de proteína";
   }
   function renderPresets() {
@@ -3804,8 +3878,40 @@
       companion:["M54 77 C59 91 70 88 77 106","Torre"]
     };
     const book=$("route-book"),choice=$("route-interest");
+    const viewport=$("realm-viewport"),terrain=$("realm-map");
+    const stops=[...terrain.querySelectorAll("[data-stop]")];
+    let scale=100;
+    function centerStop(){
+      const stop=stops.find(b=>b.dataset.stop===choice.value);
+      if(!book.open||!stop)return;
+      viewport.scrollTo({left:stop.offsetLeft-viewport.clientWidth/2,top:stop.offsetTop-viewport.clientHeight/2,behavior:"instant"});
+    }
+    function setScale(value){
+      scale=Math.max(100,Math.min(200,value));
+      terrain.style.width=terrain.style.height=scale+"%";
+      $("realm-minus").disabled=scale===100;
+      $("realm-plus").disabled=scale===200;
+      $("realm-scale").textContent=scale+"%";
+      centerStop();
+    }
+    $("realm-plus").onclick=()=>setScale(scale+50);
+    $("realm-minus").onclick=()=>setScale(scale-50);
+    $("realm-scale").onclick=()=>setScale(100);
+    for(const b of stops)b.onclick=()=>{
+      choice.value=b.dataset.stop;
+      choice.onchange();
+    };
+    $("realm-nest").onclick=()=>{book.close();$("ce-home").click()};
+    $("realm-go").onclick=()=>{
+      const dest=choice.value;
+      book.close();clearWay();
+      valley.querySelector('[data-place="'+dest+'"]').click();
+    };
     choice.onchange=()=>{
       const [,name,...steps]=trails[choice.value];
+      for(const b of stops)b.setAttribute("aria-pressed",String(b.dataset.stop===choice.value));
+      for(const id of ["realm-road","realm-sparks"])$(id).setAttribute("d",paths[choice.value][0]);
+      centerStop();
       book.dataset.trail=choice.value;
       $("route-name").textContent=name;
       $("route-guide").replaceChildren(...steps.map(line=>{
@@ -3814,7 +3920,10 @@
     };
     $("routes").onclick=()=>{
       trailPicker(choice,state.personalProfile?.goal);
-      choice.onchange();book.showModal();
+      if(paths[valley.dataset.way])choice.value=valley.dataset.way;
+      $("realm-nest").querySelector("img").src="icons/lumi-"+encodeURIComponent(state.companion.species||"sprout")+".webp";
+      $("realm-tips").open=false;
+      choice.onchange();book.showModal();setScale(100);book.scrollTop=0;
     };
     $("trace-route").onclick=()=>{
       book.close();showWay(choice.value,null);
@@ -4202,14 +4311,36 @@
 
     $("go-map").onclick=()=>switchTab("dashboard");
     $("sip-undo").onclick=undoLastWater;
+    const habits=$("habit-check"),orbitHabits=$("orbit-habits");
+    function quickPanel(showHabits){
+      habits.hidden=!showHabits;
+      habits.open=showHabits;
+      quick.querySelector(".quick-water").hidden=showHabits;
+      orbitHabits.setAttribute("aria-expanded",String(showHabits));
+      orbitHabits.lastChild.textContent=showHabits?"Agua":"Hábitos";
+    }
+    orbitHabits.onclick=()=>quickPanel(habits.hidden);
+    habits.ontoggle=()=>{if(!habits.open&&!habits.hidden){quickPanel(false);orbitHabits.focus()}};
+    const grip=quick.querySelector("form");
+    let swipe;
+    grip.onpointerdown=e=>{
+      if(e.target.closest("button")||!e.isPrimary)return;
+      swipe=[e.clientX,e.clientY];
+      grip.setPointerCapture(e.pointerId);
+    };
+    grip.onpointerup=e=>{
+      if(swipe&&e.isPrimary&&e.clientY-swipe[1]>Math.max(60,Math.abs(e.clientX-swipe[0])))quick.close();
+      swipe=null;
+    };
+    grip.onpointercancel=grip.onlostpointercapture=()=>{swipe=null};
     $("log-now").onclick=()=>{
       const day=state.lastActiveDate;
       handleDailyRollover(state);
       if(day!==state.lastActiveDate)persistAndRender();
-      $("habit-check").open=false;
+      quickPanel(false);
       $("quick-custom").open=false;
       $("quick-ml").reset();
-      quick.showModal();
+      quick.showModal();quick.scrollTop=0;
     };
     $("quick-ml").onsubmit=event=>{
       event.preventDefault();
@@ -4224,7 +4355,7 @@
     };
     for(const dialog of [atlas,quick]){
       dialog.addEventListener("click",event=>{
-        if(!event.target.closest(".pin,#atlas-related,#reset-search,#pin-order,#recent-places,#walk-hide")&&event.target.closest("button[type=button],button:not([type])")&&!event.target.closest("form"))dialog.close();
+        if(!event.target.closest(".pin,#orbit-habits,#atlas-related,#reset-search,#pin-order,#recent-places,#walk-hide")&&event.target.closest("button[type=button],button:not([type])")&&!event.target.closest("form"))dialog.close();
       },true);
     }
     document.querySelectorAll("[data-place]").forEach(point=>{
@@ -4528,13 +4659,9 @@
         const now=window.VitaCompanion.ascension(state.companion);
         const earned=now.awards.find((x,i)=>x.earned&&!previous.awards[i].earned);
         if(earned)recordPetEvent("award",earned.title,"Cosmético desbloqueado");
-        persistAndRender();
+        if(!persistAndRender())return;
         showToast(earned?"✦ Desbloqueaste "+earned.title:`Mision completada: +${res.rewardXp} XP, +${res.rewardPoints} pts`);
-        if(earned||now.rank!==previous.rank){
-          if(!state.reduceMotion&&!matchMedia("(prefers-reduced-motion: reduce)").matches)
-            $("asc-trophy").animate?.([{transform:"scale(.97)"},{transform:"scale(1.02)"},{transform:"scale(1)"}],{duration:480});
-          if(state.haptic===true)navigator.vibrate?.(30);
-        }
+        window.VitaAudio.milestone(state,$("asc-trophy"));
       } else if (res && res.reason === "claimed") {
         showToast("Esa mision ya fue reclamada.");
       }
@@ -5329,6 +5456,11 @@
         if(color)sample.style.setProperty("--sample",color);
         if(s.id==="preference-landscape"||s.id==="world-time")sample.className="choice-land";
         sample.textContent=option.selected?"✓":color?"":"◇";
+        if(s.id==="preference-cover"||s.id==="preference-world"){
+          sample.className="realm-sample";
+          if(s.id==="preference-cover")sample.dataset.cover=option.value;
+          else sample.dataset.palette=option.value;
+        }
         if(s.previewOption){sample.className="choice-portrait";sample.innerHTML=s.previewOption(option.index)}
         b.append(sample,option.parentElement.tagName==="OPTGROUP"?option.parentElement.label+" · "+option.label:option.label);
         b.onclick=()=>{

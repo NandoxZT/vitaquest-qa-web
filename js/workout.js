@@ -32,6 +32,31 @@
   }
 
   const VitaAudio = {
+    milestone({soundEnabled,haptic,reduceMotion},target) {
+      if(document.hidden)return "";
+      const result=[];
+      if(soundEnabled){
+        try{
+          if(ensureAudioContext()){
+            playTone(740,.14,"sine",.065,0);
+            playTone(988,.23,"sine",.06,.09);
+            result.push("Sonido");
+          }else result.push("Audio no disponible");
+        }catch{result.push("Audio no disponible")}
+      }
+      if(haptic===true){
+        let accepted=false;
+        try{accepted=global.navigator.vibrate?.(25)}catch{}
+        result.push(accepted?"Vibración":"Vibración no disponible");
+      }
+      const root=document.documentElement;
+      if(!reduceMotion&&!root.classList.contains("still-world")&&root.dataset.quality!=="eco"&&
+         !global.matchMedia("(prefers-reduced-motion: reduce)").matches&&target?.getClientRects().length&&target.animate){
+        target.animate([{scale:"1"},{scale:"1.12",filter:"drop-shadow(0 0 8px var(--primary))"},{scale:"1"}],{duration:480,easing:"ease-out"});
+        result.push("Animación");
+      }
+      return result.join(" · ")||"Solo aviso visual";
+    },
     tick(enabled) {
       if (!enabled) return;
       playTone(660, 0.09, "sine", 0.1, 0);
@@ -149,14 +174,16 @@
     }
 
     // In sets, elapsedSec is the timeline cursor. Only explicit actions move it.
-    let phaseSec=0, notified=false;
+    let phaseSec=0, notified=false, ringSeconds=null;
     const gym=()=>selectedRoutine?.format==="sets";
     const drift=()=>status==="running" && anchorAt ? Math.max(0,(Date.now()-anchorAt)/1000):0;
     function adjustRest(delta,replace=false){
       const p=positionAt(elapsedSec);
       if(!gym() || status!=="running" || timeline[p.stepIndex]?.type!=="rest" || !Number.isFinite(delta))return;
       const left=Math.max(0,p.remainingSec-phaseSec-drift());
-      phaseSec=p.remainingSec-Math.max(0,Math.min(600,replace?delta:left+delta));
+      const adjusted=Math.max(0,Math.min(600,replace?delta:left+delta));
+      ringSeconds=Math.ceil(adjusted);
+      phaseSec=p.remainingSec-adjusted;
       anchorAt=Date.now();
       emitRender();
       announceSessionChange();
@@ -214,7 +241,7 @@
       selectedRoutine = routine;
       timeline = buildTimeline(routine);
       duration=timeline.reduce((total,step)=>total+step.seconds,0);
-      entries={}; phaseSec=0; notified=false; elapsedSec = 0;
+      entries={}; phaseSec=0; ringSeconds=null; notified=false; elapsedSec = 0;
       anchorAt = null;
       status = "idle";
       sessionId = null;
@@ -236,6 +263,7 @@
       const { stepIndex, stepTotalSec } = position;
       const recovery=gym() && timeline[stepIndex]?.type==="rest";
       const remainingSec=recovery?Math.ceil(Math.max(0,position.remainingSec-phaseSec-drift())):position.remainingSec;
+      if(recovery && ringSeconds===null)ringSeconds=Math.ceil(Math.max(0,position.remainingSec-phaseSec));
       const ready=recovery && remainingSec===0;
       if(ready && !notified && status==="running"){
         VitaAudio.go(callbacks.isSoundEnabled());
@@ -270,7 +298,7 @@
         restRir:gym()&&current?.type==="rest"?entries[current.exerciseIndex+"-"+current.setNumber]?.rir:null,
         nextWork,
         remainingSec,
-        ready, stepTotalSec:Math.max(remainingSec,stepTotalSec),
+        ready, stepTotalSec:recovery?Math.max(1,remainingSec,ringSeconds):stepTotalSec,
         totalRemainingSec: Math.max(0, totalSec - elapsed),
         status,
         elapsedSec: elapsed,
@@ -299,7 +327,7 @@
     function start() {
       if (!selectedRoutine || timeline.length === 0) return;
       if (status === "done") {
-        entries={}; phaseSec=0; notified=false; elapsedSec = 0;
+        entries={}; phaseSec=0; ringSeconds=null; notified=false; elapsedSec = 0;
         sessionId = null;
       }
       if (status === "running") return;
@@ -340,7 +368,7 @@
       const position = positionAt(currentElapsed());
       const endOfStep = timeline.slice(0, position.stepIndex + 1).reduce((sum, step) => sum + step.seconds, 0);
       if(gym() && status!=="running")return;
-      phaseSec=0;
+      phaseSec=0; ringSeconds=null;
       const step=timeline[position.stepIndex];
       if(gym()&&isLeader()&&step?.type==="work"&&entry?.reps>0){
         entries[step.exerciseIndex+"-"+step.setNumber]=entry;
@@ -355,7 +383,7 @@
     function reset() {
       if (!selectedRoutine) return;
       stopInterval();
-      entries={}; phaseSec=0; notified=false; elapsedSec = 0;
+      entries={}; phaseSec=0; ringSeconds=null; notified=false; elapsedSec = 0;
       anchorAt = null;
       status = "idle";
       sessionId = null;
@@ -376,7 +404,7 @@
         ? sessionId===remote.sessionId && leaderId===remote.leaderId && status===remote.status && anchorAt===remote.anchorAt && elapsedSec===incomingElapsed && phaseSec===phase
         : currentKey===nextKey))return;
       entries={...remote.entries};
-      phaseSec=phase;
+      phaseSec=phase;ringSeconds=null;
       stopInterval();
       selectedRoutine = routine;
       timeline = buildTimeline(routine);

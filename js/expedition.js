@@ -465,6 +465,19 @@
       else clear();
     };
   }
+  function loadRecord(name,sessions){
+    let best=null;
+    for(const session of global.VitaInsights.completed(sessions||[])){
+      for(const log of session.exerciseLogs||[]){
+        if(!log.exerciseName||normalize(log.exerciseName)!==normalize(name)||global.VitaInsights.timed(log.targetReps))continue;
+        for(const set of log.sets||[]){
+          if(!global.VitaInsights.loaded(set))continue;
+          if(!best||set.loadKg>best.loadKg||(set.loadKg===best.loadKg&&set.reps>best.reps))best=set;
+        }
+      }
+    }
+    return best&&{loadKg:best.loadKg,reps:best.reps};
+  }
   function personalBests(session,sessions){
     const loads=s=>{
       const best=new Map();
@@ -888,8 +901,7 @@
       });
     });
     // Miniaturas del horizonte. Solo se usan formas y colores internos.
-    function horizon(){
-      const skin=document.documentElement.dataset.skin;
+    function horizon(skin=document.documentElement.dataset.skin,sample){
       const palette={
         cherry:["#e698b7","#ffeabd","#c5658b","#ffb9cf"],
         sakura:["#2d275b","#f399bc","#502a60","#e888ae"],
@@ -900,7 +912,7 @@
         gold:["#1b1e35","#e69d43","#403042","#ffdb84"],
         tokyo:["#241544","#e858a9","#271955","#7cf3fe"]
       };
-      const host=by("arc-horizon");
+      const host=sample||by("arc-horizon");
       if(!Object.hasOwn(palette,skin)){host.replaceChildren();return}
       const [sky,dawn,shade,accent]=palette[skin];
       const repeat=(count,paint)=>Array.from({length:count},(_,i)=>paint(i)).join("");
@@ -936,8 +948,39 @@
         <path d="M0 98L48 67 89 91 163 76 218 98 283 59 360 91V180H0Z" fill="${shade}" opacity=".42"/>
         ${scene}</svg>`;
     }
-    horizon();
-    new MutationObserver(horizon).observe(document.documentElement,{attributes:true,attributeFilter:["data-skin","data-season","data-landscape","data-quality"]});
+    const worlds={
+      cherry:"Villa de los lazos",sakura:"Cerezos de medianoche",stellar:"Órbita violeta",forest:"Arboleda esmeralda",
+      gold:"Torres de ámbar",ocean:"Bahía de las velas",cottage:"Aldea de otoño",tokyo:"Distrito de neón"
+    };
+    const scenes=new Map();
+    function panorama(id){
+      if(!scenes.has(id)){
+        const div=document.createElement("div");
+        if(Object.hasOwn(worlds,id))horizon(id,div);
+        else global.Lumina.scenery(id,div);
+        const svg=div.firstElementChild;
+        svg.setAttribute("xmlns","http://www.w3.org/2000/svg");
+        scenes.set(id,'url("data:image/svg+xml,'+encodeURIComponent(svg.outerHTML)+'")');
+      }
+      return scenes.get(id);
+    }
+    let paintedSkin;
+    function paintSky(){
+      const root=document.documentElement,id=root.dataset.skin||"shadow";
+      if(id===paintedSkin)return;
+      paintedSkin=id;
+      horizon(id);
+      root.style.setProperty("--realm-sky",panorama(id));
+      if(Object.hasOwn(worlds,id))by("valley-title").textContent=worlds[id];
+    }
+    function samples(){
+      for(const card of by("style-cards-grid").children){
+        card.style.setProperty("--realm-sky",panorama(card.dataset.id));
+      }
+    }
+    paintSky();
+    new MutationObserver(()=>{if(by("appearance-dialog").open)samples()}).observe(by("appearance-dialog"),{attributes:true,attributeFilter:["open"]});
+    new MutationObserver(paintSky).observe(document.documentElement,{attributes:true,attributeFilter:["data-skin"]});
     let mapPet,mapKey,frame,disposeValley,valleyKey;
     function landscape(){
       const {quality,season,landscape}=document.documentElement.dataset;
@@ -991,7 +1034,7 @@
       }catch{failed()}
     }
     updateMap=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(paintMap)};
-    el("stage").addEventListener("click",()=>mapPet?.act("joy"));
+
     function positionPet(){
       const arena=by("main-companion-svg");
       const source=by("arc-pet");
@@ -1156,6 +1199,15 @@
     studio.onclose=()=>{if(!studio.open)closeStudio()};
     const zoom=document.createElement("input");zoom.type="range";zoom.min=80;zoom.max=135;zoom.step=5;zoom.value=100;
     zoom.setAttribute("aria-label","Zoom de la vista 3D");zoom.oninput=()=>viewer?.zoom(+zoom.value/100);
+    const views=by("house-views");
+    function selectView(key){
+      for(const b of views.children)b.setAttribute("aria-pressed",String(b.dataset.view===key));
+      zoom.value=100;
+    }
+    for(const b of views.children)b.onclick=()=>{
+      selectView(b.dataset.view);
+      viewer?.frameRoom(b.dataset.view);
+    };
     by("arc-voice").before(zoom);
     const camera=document.createElement("button");
     camera.type="button";camera.className="chip-btn";camera.textContent="Ver sobre la cámara";
@@ -1221,7 +1273,7 @@
         by("arc-voice").textContent="Arrastra para girar";
         by("arc-view").replaceChildren(canvas);
         games.hidden=house;
-        zoom.value=100;spatial.hidden=true;
+        views.hidden=!house;selectView("home");spatial.hidden=true;
         if(!house&&navigator.xr)navigator.xr.isSessionSupported("immersive-ar").then(ok=>{
           if(canvas.isConnected)spatial.hidden=!ok;
         }).catch(()=>{});
@@ -1248,10 +1300,16 @@
     };
     el("home").onclick=()=>open(true);
     el("book").onclick=()=>open(false);
-    el("stage").onclick=()=>{
+    el("stage").onclick=event=>{
       const c=read().companion;
+      const rect=el("stage").getBoundingClientRect();
+      const x=event.detail?(event.clientX-rect.left)/rect.width:.5;
+      const y=event.detail?(event.clientY-rect.top)/rect.height:.6;
+      const pose=x<.27||x>.73?"wave":y<.4?"cuddle":"joy";
+      mapPet?.act(pose);
       const greeting={bunny:"¿Saltamos hasta la luna?",panda:"Tengo una merienda para dos.",kitten:"Miau… ¿una caricia?",wolf:"¿Exploramos la montaña?",sakura:"Hoy llueven pétalos.",fox:"Encontré un rincón tranquilo entre los árboles.",dragon:"Hoy guardo el fuego para iluminar tu camino.",axolotl:"Hagamos una pausa junto al agua.",sprout:"Cada brote crece a su ritmo."};
-      el("talk").textContent=c.name+" · "+(greeting[c.species]||greeting.sprout);
+      const reply=pose==="cuddle"?"¡Me encantan esas caricias!":pose==="wave"?"¡Hola! Te veo desde aquí.":greeting[c.species]||greeting.sprout;
+      el("talk").textContent=c.name+" · "+reply;
       if(document.documentElement.dataset.motion!=="reduced"&&!global.matchMedia("(prefers-reduced-motion: reduce)").matches)
         el("pet").animate?.([{transform:"translateY(0)"},{transform:"translateY(-10px) rotate(-4deg)"},{transform:"translateY(0)"}],{duration:420});
     };
@@ -1517,7 +1575,7 @@
       id(key).onclick=()=>{if(next)showGuide(next,sequence)};
     }
     id("tech-name").textContent=ex.name;
-    global.vqAtlas?.technique(entry,guides.indexOf(entry));
+    global.vqAtlas?.technique(entry,guides.indexOf(entry),ex.name);
     id("tech-tip").textContent=entry[3];
     const errors=[
       "rebotar los codos contra el suelo","arquear la zona lumbar al empujar","impulsar el peso con el tronco",
@@ -1538,7 +1596,7 @@
     if(!id("tech").open)id("tech").showModal();
     id("tech").scrollTop=0;
   }
-  global.Expedition={chosenForm,skyFor,adventure,personalBests,parsePost,guide,showGuide,exercise,diary,directory,mealPlan,dayOffset,draw,bind,readyRecipes,groceries};
+  global.Expedition={loadRecord,chosenForm,skyFor,adventure,personalBests,parsePost,guide,showGuide,exercise,diary,directory,mealPlan,dayOffset,draw,bind,readyRecipes,groceries};
 })(window);
 
 ;// Shared UI. The QA builder requires the authenticated transport.
@@ -1756,11 +1814,14 @@
        updateWave();
        button(scene,'Enviar saludo',()=>call('wave'),true);
      }
-     button(scene,'Saludar en pareja',()=>{
+     scene.addEventListener('celebrate',()=>{
        rigs.forEach(rig=>rig.act('joy'));
        icons.removeAttribute('data-party');
        void icons.offsetWidth;
        icons.dataset.party='yes';
+     });
+     button(scene,'Saludar en pareja',()=>{
+       scene.dispatchEvent(new Event('celebrate'));
        memory.textContent=state.notes.length<2?'¡'+names.join(' y ')+' se saludan!':names.join(' y ')+' combinan '+state.notes.map(n=>gifts[n.gift]).join(' + ')+'.';
      },true);
    }
@@ -1854,24 +1915,70 @@
        add(meet,'small','Comparte una salida dentro de un minuto. Solo se comparte la hora de inicio.');
        button(meet,'Proponer salida',()=>call('meet'));
      }
-     button(scene,'Guardar postal',async()=>{
-       try{
-         const canvas=document.createElement('canvas');canvas.width=960;canvas.height=650;
-         const ctx=canvas.getContext('2d');
-         const load=async src=>{const img=new Image();img.src=src;await img.decode();return img};
-         ctx.drawImage(await load('icons/valley.webp'),0,0,960,650);
-         ctx.fillStyle='#180d3780';ctx.fillRect(0,0,960,650);
-         ctx.font='bold 40px system-ui';ctx.fillStyle='white';ctx.textAlign='center';
-         ctx.fillText('VitaQuest · '+state.day,480,76);
-         for(const i of [0,1]){
-           const id=extras.profiles[i]?.pet||(i?'dragon':'fox');
-           if(!Object.hasOwn(VitaCompanion.CREATURES,id))return;
-           ctx.drawImage(await load('icons/lumi-'+id+'.webp'),60+420*i,112,420,420);
-           ctx.fillText(names[i],270+420*i,565,360);
-         }
-         const link=document.createElement('a');link.download='Valle-'+state.day+'.png';link.href=canvas.toDataURL();link.click();
-       }catch{by('status').textContent='No se pudo crear la postal en este dispositivo.'}
-     },true);
+     const dates=new Set(state.sharedDays||[]);
+     const album=add(root,'details','','tg-album');
+     scene.after(album);
+     add(album,'summary','Postales de la semana · '+dates.size+(dates.size===1?' reto':' retos'));
+     const tabs=add(album,'div','','tg-dates');
+     let chosen=state.day,assets;
+     for(const date of [...new Set([state.day,...dates])].sort().reverse()){
+       const label=date===state.day?'Hoy':new Date(date+'T12:00Z').toLocaleDateString('es',{weekday:'short',day:'numeric',timeZone:'UTC'});
+       const tab=button(tabs,label,()=>{chosen=date;paint()},true);
+       tab.dataset.date=date;
+     }
+     const canvas=add(album,'canvas','');
+     canvas.width=960;canvas.height=680;canvas.setAttribute('role','img');
+     const privacy=add(album,'label','Incluir apodos en la imagen');
+     const opt=add(privacy,'input','');opt.type='checkbox';privacy.prepend(opt);
+     opt.onchange=()=>paint();
+     const hint=add(album,'small','Usa los retratos actuales. La descarga queda en tu dispositivo.');
+     const save=button(album,'Descargar PNG',()=>{
+       const link=document.createElement('a');
+       link.download='Valle-'+chosen+'.png';link.href=canvas.toDataURL();link.click();
+     });
+     save.disabled=true;
+     function paint(){
+       if(!assets||!album.isConnected||!album.open)return;
+       for(const tab of tabs.children)tab.setAttribute('aria-pressed',String(tab.dataset.date===chosen));
+       const ctx=canvas.getContext('2d');
+       const title=dates.has(chosen)?'Reto en pareja logrado':'Un día en el valle';
+       const date=new Date(chosen+'T12:00Z').toLocaleDateString('es',{dateStyle:'long',timeZone:'UTC'});
+       canvas.setAttribute('aria-label',title+' · '+date+(opt.checked?' · '+names.join(' y '):''));
+       ctx.drawImage(assets[0],0,0,960,680);
+       const sky=ctx.createLinearGradient(0,0,0,680);
+       sky.addColorStop(0,'#170e3bef');sky.addColorStop(.54,'#39216144');sky.addColorStop(1,'#120c2dfa');
+       ctx.fillStyle=sky;ctx.fillRect(0,0,960,680);
+       ctx.strokeStyle='#ffe1a5';ctx.lineWidth=3;ctx.strokeRect(20,20,920,640);
+       ctx.textAlign='center';ctx.fillStyle='#ffe2a1';ctx.font='bold 26px system-ui';
+       ctx.fillText('✦   L U M I   T O G E T H E R   ✦',480,76);
+       ctx.font='bold 48px system-ui';ctx.fillStyle='white';ctx.fillText(title,480,143);
+       for(const i of [0,1]){
+         ctx.drawImage(assets[i+1],95+390*i,146,380,380);
+         if(opt.checked){ctx.font='bold 34px system-ui';ctx.fillText(names[i],285+390*i,549,355)}
+       }
+       ctx.fillStyle='#ffe2a1';ctx.font='bold 30px system-ui';ctx.fillText(date,480,615);
+       save.disabled=false;
+     }
+     album.ontoggle=async()=>{
+       if(!album.open){opt.checked=false;canvas.removeAttribute('aria-label');canvas.getContext('2d')?.clearRect(0,0,960,680);save.disabled=true;return}
+       if(!assets){
+         const pets=[0,1].map(i=>extras.profiles[i]?.pet||(i?'dragon':'fox'));
+         try{
+           assets=await Promise.all(['icons/valley.webp',...pets.map(id=>'icons/lumi-'+encodeURIComponent(id)+'.webp')].map(async src=>{
+             const img=new Image();img.src=src;await img.decode();return img;
+           }));
+         }catch{hint.textContent='No se pudo cargar la postal. Cierra y vuelve a abrir el álbum.';return}
+       }
+       paint();
+     };
+     if(dates.has(state.day)){
+       const celebrate=button(scene,'Celebrar el reto',()=>{
+         scene.dispatchEvent(new Event('celebrate'));
+         album.open=true;chosen=state.day;paint();
+         album.scrollIntoView({block:'nearest'});
+       },true);
+       celebrate.setAttribute('aria-label','Celebrar el reto');
+     }
    }
    const received=state.notes.find(n=>n.author===other);
    if(received){
