@@ -1337,11 +1337,11 @@
       if (Date.now() < until) {status("Revisa tu bandeja de entrada y spam. Puedes introducir el código mientras esperas.", "pending");return;}
       sending = true; refreshSend();
       status("Solicitando tu código…", "pending");
+      const signup=!readOnly && document.getElementById("cloud-mode").value==="signup";
       try {
         const field=document.getElementById("cloud-email");
         const email=emailKey(field.value);
         field.value=email;
-        const signup=false;
         const options={shouldCreateUser:signup};
         if(redirectUri) options.emailRedirectTo=redirectUri;
         const {error}=await client.auth.signInWithOtp({email,options});
@@ -1356,7 +1356,11 @@
         if (error.status === 429 || /rate.limit/i.test(error.code || error.message)) {
           waitForRetry();
           status("El servicio alcanzó su límite de envíos. Usa el último código recibido o vuelve a intentarlo más tarde. Tu perfil sigue aquí.","warning");
-        } else status("No se pudo enviar. Revisa el correo y el modo elegido. Para una cuenta nueva elige Registrarme.","warning");
+        } else if(error.code==="signup_disabled" || /signups? not allowed/i.test(error.message||"")){
+          status(signup?"El registro está cerrado temporalmente.":"Comprueba el correo o elige Crear cuenta si es tu primera vez.","warning");
+        } else if(!navigator.onLine || error.status>=500 || !error.status){
+          status("No pudimos conectar. Revisa tu conexión e inténtalo más tarde.","warning");
+        } else status("No pudimos enviar el código. Comprueba el correo e inténtalo de nuevo.","warning");
       } finally {sending=false;refreshSend();}
     });
     const otpField=document.getElementById("cloud-code");

@@ -52,6 +52,7 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
  pref(style,"frame","Marco del retrato",{none:"Sencillo",sun:"Oro",moon:"Luna",leaf:"Jade"});
  pref(style,"layout","Inicio",{full:"Completo",simple:"Esencial"});
  pref(style,"dock","Barra inferior",{yes:"Visible",no:"Oculta"},true);
+ const shortcut=pref(style,"shortcut","Último acceso de la barra",{companion:"Lumi",habits:"Hábitos",profile:"Perfil"},true);
  pref(style,"landscape","Mapa del valle",{model:"Relieve 3D",classic:"Ilustrado"},true);
  pref(style,"quality","Gráficos en este equipo",{"":"Automático",eco:"Ahorro",high:"Alta calidad"},true);
  el("small","Los ajustes gráficos se aplican al volver a abrir el visor.",style);
@@ -67,6 +68,9 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
   b.dataset.areaLink=id;
   b.insertAdjacentHTML("afterbegin",'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icon+'"/></svg>');
  }
+ const last=dock.lastElementChild;
+ const icons={companion:last.querySelector("path").getAttribute("d"),habits:"M3 12L9 18L21 5",profile:"M8 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M4 21a8 7 0 0 1 16 0"};
+ last.onclick=()=>shortcut.value==="profile"?$("open-profile").click():switchTab(shortcut.value);
  const shell=document.querySelector(".app-shell");
  const highlight=()=>{for(const b of dock.children)b.setAttribute("aria-current",shell.dataset.area===b.dataset.areaLink?"page":"false")};
  new MutationObserver(highlight).observe(shell,{attributes:true,attributeFilter:["data-area"]});highlight();
@@ -119,7 +123,8 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
    select.value=Object.hasOwn(furnitureNames,piece)?piece:"none";
    node.hidden=!Object.hasOwn(shapes,select.value);
    if(node.hidden)return;
-   node.innerHTML='<svg viewBox="0 0 80 56" aria-hidden="true">'+shapes[select.value]+'</svg>';
+   if(node.dataset.piece!==select.value)node.innerHTML='<svg viewBox="0 0 80 56" aria-hidden="true">'+shapes[select.value]+'</svg>';
+   node.dataset.piece=select.value;
    node.setAttribute("aria-label",select.selectedOptions[0].text+" · Arrastra para mover");
    place(pos());
   };
@@ -239,6 +244,12 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
   for(const {node,key,device} of options){
    const value=device?local(key,null):prefs()[key];
    node.value=[...node.options].some(o=>o.value===value)?value:node.options[0].value;
+  }
+  if(last.dataset.areaLink!==shortcut.value){
+   last.dataset.areaLink=shortcut.value;
+   last.lastChild.textContent=shortcut.selectedOptions[0].text;
+   last.querySelector("path").setAttribute("d",icons[shortcut.value]);
+   highlight();
   }
   for(const key of ["world","frame","layout","quality","landscape","dock","room"]){
    const v=$("preference-"+key).value;
@@ -1037,7 +1048,7 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
  const feedback=choice(report,"Experiencia",{good:"Fácil de usar",lost:"Me costó encontrarlo",slow:"Se siente lento",broken:"Algo falló"});
  const preview=el("output",null,report);
  function reportText(){
-  return preview.textContent=["VitaQuest · web 129",area.selectedOptions[0].text,feedback.selectedOptions[0].text,navigator.onLine?"En línea":"Sin conexión"].join(" · ");
+  return preview.textContent=["VitaQuest · web 130",area.selectedOptions[0].text,feedback.selectedOptions[0].text,navigator.onLine?"En línea":"Sin conexión"].join(" · ");
  }
  area.onchange=feedback.onchange=reportText;report.parentNode.ontoggle=reportText;
  button(report,"Compartir comentario",()=>shareText(reportText()));

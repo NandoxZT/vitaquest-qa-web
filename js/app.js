@@ -3407,7 +3407,7 @@
       $("welcome-title").textContent="VitaQuest";
       intro.querySelector(".welcome-kicker").textContent="TU AVENTURA DIARIA";
       intro.querySelector("p").textContent="Entra con la misma cuenta para continuar tu aventura en cualquier dispositivo.";
-      $("enter-login").textContent="Continuar con correo";
+      $("enter-login").textContent="Iniciar sesión con correo";
       $("enter-signup").textContent="Crear cuenta con correo";
       const methods=$("alternative-login");
       methods.querySelector("small").hidden=true;

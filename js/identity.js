@@ -54,7 +54,7 @@
     if(!otp && !$("welcome").classList.contains("entry-screen"))$("access-dialog").dispatchEvent(new Event("identity:access"));
     if($("welcome").classList.contains("entry-screen") && $("welcome").open)$("welcome").close();
     $("cloud-code-form").hidden=!otp;
-    $("access-switch").hidden=true;
+    $("access-switch").hidden=otp || !!document.documentElement.dataset.cloudReview;
     $("access-resume").hidden=otp;
     $("access-switch").textContent=signup?"Ya tengo cuenta":"Crear cuenta";
     $("cloud-code").value="";

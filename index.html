@@ -18,8 +18,7 @@
   <title>QA · VitaQuest — Hábitos, Nutrición, Rutinas y Compañero Virtual</title>
   <link rel="stylesheet" href="styles.css" />
 
-<meta name="robots" content="noindex,nofollow">
-<style>#enter-signup,#access-switch{display:none!important}</style></head>
+<meta name="robots" content="noindex,nofollow"></head>
 <body>
   <div id="launch" role="status"><img src="icons/icon-192.png" width="72" height="72" alt="">
     <strong>VitaQuest</strong><span>Preparando tu aventura…</span>
@@ -1382,7 +1381,7 @@
 <p aria-live="polite" id="tour-step">1 de 3 · Abre Menú para buscar cualquier función. Toca un lugar del mapa para entrar directamente.</p>
 <button type="button" class="btn btn-secondary" id="tour-next">Siguiente consejo</button></details>
 <button type="button" class="btn btn-primary" id="enter-login">Iniciar sesión</button>
-<button type="button" class="btn btn-secondary" hidden id="enter-signup">Crear cuenta</button>
+<button type="button" class="btn btn-secondary" id="enter-signup">Crear cuenta</button>
 </section>
 <div class="welcome-profile-flow" id="welcome-profile-flow" hidden>
 <div class="welcome-progress" aria-label="Progreso de configuración"><span id="welcome-step">Paso 1 de 3</span><div class="welcome-progress-track"><i id="welcome-progress-fill"></i></div></div>
@@ -1410,7 +1409,7 @@
       </div>
 
           <select hidden id="cloud-mode" aria-label="Modo"><option value="login">Entrar con mi cuenta</option><option value="signup">Registrarme con este correo</option></select>
-          <label for="cloud-email">QA · Usa tu cuenta de prueba registrada</label>
+          <label for="cloud-email">Correo electrónico</label>
           <input id="cloud-email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="tu@correo.com" required />
           <button id="cloud-login-btn" class="btn btn-secondary" type="submit">Enviar código</button>
         </form>
@@ -1539,7 +1538,7 @@
     <button id="open-updates" type="button" class="profile-row btn btn-secondary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14-3l2 2m0-5v5h-5m5 7a8 8 0 0 1-14 3l-2-2m0 5v-5h5"/></svg>Actualizaciones</button>
     <button id="profile-notify" class="profile-row btn btn-ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11a7 7 0 0 1 14 0v3l2 3H3l2-3zM10 20h4"/></svg>Permitir notificaciones</button>
     <span role="status" id="notification-result"></span>
-    <details class="more" id="versions"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5m0-9v.2"/></svg>Versión y recuperación</summary><small id="client-edition">VitaQuest QA · Astralis II · web 129</small>
+    <details class="more" id="versions"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5m0-9v.2"/></svg>Versión y recuperación</summary><small id="client-edition">VitaQuest QA · Astralis III · web 130</small>
       <strong id="edition-platform"></strong>
       <p id="edition-help"></p>
       <button type="button" class="chip-btn" id="edition-check" hidden>Buscar versión web</button>
