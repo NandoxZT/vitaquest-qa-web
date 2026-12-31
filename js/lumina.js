@@ -210,6 +210,7 @@
   function wardrobe(){
     const enable=$("hero-enable");
     const fields=options.map(k=>$("hero-"+k));
+    for(const field of fields)field.previewOption=index=>portrait(fields.map(s=>s===field?index:s.selectedIndex));
     const load=()=>{
       let saved;
       try{saved=JSON.parse(localStorage.getItem(lookKey()))}catch{}
@@ -315,7 +316,7 @@
       const now=new Date(),season=["snow","bloom","sun","amber"][Math.floor(((now.getMonth()+1)%12)/3)];
       const forecast=[season,"clear",now.getHours()<6?"clear":season,season==="snow"?"snow":"rain",season,"clear"];
       const phase=pick.value==="live"?forecast[(now.getDate()+Math.floor(now.getHours()/2))%6]:pick.value||season;
-      root.dataset.season=phase;
+      root.dataset.weather=phase;
       toggle.textContent=icons[phase];
       toggle.setAttribute("aria-label","Paisaje · "+names[phase]);
       $("weather-status").textContent=names[phase]+(pick.value==="live"?" · cambia cada dos horas":pick.value?" · elegido por ti":" · calendario del valle");

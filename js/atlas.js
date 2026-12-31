@@ -37,7 +37,11 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
   catch{showToast("Sin espacio para guardar en este dispositivo.");return false}
  }
  const prefs=()=>read().atlasPrefs||{};
- function store(key,value){read().atlasPrefs={...prefs(),[key]:value};save()}
+ function store(key,value){
+  const state=read(),before=state.atlasPrefs;
+  state.atlasPrefs={...prefs(),[key]:value};
+  if(!save()){state.atlasPrefs=before;refresh()}
+ }
  const style=panel($("edit-personal").parentElement,"Inicio y paisaje","atlas-style");
  const options=[];
  function pref(host,key,label,list,device=false){
@@ -53,7 +57,7 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
  pref(style,"layout","Inicio",{full:"Completo",simple:"Esencial"});
  pref(style,"dock","Barra inferior",{yes:"Visible",no:"Oculta"},true);
  const shortcut=pref(style,"shortcut","Último acceso de la barra",{companion:"Lumi",habits:"Hábitos",profile:"Perfil"},true);
- pref(style,"landscape","Mapa del valle",{model:"Relieve 3D",classic:"Ilustrado"},true);
+ pref(style,"landscape","Mapa del valle",{vista:"Valle encantado",model:"Relieve 3D",classic:"Ilustrado"},true);
  pref(style,"quality","Gráficos en este equipo",{"":"Automático",eco:"Ahorro",high:"Alta calidad"},true);
  el("small","Los ajustes gráficos se aplican al volver a abrir el visor.",style);
  button(style,"Compartir mi tarjeta",async()=>{
@@ -241,6 +245,12 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
  }
  let lastStory;
  function refresh(){
+  if(plateOwner!==owner()){
+   plateOwner=owner();
+   const saved=local("plate-sizes",null);
+   for(const disc of discs)disc.checked=Array.isArray(saved)?saved.includes(disc.value):disc.defaultChecked;
+   splitLoad();
+  }
   for(const {node,key,device} of options){
    const value=device?local(key,null):prefs()[key];
    node.value=[...node.options].some(o=>o.value===value)?value:node.options[0].value;
@@ -794,19 +804,47 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
  const targetLoad=field(plates,"Peso total en kg","number",{min:0,max:1000,step:0.5,value:80,required:true});
  const bar=field(plates,"Barra en kg","number",{min:0,max:100,step:0.5,value:20,required:true});
  const load=el("output",null,plates);
+ const sizes=panel(plates,"Discos disponibles","plate-sizes");
+ el("small","Marca los pesos que tienes. Se pueden repetir por pares.",sizes);
+ let plateOwner;
+ const grid=el("div",null,sizes);
+ const discs=[25,20,15,10,5,2.5,1.25,.5,.25].map(kg=>{
+  const input=field(grid,kg+" kg","checkbox",{checked:[20,10,5,2.5,1.25].includes(kg),value:String(kg)});
+  input.defaultChecked=input.checked;
+  input.onchange=()=>{keep("plate-sizes",discs.filter(d=>d.checked).map(d=>d.value));splitLoad()};
+  return input;
+ });
+ const lower=button(plates,"",()=>{targetLoad.value=lower.dataset.weight;splitLoad()});
  function splitLoad(){
+  lower.hidden=true;
   if(!targetLoad.checkValidity()||!bar.checkValidity()||+targetLoad.value<+bar.value){load.textContent="Revisa los pesos. El total debe incluir la barra.";return}
-  let left=(targetLoad.value-bar.value)/2;
-  const pairs=[];
-  for(const kg of [20,10,5,2.5,1.25]){
-   const n=Math.floor(left/kg);left-=n*kg;
-   if(n)pairs.push(n+" × "+kg+" kg");
+  // One unit is half a kg across the two sides. Find the fewest pairs.
+  const goal=(targetLoad.value-bar.value)*2;
+  const best=Array(goal+1).fill(Infinity),pick=[];
+  best[0]=0;
+  for(const disc of discs){
+   if(!disc.checked)continue;
+   const units=Number(disc.value)*4;
+   for(let i=units;i<=goal;i++)if(best[i-units]+1<best[i]){
+    best[i]=best[i-units]+1;pick[i]=units;
+   }
   }
-  load.textContent=left?"Con discos de 1,25 a 20 kg no se alcanza ese peso exacto.":pairs.length?"Cada lado · "+pairs.join(" + "):"Solo la barra";
+  if(!Number.isFinite(best[goal])){
+   let i=goal-1;while(i>0&&!pick[i])i--;
+   lower.dataset.weight=String(+bar.value+i/2);
+   lower.textContent="Usar "+lower.dataset.weight+" kg";
+   lower.hidden=false;
+   load.textContent="No se alcanza el peso exacto con estos discos.";
+   return;
+  }
+  const pairs=new Map();
+  for(let i=goal;i>0;i-=pick[i])pairs.set(pick[i],(pairs.get(pick[i])||0)+1);
+  load.textContent=goal?"Cada lado · "+[...pairs].sort(([a],[b])=>b-a).map(([u,n])=>n+" × "+u/4+" kg").join(" + "):"Solo la barra";
  }
  targetLoad.oninput=bar.oninput=splitLoad;splitLoad();
 
- const batch=panel(kitchen,"Preparar varias tandas","astralis-batch");
+ const batch=panel(kitchen,"Porciones y coste","astralis-batch");
+ const unit=choice(batch,"Calcular por",{batch:"Recetas completas",portion:"Porciones"});
  const times=field(batch,"Veces la receta","number",{min:1,max:30,value:2,required:true});
  const price=field(batch,"Coste por receta (opcional)","number",{min:0,max:100000,step:.01});
  const ingredients=el("output",null,batch);
@@ -825,10 +863,21 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
   if(!r||!times.checkValidity()||!price.checkValidity()){
    ingredients.textContent=r?"Revisa la cantidad y el coste.":"Selecciona una receta.";return "";
   }
-  const list=r.items.map(i=>i.name+" · "+Number((i.grams*times.value).toFixed(1))+" g").join("\n");
-  ingredients.textContent=list+(price.value?"\nTotal · "+(times.value*price.value).toFixed(2):"");
-  return r.name+" × "+times.value+"\n"+list;
+  const count=unit.value==="portion"?+times.value:r.serves*times.value;
+  const factor=count/r.serves;
+  const list=r.items.map(i=>i.name+" · "+Number((i.grams*factor).toFixed(2))+" g").join("\n");
+  const nutrition=VitaInsights.serving(r);
+  const heading=count+(count===1?" porción":" porciones");
+  const cost=price.value?"\nTotal · "+(factor*price.value).toFixed(2)+" · "+(price.value/r.serves).toFixed(2)+" por porción":"";
+  ingredients.textContent=heading+"\n"+list+cost+"\nPor porción · "+Math.round(nutrition.kcal)+" kcal · "+Number(nutrition.prot.toFixed(1))+" g de proteína";
+  return r.name+" · "+heading+"\n"+list;
  }
+ unit.onchange=()=>{
+  const portion=unit.value==="portion";
+  times.parentElement.firstChild.textContent=portion?"Porciones":"Veces la receta";
+  times.max=portion?300:30;
+  scaleRecipe();
+ };
  times.oninput=price.oninput=scaleRecipe;
  batch.parentNode.ontoggle=loadCost;
  $("recipe-pick").addEventListener("change",loadCost);
@@ -922,7 +971,7 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
    return {r,cost:amount===""?Infinity:Number(amount)/r.serves};
   }).filter(({r,cost})=>cost>=0&&cost<=maxCost.valueAsNumber&&[r,...r.items].every(x=>allowed(x.name)))
     .sort((a,b)=>a.cost-b.cost);
-  if(!items.length)el("small","Sin coincidencias. Añade el coste en Recetas → Cocina paso a paso → Preparar varias tandas.",offers);
+  if(!items.length)el("small","Sin coincidencias. Añade el coste en Recetas → Cocina paso a paso → Porciones y coste.",offers);
   for(const {r,cost} of items.slice(0,6)){
    button(offers,r.name+" · "+cost.toFixed(2),()=>{
     document.querySelector('[data-food-view="recipes"]').click();
@@ -1048,7 +1097,7 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
  const feedback=choice(report,"Experiencia",{good:"Fácil de usar",lost:"Me costó encontrarlo",slow:"Se siente lento",broken:"Algo falló"});
  const preview=el("output",null,report);
  function reportText(){
-  return preview.textContent=["VitaQuest · web 130",area.selectedOptions[0].text,feedback.selectedOptions[0].text,navigator.onLine?"En línea":"Sin conexión"].join(" · ");
+  return preview.textContent=["VitaQuest · web 133",area.selectedOptions[0].text,feedback.selectedOptions[0].text,navigator.onLine?"En línea":"Sin conexión"].join(" · ");
  }
  area.onchange=feedback.onchange=reportText;report.parentNode.ontoggle=reportText;
  button(report,"Compartir comentario",()=>shareText(reportText()));

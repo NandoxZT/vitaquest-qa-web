@@ -242,6 +242,19 @@
         group.append(canPin?addPin(label,run,btn):btn);
         return [btn,fold(title+" "+label+" "+tags)];
       });
+      const clusters={
+        "Entrenamiento":[["Mi entrenamiento",0,4],["Explorar ejercicios",4,6],["Progreso",6,7]],
+        "Lumi y misiones":[["Conocer a Lumi",0,2],["Mi valle",2,4],["Conectar",4,rows.length-3],["Colección y retos",rows.length-3,rows.length]],
+        "Perfil y ajustes":[["Mi cuenta",0,1],["Personalización",1,5],["Datos",5,rows.length]]
+      };
+      for(const [name,start,end] of clusters[title]||[]){
+        const section=document.createElement("div");
+        section.className="atlas-cluster";
+        const caption=document.createElement("strong");caption.textContent=name;
+        section.append(caption);
+        for(const [button] of rows.slice(start,end))section.append(button.closest(".pin-row")||button);
+        if(section.children.length>1)group.append(section);
+      }
       if(title==="Nutrición"){
         for(const [label,start,end] of [["Registro",0,6],["Cocina y planificación",6,7],["Despensa y compras",7,12]]){
           const part=document.createElement("details");
@@ -267,10 +280,23 @@
       return {group,rows};
     });
     const home=nav.querySelector('[data-tab="dashboard"]');
+    const related=document.createElement("div");
+    related.id="atlas-related";related.hidden=true;
+    nav.before(related);
     nav.after(by("pin-order"));
     function selectSection(active){
       modal.classList.toggle("inside",!!active);
       home.hidden=!!active;
+      related.hidden=!active;related.replaceChildren();
+      if(active){
+        const index=sections.findIndex(s=>s.group===active);
+        for(const i of [[1,4],[2,0],[1,4],[4,5],[3,0],[3,2]][index]){
+          const next=document.createElement("button");
+          next.type="button";next.textContent=groups[i][0]+" ›";
+          next.onclick=()=>{selectSection(sections[i].group);sections[i].group.querySelector("summary").focus({preventScroll:true})};
+          related.append(next);
+        }
+      }
       for(const {group} of sections){
         group.hidden=!!active&&group!==active;
         group.open=group===active;
@@ -285,6 +311,7 @@
       else{selectSection(null);open.focus()}
     });
     function filter(){
+      related.hidden=true;
       modal.classList.remove("inside");
       modal.classList.toggle("finding",!!search.value.trim());
       showRecent();
@@ -345,7 +372,7 @@
     }
     function token(kind,id,when,quest){
       const species=read().companion.species||"sprout";
-      const place=Math.max(0,landscapes.indexOf(document.documentElement.dataset.season));
+      const place=Math.max(0,landscapes.indexOf(document.documentElement.dataset.weather));
       return ["VALLE1",kind,id,when,species,place,el("gift").selectedIndex,quest].join(":");
     }
     function display(post){
@@ -917,7 +944,7 @@
       const key=JSON.stringify([quality,season,landscape]);
       if(valleyKey===key)return;
       disposeValley?.();disposeValley=null;valleyKey=key;
-      if(landscape==="classic"||quality==="eco"||(!quality&&navigator.deviceMemory<=2))return;
+      if(landscape!=="model"||quality==="eco"||(!quality&&navigator.deviceMemory<=2))return;
       const terrain=document.createElement("canvas");
       terrain.id="arc-land";terrain.setAttribute("aria-hidden","true");
       document.querySelector(".valley .terrain").after(terrain);

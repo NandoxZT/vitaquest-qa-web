@@ -3797,16 +3797,16 @@ html.still-world .tab-panel.active,html.still-world .tab-panel.active .hall-art{
 .season-art{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .season-art svg{width:100%;height:27%}
 .season-art i{position:absolute;display:block;width:5px;height:7px;border-radius:80% 15%;opacity:.74}
-[data-season=rain] .season-art{background:linear-gradient(#4e779446,#1424493a)}
-[data-season=rain] .season-art i{width:1px;height:14px;opacity:.48}
-:is([data-season=snow],[data-season=sun]) .season-art i{border-radius:50%;height:4px;width:4px;box-shadow:0 0 6px #fff}
-[data-season=snow] .season-art{background:linear-gradient(160deg,#b3dff526,transparent 50%,#d5f3ff30)}
-[data-season=amber] .season-art{background:linear-gradient(170deg,#ff914835,transparent 75%)}
+[data-weather=rain] .season-art{background:linear-gradient(#4e779446,#1424493a)}
+[data-weather=rain] .season-art i{width:1px;height:14px;opacity:.48}
+:is([data-weather=snow],[data-weather=sun]) .season-art i{border-radius:50%;height:4px;width:4px;box-shadow:0 0 6px #fff}
+[data-weather=snow] .season-art{background:linear-gradient(160deg,#b3dff526,transparent 50%,#d5f3ff30)}
+[data-weather=amber] .season-art{background:linear-gradient(170deg,#ff914835,transparent 75%)}
 @keyframes drift-leaf{0%{opacity:0;transform:translate(0,-40px)}30%,70%{opacity:.88}100%{opacity:0;transform:translate(var(--tilt),80px) rotate(170deg)}}
 @keyframes soft-rain{0%{opacity:0;transform:translate(6px,-28px) rotate(12deg)}40%{opacity:.5}100%{opacity:0;transform:translate(-19px,90px) rotate(12deg)}}
 @media(prefers-reduced-motion:no-preference){
  html[data-motion=system]:not(.still-world) .tab-panel.active .season-art i{animation:drift-leaf 8s ease-in-out infinite}
- html[data-motion=system][data-season=rain]:not(.still-world) .tab-panel.active .season-art i{animation:soft-rain 1.6s linear infinite}
+ html[data-motion=system][data-weather=rain]:not(.still-world) .tab-panel.active .season-art i{animation:soft-rain 1.6s linear infinite}
 }
 #live-set:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px auto;padding:8px 0;max-width:420px;border:0;min-width:0}
 #live-set legend,#live-set label{font-size:.8rem;color:var(--muted)}
@@ -4720,3 +4720,67 @@ html[data-world=ribbon] .passport:after{content:"♡ ฅ^•ﻌ•^ฅ";position
 @media(prefers-reduced-motion:no-preference){html:not([data-motion=reduced]):not(.still-world) #dreamland[open] div{animation:moonpause 6s ease-in-out infinite alternate}}
 @keyframes moonpause{from{transform:scale(.78)}to{transform:scale(1.08)}}
 #astralis-history .star-review{margin-bottom:6px}
+#custom-rest{grid-column:1/-1;text-align:center}
+#custom-rest summary{cursor:pointer;padding:10px;color:var(--primary)}
+#custom-rest input{width:5em;padding:9px;margin:0 6px}
+#rest-tools #apply-rest{padding:9px}
+#plate-sizes .atlas-stack>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:6px}
+#plate-sizes label{display:flex;align-items:center;padding:6px;border:1px solid currentColor;border-radius:12px;min-height:44px;cursor:pointer}
+#plate-sizes label:has(:checked){background:color-mix(in srgb,var(--primary) 16%,transparent);color:var(--primary)}
+#plate-sizes input{min-height:0;width:17px;height:17px;accent-color:var(--primary)}
+#astralis-batch output{white-space:pre-line;line-height:1.6}
+
+/* Astralis VI */
+@media(max-width:759px){
+ html[data-skin][data-dock=yes] .app-shell .main-content{padding-bottom:calc(98px + max(var(--safe-b),env(safe-area-inset-bottom,0px)))}
+ html[data-dock=yes]{scroll-padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
+ html[data-skin][data-dock=yes] #toast-container{bottom:calc(82px + var(--safe-b))}
+}
+html[data-landscape=vista] #arc-horizon{display:none}
+html[data-landscape=vista] .valley .terrain{filter:saturate(1.12) contrast(1.04);object-position:50% 48%}
+#pet-link>#arc-pet{width:124%;height:127%;inset:-26% auto auto -12%;filter:drop-shadow(0 5px 4px #32143970)}
+#pet-link:has(>#arc-pet) #dash-companion-svg,#ce-stage:has(>#arc-pet) #ce-pet,#main-companion-svg:has(>#arc-pet)>svg{display:none!important}
+#pet-roster strong,#species-selector .chip-btn{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px}
+#pet-roster .pet-roster-item{text-align:center;align-content:start;padding:10px 5px}
+#pet-roster img,#species-selector img{width:68px;height:68px;object-fit:contain;background:radial-gradient(ellipse,var(--wash),transparent 72%);filter:drop-shadow(0 4px 3px #15052840)}
+#species-selector:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,94px),1fr));gap:7px}
+#species-selector .chip-btn{white-space:normal;min-width:0;border-radius:18px;font-size:.84rem;padding:8px}
+#species-selector img{height:54px}
+#atlas-related:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:6px 0}
+#atlas-related button{border:var(--edge);border-radius:16px;background:var(--wash);color:var(--primary);font:inherit;font-size:.86rem;min-height:44px;cursor:pointer}
+#atlas:not(.inside,.finding) .directory-group{--tint:#ae8ffb;background:radial-gradient(ellipse at 50% -35%,color-mix(in srgb,var(--tint) 35%,transparent),transparent 85%),var(--wash);border:1px solid color-mix(in srgb,var(--tint) 30%,transparent)}
+#atlas:not(.inside,.finding) .directory-group:nth-of-type(1){--tint:#ff9382}
+#atlas:not(.inside,.finding) .directory-group:nth-of-type(2){--tint:#65dda9}
+#atlas:not(.inside,.finding) .directory-group:nth-of-type(3){--tint:#67c7fa}
+#atlas:not(.inside,.finding) .directory-group:nth-of-type(4){--tint:#ffc370}
+#atlas:not(.inside,.finding) .directory-group summary svg{width:34px;height:34px;padding:6px;border-radius:12px;background:color-mix(in srgb,var(--tint) 22%,transparent)}
+#choice-sheet{width:min(94vw,480px);max-height:82dvh;padding:16px;border:var(--edge);color:var(--text);background:var(--bg-elev);border-radius:24px;box-shadow:0 18px 60px #09031b66;overscroll-behavior:contain}
+#choice-sheet::backdrop{background:#0d081dbc;backdrop-filter:blur(5px)}
+#choice-sheet[open]{display:flex;flex-direction:column;gap:12px}
+#choice-sheet header{display:flex;align-items:center;justify-content:space-between;font-size:1.12rem;gap:8px}
+#choice-sheet button{border:var(--edge);background:var(--wash);color:inherit;cursor:pointer;font:inherit;border-radius:16px;min-height:44px}
+#choice-sheet header button{min-width:44px;font-size:1.35rem}
+#choice-sheet input{width:100%;flex:none}
+.choice-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr));gap:8px;overflow:auto;overscroll-behavior:contain;padding:3px}
+#choice-sheet .choice-grid button:not([hidden]){display:flex;flex-direction:column;justify-content:center;align-items:center;gap:7px;padding:10px;overflow-wrap:anywhere;font-size:.94rem}
+#choice-sheet button[aria-pressed=true]{outline:2px solid var(--primary);background:color-mix(in srgb,var(--primary) 16%,transparent)}
+.choice-grid span{width:32px;height:32px;display:grid;place-items:center;border-radius:50%;background:var(--sample,var(--primary));color:#fff;font-weight:bold;text-shadow:0 1px 3px #14072a}
+.choice-grid .choice-land{width:100%;height:58px;border-radius:10px;background:linear-gradient(115deg,var(--sample,transparent),transparent),url(icons/valley.webp) center/cover}
+.choice-grid button:nth-child(2) .choice-land{background-position:50% 18%}
+.choice-grid button:nth-child(3) .choice-land{background-position:50% 80%}
+#choice-sheet button:disabled{opacity:.5}
+#evolution-roadmap:not(.expanded) .evo-step:not(.current):not(.current + .evo-step),
+#pet-history-list:not(.expanded) li:nth-child(n+4){display:none}
+#evolution-roadmap .evo-step{opacity:.86;position:relative;border-radius:16px}
+#evolution-roadmap .evo-step.current{opacity:1;border-color:var(--primary);background:color-mix(in srgb,var(--primary) 12%,transparent)}
+#evolution-roadmap .badge{white-space:nowrap}
+#evolution-roadmap .current + .evo-step:before{content:"";position:absolute;left:22px;top:-11px;height:11px;border-left:2px dotted var(--primary)}
+.choice-grid .choice-portrait{display:block;width:72px;height:72px;background:none}
+.choice-portrait svg{width:100%;height:100%}
+#atlas.finding .atlas-cluster{display:contents}
+#atlas.finding .atlas-cluster strong{display:none}
+#atlas.inside .atlas-cluster{border-radius:16px;background:var(--wash);padding:10px;margin:5px 0 10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,138px),1fr));gap:6px}
+#atlas.inside .atlas-cluster strong{grid-column:1/-1;font-size:.79rem;color:var(--muted);padding:0 4px}
+#atlas.inside .atlas-cluster .pin-row{grid-template-columns:minmax(0,1fr) 44px;border:var(--edge);border-radius:12px;background:var(--bg-elev)}
+html[data-skin] #atlas.inside .travel-list .atlas-cluster button{white-space:normal;overflow-wrap:anywhere;min-width:0;padding:8px;font-size:.86rem;line-height:1.28;border:0;min-height:46px}
+#atlas.inside .atlas-cluster button.pin{width:44px}

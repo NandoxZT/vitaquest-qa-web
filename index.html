@@ -957,7 +957,7 @@
 <label>kg<input type="number" inputmode="decimal" min="0" max="1000" step="0.01" id="live-kg"></label>
 <label>RIR<input type="number" inputmode="numeric" min="0" max="10" step="1" id="live-rir"></label>
 <small id="live-reference"></small></fieldset>
-<small id="ce-recovery" hidden></small><div id="rest-tools" hidden><button id="rest-smart" type="button" hidden></button><div id="rest-presets"><small id="rest-last" hidden></small><small id="rest-next"></small><progress id="rest-series" aria-label="Series completadas del ejercicio"></progress><div id="rest-readout"><strong id="rest-left"></strong><small id="rest-end">Ajustar desde ahora</small></div><button type="button" data-seconds="60">1 min</button><button type="button" data-seconds="90">90 s</button><button type="button" data-seconds="120">2 min</button><button type="button" data-seconds="180">3 min</button></div><button type="button" id="less-rest">−15 s</button><button type="button" id="more-rest">+15 s</button></div>
+<small id="ce-recovery" hidden></small><div id="rest-tools" hidden><button id="rest-smart" type="button" hidden></button><div id="rest-presets"><small id="rest-last" hidden></small><small id="rest-next"></small><progress id="rest-series" aria-label="Series completadas del ejercicio"></progress><div id="rest-readout"><strong id="rest-left"></strong><small id="rest-end">Ajustar desde ahora</small></div><button type="button" data-seconds="60">1 min</button><button type="button" data-seconds="90">90 s</button><button type="button" data-seconds="120">2 min</button><button type="button" data-seconds="180">3 min</button></div><details id="custom-rest"><summary>Otro descanso</summary><label>Segundos <input type="number" inputmode="numeric" id="rest-seconds" min="1" max="600" required value="75"></label><button type="button" id="apply-rest">Aplicar</button></details><button type="button" id="less-rest">−15 s</button><button type="button" id="more-rest">+15 s</button></div>
             <div class="timer-controls">
                 <button id="workout-start-btn" class="btn btn-primary" type="button" disabled>▶ Iniciar</button>
                 <button id="workout-pause-btn" class="btn btn-secondary" type="button" disabled>Pausar</button>
@@ -1281,7 +1281,7 @@
             <!-- Evolution Roadmap -->
             <article class="card">
               <div class="card-header">
-                <h3>🧬 Etapas de Evolución</h3>
+                <h3>Evolución</h3><button type="button" id="all-levels" class="chip-btn" aria-controls="evolution-roadmap" aria-expanded="false">Ver etapas</button>
               </div>
               <div class="evolution-roadmap" id="evolution-roadmap"></div>
             </article>
@@ -1294,7 +1294,7 @@
                 <button class="chip-btn" type="button" data-history-filter="xp" aria-pressed="false">Experiencia</button>
                 <button class="chip-btn" type="button" data-history-filter="mission" aria-pressed="false">Misiones</button>
               </div>
-              <ol class="pet-history-list" id="pet-history-list" aria-live="polite"></ol>
+              <ol class="pet-history-list" id="pet-history-list" aria-live="polite"></ol><button type="button" id="more-events" class="chip-btn" aria-expanded="false" aria-controls="pet-history-list" hidden>Ver más</button>
             </article>
             </section>
             <section class="card" id="pet-view-missions" aria-label="Misiones" hidden>
@@ -1538,7 +1538,7 @@
     <button id="open-updates" type="button" class="profile-row btn btn-secondary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14-3l2 2m0-5v5h-5m5 7a8 8 0 0 1-14 3l-2-2m0 5v-5h5"/></svg>Actualizaciones</button>
     <button id="profile-notify" class="profile-row btn btn-ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11a7 7 0 0 1 14 0v3l2 3H3l2-3zM10 20h4"/></svg>Permitir notificaciones</button>
     <span role="status" id="notification-result"></span>
-    <details class="more" id="versions"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5m0-9v.2"/></svg>Versión y recuperación</summary><small id="client-edition">VitaQuest QA · Astralis III · web 130</small>
+    <details class="more" id="versions"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5m0-9v.2"/></svg>Versión y recuperación</summary><small id="client-edition">VitaQuest QA · Astralis VI · web 133</small>
       <strong id="edition-platform"></strong>
       <p id="edition-help"></p>
       <button type="button" class="chip-btn" id="edition-check" hidden>Buscar versión web</button>

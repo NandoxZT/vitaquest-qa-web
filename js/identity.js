@@ -188,6 +188,15 @@
         };
         matches.append(button);
       }
+      for(const control of profile.querySelectorAll("#atlas-style select")){
+        const label=control.closest("label").firstChild.textContent.trim();
+        const selected=control.selectedOptions[0]?.textContent||"";
+        if(!normalize(label+" "+Array.from(control.options,o=>o.text).join(" ")).includes(term))continue;
+        const result=document.createElement("button");
+        result.type="button";result.textContent=label+" · "+selected;
+        result.onclick=()=>jump(control);
+        matches.append(result);
+      }
       for(const field of profile.querySelectorAll("#identity-form label")){
         const text=Array.from(field.childNodes).filter(n=>n.nodeType===3).map(n=>n.textContent).join("").trim();
         const target=field.querySelector("input,select");

@@ -126,7 +126,7 @@
     const missionCount = events.filter(event => event.type === "mission").length;
     $("pet-history-count").textContent = events.length + (events.length === 1 ? " hito" : " hitos");
     $("pet-history-summary").textContent = events.length
-      ? "Tu colección acumula " + xpTotal + " XP. " + missionCount + " misiones registradas en esta bitácora."
+      ? "Tu colección acumula " + xpTotal + " XP. " + missionCount + (missionCount===1?" misión registrada.":" misiones registradas.")
       : "Aquí aparecerán las próximas experiencias y misiones de tus compañeros. Tu XP anterior se conserva como progreso acumulado.";
     const roster = $("pet-roster");
     roster.innerHTML = "";
@@ -138,7 +138,9 @@
       item.className = "pet-roster-item" + (species === comp.species ? " is-active" : "");
       const name = comp.petNames?.[species] || (species === comp.species ? comp.name : info.name);
       const label = document.createElement("strong");
-      label.textContent = info.emoji + " " + name;
+      label.textContent=name;
+      const portrait=new Image();portrait.alt="";portrait.src="icons/lumi-"+encodeURIComponent(species)+".webp";
+      label.prepend(portrait);
       const progress = document.createElement("span");
       progress.textContent = "Nivel " + stage.current.level + " · " + xp + " XP" + (species === comp.species ? " · Activo" : "");
       item.append(label, progress);
@@ -146,6 +148,7 @@
     });
     list.innerHTML = "";
     const filtered = events.filter(event => petHistoryFilter === "all" || event.type === petHistoryFilter);
+    $("more-events").hidden=filtered.length<=3;
     if (!filtered.length) {
       const empty = document.createElement("li");
       empty.className = "pet-history-empty muted";
@@ -2390,7 +2393,10 @@
       btn.classList.toggle("active", btn.dataset.species === (comp.species || "sprout"));
       btn.classList.toggle("locked", !owned);
       btn.disabled = !owned && (state.pointsBank || 0) < item.cost;
-      btn.textContent = owned ? `${item.emoji} ${item.name}` : `🔒 ${item.name} · ${item.cost} pts`;
+      btn.textContent=owned?item.name:item.name+" · "+item.cost+" pts";
+      const portrait=new Image();portrait.alt="";portrait.src="icons/lumi-"+encodeURIComponent(btn.dataset.species)+".webp";
+      btn.prepend(portrait);
+      btn.setAttribute("aria-pressed",String(btn.classList.contains("active")));
       btn.title = owned ? `Afinidad elemental: ${starProfile()?.[0] || item.element}` : `Desbloquear por ${item.cost} puntos`;
     });
 
@@ -3111,7 +3117,7 @@
       if(recipes().some(r=>r.name.toLowerCase()===name.toLowerCase()))return $("error").textContent="Ya hay una receta con ese nombre.";
       const id=crypto.randomUUID();
       state.calories.recipes=[...recipes(),{id,name,serves:$("serves").valueAsNumber,items:draft.splice(0)}];
-      $("form").reset();$("new").open=false;draftView();persistAndRender();$("pick").value=id;draw();
+      $("form").reset();$("new").open=false;draftView();persistAndRender();$("pick").value=id;$("pick").dispatchEvent(new Event("change"));
     };
     $("pick").onchange=draw;
     $("plan").onclick=()=>{
@@ -4218,7 +4224,7 @@
     };
     for(const dialog of [atlas,quick]){
       dialog.addEventListener("click",event=>{
-        if(!event.target.closest(".pin,#reset-search,#pin-order,#recent-places,#walk-hide")&&event.target.closest("button[type=button],button:not([type])")&&!event.target.closest("form"))dialog.close();
+        if(!event.target.closest(".pin,#atlas-related,#reset-search,#pin-order,#recent-places,#walk-hide")&&event.target.closest("button[type=button],button:not([type])")&&!event.target.closest("form"))dialog.close();
       },true);
     }
     document.querySelectorAll("[data-place]").forEach(point=>{
@@ -4838,6 +4844,14 @@
     // Workout player
     $("workout-start-btn").addEventListener("click", () => workoutCtrl.start());
     $("workout-pause-btn").addEventListener("click", () => workoutCtrl.pause());
+    const seconds=$("rest-seconds");
+    $("apply-rest").onclick=()=>{
+      if($("rest-tools").hidden||!seconds.reportValidity())return;
+      workoutCtrl.setRest(seconds.valueAsNumber);
+      $("custom-rest").open=false;
+      $("custom-rest").querySelector("summary").focus({preventScroll:true});
+    };
+    seconds.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();$("apply-rest").click()}};
     for(const b of $("rest-presets").querySelectorAll("button")){
       b.onclick=()=>workoutCtrl.setRest(Number(b.dataset.seconds));
     }
@@ -5283,7 +5297,78 @@
   }
 
   // ---------------- BOOT ----------------
+  function installChoiceSheet(){
+    const sheet=document.createElement("dialog");
+    sheet.id="choice-sheet";
+    sheet.setAttribute("aria-labelledby","choice-sheet-title");
+    sheet.innerHTML='<header><strong id="choice-sheet-title"></strong><button type="button" aria-label="Cerrar">×</button></header><input type="search" placeholder="Buscar…" aria-label="Filtrar opciones"><div class="choice-grid"></div><p hidden>Sin coincidencias</p>';
+    document.body.append(sheet);
+    const grid=sheet.querySelector("div"),search=sheet.querySelector("input");
+    const fold=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+    const hues={marfil:"#ffe3c3",miel:"#da9f67",cobre:"#b06a4b",ebano:"#653c31",amanecer:"#ffa690",dia:"#79cfee",noche:"#62559e",oro:"#ffc661",luna:"#a1bff4",jade:"#68c9ab",cobalto:"#547ce6",lavanda:"#b893ff",terracota:"#db785a",sakura:"#ffb7ce",kitty:"#ff87ac",emerald:"#6bc6a6",ocean:"#78c5ed",nebula:"#a495ff"};
+    sheet.querySelector("button").onclick=()=>sheet.close();
+    search.oninput=()=>{
+      const q=fold(search.value);
+      for(const b of grid.children)b.hidden=!fold(b.textContent).includes(q);
+      sheet.querySelector("p").hidden=!!grid.querySelector("button:not([hidden])");
+    };
+    function show(s){
+      if(sheet.open||!s.isConnected)return;
+      const label=s.labels?.[0]?.cloneNode(true);
+      label?.querySelectorAll("select,input,button,small").forEach(n=>n.remove());
+      $("choice-sheet-title").textContent=s.getAttribute("aria-label")||label?.textContent.trim()||"Elige una opción";
+      grid.replaceChildren();search.value="";search.hidden=s.options.length<9;
+      sheet.querySelector("p").hidden=true;
+      for(const option of s.options){
+        if(option.hidden)continue;
+        const b=document.createElement("button"),sample=document.createElement("span");
+        b.type="button";b.disabled=option.matches(":disabled");
+        b.setAttribute("aria-pressed",String(option.selected));
+        sample.setAttribute("aria-hidden","true");
+        const color=hues[fold(option.label).split(" ")[0]];
+        if(color)sample.style.setProperty("--sample",color);
+        if(s.id==="preference-landscape"||s.id==="world-time")sample.className="choice-land";
+        sample.textContent=option.selected?"✓":color?"":"◇";
+        if(s.previewOption){sample.className="choice-portrait";sample.innerHTML=s.previewOption(option.index)}
+        b.append(sample,option.parentElement.tagName==="OPTGROUP"?option.parentElement.label+" · "+option.label:option.label);
+        b.onclick=()=>{
+          if(!s.isConnected||!s.contains(option)||s.matches(":disabled")||option.matches(":disabled"))return sheet.close();
+          sheet.close();s.focus({preventScroll:true});
+          if(option.selected)return;
+          option.selected=true;
+          for(const event of ["input","change"])s.dispatchEvent(new Event(event,{bubbles:true}));
+        };
+        grid.append(b);
+      }
+      sheet.showModal();
+      if(search.hidden)grid.querySelector('[aria-pressed=true]:enabled')?.focus();
+      else sheet.querySelector("header button").focus();
+    }
+    const eligible=s=>s instanceof HTMLSelectElement&&!s.multiple&&s.size<=1&&s.options.length&&!s.matches(":disabled");
+    document.addEventListener("mousedown",e=>{
+      if(e.button===0&&eligible(e.target))e.preventDefault();
+    },true);
+    document.addEventListener("click",e=>{
+      if(eligible(e.target)){e.preventDefault();show(e.target)}
+    },true);
+    document.addEventListener("keydown",e=>{
+      if(!e.repeat&&eligible(e.target)&&(["Enter"," "].includes(e.key)||e.altKey&&e.key==="ArrowDown")){
+        e.preventDefault();show(e.target);
+      }
+    },true);
+  }
   function init() {
+    installChoiceSheet();
+    for(const [id,openLabel,closedLabel] of [["all-levels","Ver menos","Ver etapas"],["more-events","Ver menos","Ver más"]]){
+      const toggle=$(id);
+      toggle.onclick=()=>{
+        const expanded=toggle.getAttribute("aria-expanded")!=="true";
+        toggle.setAttribute("aria-expanded",String(expanded));
+        toggle.textContent=expanded?openLabel:closedLabel;
+        $(toggle.getAttribute("aria-controls")).classList.toggle("expanded",expanded);
+        if(!expanded)toggle.scrollIntoView({block:"nearest"});
+      };
+    }
     state = loadState();
     if (state.calories.bodyProfile) {
       const p = state.calories.bodyProfile;
