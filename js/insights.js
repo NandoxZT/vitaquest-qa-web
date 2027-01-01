@@ -119,6 +119,25 @@
     const compound=/sentadilla|prensa|dominada|remo|peso muerto|press|zancada|hip thrust/i.test(name);
     return (compound?120:60)+(rir<=1?60:rir===2?30:0);
   }
+  // Only compare adjacent, loaded sets of the same exercise. A cue never changes the timer.
+  function setAdvice(exercise,current,previous,planned,sameExercise){
+    const validRir=value=>Number.isInteger(value)&&value>=0&&value<=10;
+    if(!validRir(current?.rir))return null;
+    const duration=Math.max(restTarget(exercise?.name,current.rir),Math.min(300,Number(planned)||0));
+    const base={duration,tip:current.rir<=1?"Serie exigente. Descansa hasta recuperar la técnica.":"Retoma cuando puedas mantener la técnica."};
+    const valid=set=>validRir(set?.rir)&&Number.isInteger(set.reps)&&set.reps>0&&Number.isFinite(set.loadKg)&&set.loadKg>0;
+    if(!sameExercise||timed(exercise?.reps)||!valid(previous)||!valid(current)||previous.loadKg!==current.loadKg)return base;
+    const lost=previous.reps-current.reps;
+    const reserveDrop=previous.rir-current.rir;
+    if(lost>=2&&lost>=previous.reps*.2&&reserveDrop>=0)
+      return {duration:duration+30,tip:lost+" reps menos con la misma carga. Descansa más y baja el peso si pierdes técnica."};
+    if(lost===0&&reserveDrop>=2&&current.rir<=1)
+      return {duration:duration+30,tip:"Mismas reps con menos reserva. Descansa más antes de repetir."};
+    if(current.rir===0)return {...base,tip:"Sin reserva. Evita subir la carga en la próxima serie."};
+    if(lost<=0&&Math.min(previous.rir,current.rir)>=2)
+      return {...base,tip:"Dos series con margen. Mantén "+current.loadKg.toLocaleString("es")+" kg si conservas la técnica."};
+    return base;
+  }
   function alternatives(routines,name,gear){
     const target=muscle(name);
     return library(routines.filter(r=>r.equipment===gear||r.equipment==="none"))
@@ -464,6 +483,41 @@
     return {shopping,plan};
   }
   const nutrients=["kcal","prot","carbs","fat"];
+  function dailyTargets(calories){
+    const goal=Math.max(1000,calories.goalKcal||2000),custom=calories.macroGoals||{};
+    return {kcal:goal+(calories.burnedToday||0),prot:custom.prot||Math.round(goal*.25/4),
+      carbs:custom.carbs||Math.round(goal*.45/4),fat:custom.fat||Math.round(goal*.30/9)};
+  }
+  // Compare one serving with the remaining goals. Equal scores keep expiry order.
+  function balancedRecipes(ready,targets,totals){
+    const keys=["prot","carbs","fat"];
+    const remaining=Math.max(0,targets.kcal-totals.kcal);
+    const gaps=Object.fromEntries(keys.map(k=>[k,Math.max(0,targets[k]-totals[k])]));
+
+    const rows=ready.map(row=>{
+      const portion=serving(row.recipe);
+      const coverage=keys.reduce((sum,k)=>sum+Math.min(portion[k],gaps[k])/targets[k],0);
+      const fits=portion.kcal<=remaining;
+      return {...row,portion,coverage,fits};
+    });
+    const active=remaining>0&&rows.some(r=>r.fits&&r.coverage>0);
+    if(active)rows.sort((a,b)=>Number(b.fits)-Number(a.fits)||(a.fits?b.coverage-a.coverage:0));
+    return {active,rows};
+  }
+  // Multiple logs on the same date count as one day. Keep the latest portion.
+  function usualFoods(history,logs,today){
+    const days=new Map(),items=[];
+    for(const day of [{date:today,foodLogs:logs},...history.slice(-14).reverse()]){
+      if(!day.date||day.date>today||!Array.isArray(day.foodLogs))continue;
+      for(const item of day.foodLogs.slice().reverse()){
+        if(!item||typeof item.name!=="string"||!nutrients.every(k=>Number.isFinite(item[k])))continue;
+        if(!days.has(item.name)){days.set(item.name,new Set());items.push(item)}
+        days.get(item.name).add(day.date);
+      }
+    }
+    const count=item=>days.get(item.name)?.size||0;
+    return {items:items.sort((a,b)=>count(b)-count(a)),count};
+  }
   function serving(recipe){
     return Object.fromEntries(nutrients.map(k=>[k,recipe.items.reduce((sum,item)=>sum+item[k+"100"]*item.grams/100,0)/recipe.serves]));
   }
@@ -512,5 +566,5 @@
   function supplies(...args){
     return allocation(...args).missing;
   }
-  global.VitaInsights={restTarget,alternatives,progression,capacity,stockView,completed,timed,loaded,timeline,allocation,supplies,serving,training,advice,compare,draw,inventory,library,prescription};
+  global.VitaInsights={dailyTargets,balancedRecipes,usualFoods,restTarget,setAdvice,alternatives,progression,capacity,stockView,completed,timed,loaded,timeline,allocation,supplies,serving,training,advice,compare,draw,inventory,library,prescription};
 })(window);

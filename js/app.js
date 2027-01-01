@@ -634,21 +634,19 @@
       if($("rest-left").textContent!==left)$("rest-left").textContent=left;
     }
     const recovery=$("ce-recovery");
-    recovery.hidden=$("rest-tools").hidden||!Number.isInteger(vm.restRir);
-    const smart=$("rest-smart");
-    smart.hidden=recovery.hidden||!vm.isSessionLeader;
-    if(!smart.hidden){
-      const duration=VitaInsights.restTarget(vm.routine.exercises[vm.current.exerciseIndex]?.name,vm.restRir);
-      const caption="Desde ahora · "+duration+" s sugeridos";
-      if(smart.textContent!==caption)smart.textContent=caption;
-      smart.onclick=()=>workoutCtrl.setRest(duration);
-    }
-    if(!recovery.hidden){
-      const tip=vm.restRir<=1?"Serie exigente. Puedes ampliar el descanso si aún te falta recuperar.":"Retoma cuando puedas mantener la técnica.";
-      const text="RIR "+vm.restRir+" · "+tip;
-      if(recovery.textContent!==text)recovery.textContent=text;
-    }
     const ex=vm.routine?.exercises[vm.current?.exerciseIndex];
+    const advice=$("rest-tools").hidden?null:VitaInsights.setAdvice(ex,vm.lastSet,vm.previousSet,
+      vm.current.seconds,vm.nextWork?.exerciseIndex===vm.current.exerciseIndex);
+    recovery.hidden=!advice;
+    const smart=$("rest-smart");
+    smart.hidden=!advice||!vm.isSessionLeader;
+    if(advice){
+      const text="RIR "+vm.restRir+" · "+advice.tip;
+      if(recovery.textContent!==text)recovery.textContent=text;
+      const caption="Desde ahora · "+advice.duration+" s sugeridos";
+      if(smart.textContent!==caption)smart.textContent=caption;
+    }
+    smart.onclick=smart.hidden?null:()=>workoutCtrl.setRest(advice.duration);
     const editor=$("live-set");
     editor.hidden=!(free&&vm.isSessionLeader&&vm.status==="running");
     const key=[VitaStore.localScope(),vm.sessionId,vm.stepIndex].join("/");
@@ -819,6 +817,7 @@
     $("dash-available-pts").textContent = state.pointsBank;
   }
 
+  let weekMetric="waterMl",weekDate="",weekOwner;
   function renderWeeklyProgress() {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -837,7 +836,7 @@
         habitsDone: state.habits.filter((habit) => habit.done).length,
         habitsTotal: state.habits.length,
         workouts: Number(state.workoutsCompletedToday) || 0
-      } : saved ? {...saved} : { waterMl: 0, waterGoalMl: Number(state.water.goalMl) || 2000, habitsDone: 0, habitsTotal: 0, workouts: 0 });
+      } : saved ? {...saved} : {});
       days[days.length - 1].date = date;
       days[days.length - 1].recorded = key===todayKey || Number.isFinite(saved?.waterMl);
     }
@@ -871,11 +870,33 @@
     $("week-water-total").textContent = `${waterLiters.toLocaleString("es-CO", { maximumFractionDigits: 3 })} L`;
 
     const chart = $("weekly-water-chart");
+    const owner=VitaStore.localScope();
+    if(owner!==weekOwner){weekOwner=owner;weekMetric="waterMl";weekDate=""}
+    const labels={waterMl:"Agua",habitsDone:"Hábitos",workouts:"Rutinas"};
+    for(const button of document.querySelectorAll("[data-week-metric]")){
+      const metric=button.dataset.weekMetric;
+      button.setAttribute("aria-pressed",String(metric===weekMetric));
+      button.onclick=()=>{weekMetric=metric;renderWeeklyProgress()};
+    }
+    chart.setAttribute("aria-label",labels[weekMetric]+" · últimos siete días");
+    const previous=days.map(day=>{
+      const date=new Date(day.date);
+      date.setDate(date.getDate()-7);
+      return savedDays.get(localDateKey(date));
+    });
+    const has=row=>Number.isFinite(row?.[weekMetric])&&row[weekMetric]>=0;
+    const scale=Math.max(1,...[...days,...previous].filter(has).map(row=>row[weekMetric]));
+    const compare=previous.some(has);
+    const water=weekMetric==="waterMl";
+    $("week-key").textContent="Toca un día · — Sin registro"+(compare?" · ━ Semana anterior":"")+(weekMetric==="workouts"?"":" · ● Rutina");
     chart.replaceChildren();
     $("week-detail").textContent="";
-    days.forEach((day) => {
+    days.forEach((day,index) => {
       const goal = Math.max(500, Number(day.waterGoalMl) || 2000);
-      const percent = Math.min(100, Math.round(((Number(day.waterMl) || 0) / goal) * 100));
+      const percent = has(day)?day[weekMetric]*100/scale:0;
+      const prior=previous[index];
+      const unit=water?" ml":weekMetric==="workouts"?" rutinas":" hábitos";
+      const describe=row=>row[weekMetric]+(row[weekMetric]===1&&!water?unit.slice(0,-1):unit);
       const name = new Intl.DateTimeFormat("es-CO", { weekday: "short" }).format(day.date).replace(/\.$/, "");
       const column = document.createElement("div");
       column.className = "weekly-day";
@@ -883,11 +904,15 @@
       const dayButton=document.createElement("button");
       dayButton.type="button";
       const detail=day.date.toLocaleDateString("es-EC",{weekday:"long",day:"numeric",month:"short"})+" · "+
-        (day.recorded ? day.waterMl+" de "+goal+" ml" : "Sin registro de agua")+
-        (day.workouts>0 ? " · "+day.workouts+" rutinas":"");
+        (has(day)?water?day.waterMl+" de "+goal+" ml":describe(day):"Sin registro de "+labels[weekMetric].toLowerCase())+
+        (has(prior)?" · Semana anterior: "+describe(prior):"")+
+        (weekMetric!=="workouts"&&day.workouts>0?" · "+day.workouts+(day.workouts===1?" rutina":" rutinas"):"");
+      const key=localDateKey(day.date);
       dayButton.setAttribute("aria-label",detail);
-      dayButton.setAttribute("aria-pressed","false");
+      dayButton.setAttribute("aria-pressed",String(weekDate===key));
+      if(weekDate===key)$("week-detail").textContent=detail;
       dayButton.onclick=()=>{
+        weekDate=key;
         $("week-detail").textContent=detail;
         chart.querySelectorAll("button").forEach(el=>el.setAttribute("aria-pressed",String(el===dayButton)));
       };
@@ -899,18 +924,26 @@
       fill.className = "weekly-bar-fill";
       fill.style.height = percent === 0 ? "0%" : `${Math.max(5, percent)}%`;
       track.appendChild(fill);
+      if(has(prior)){
+        const tick=document.createElement("i");
+        tick.className="week-prior";
+        tick.style.bottom="clamp(0px,"+(prior[weekMetric]*100/scale)+"%,calc(100% - 3px))";
+        track.append(tick);
+      }
 
       const value = document.createElement("span");
       value.className = "weekly-water-value";
       value.textContent = `${(Number(day.waterMl) / 1000).toLocaleString("es-CO", { maximumFractionDigits: 3 })} L`;
       const label = document.createElement("span");
       label.className = "weekly-day-label";
-      if(!day.recorded)value.textContent="—";
+      if(!water)value.textContent=String(day[weekMetric]);
+      if(!has(day))value.textContent="—";
       label.textContent = name;
       const marker = document.createElement("span");
       marker.className = "week-workout-mark";
       marker.setAttribute("aria-hidden","true");
       marker.textContent = Number(day.workouts) > 0 ? "●" : "·";
+      marker.hidden=weekMetric==="workouts";
       if (day.date.getTime() === today.getTime()) column.classList.add("week-current-day");
       dayButton.append(track,value,label,marker);
       column.append(dayButton);
@@ -1207,9 +1240,7 @@
     $("cal-burned-display").textContent = `${burned} kcal`;
 
     // Macro targets approx 25% P (4 kcal/g), 45% C (4 kcal/g), 30% F (9 kcal/g)
-    const protTarget = state.calories.macroGoals?.prot || Math.round((goal * 0.25) / 4);
-    const carbsTarget = state.calories.macroGoals?.carbs || Math.round((goal * 0.45) / 4);
-    const fatTarget = state.calories.macroGoals?.fat || Math.round((goal * 0.30) / 9);
+    const {prot:protTarget,carbs:carbsTarget,fat:fatTarget}=VitaInsights.dailyTargets(state.calories);
 
     $("macro-prot-val").textContent = `${Math.round(totals.prot)}g / ${protTarget}g`;
     $("macro-carbs-val").textContent = `${Math.round(totals.carbs)}g / ${carbsTarget}g`;
@@ -2983,6 +3014,7 @@
     let planKey="",checked=new Set(),completedGoods=new Set(),goodsOwner;
     function planView(days,week,ready){
       ready=ready.filter(({recipe})=>[recipe,...recipe.items].every(item=>window.vqAtlas?.allowed(item.name)!==false));
+      if(!ready.length&&!$("tip").textContent)$("tip").textContent="Ninguna receta disponible coincide con tus filtros.";
       const r=selected(),owner=VitaStore.localScope();
       const key=JSON.stringify([owner,days[0],r?.id]);
       if(planKey!==key){checked.clear();planKey=key}
@@ -2998,26 +3030,28 @@
         for(const button of shelf.children)button.hidden=on&&!button.dataset.expiry;
       };
       const focus=$("focus");
-      if(focus.dataset.owner!==owner){focus.value="";focus.dataset.owner=owner}
+      if(focus.dataset.owner!==owner){focus.value="balance";focus.dataset.owner=owner}
       focus.onchange=()=>planView(days,week,ready);
       $("sort").hidden=!ready.length;
       const nutrient=focus.value;
-      const ranked=ready.map(item=>({...item,value:VitaInsights.serving(item.recipe)[nutrient]}));
+      const targets=VitaInsights.dailyTargets(state.calories),totals=getCalorieTotals();
+      const balance=nutrient==="balance"?VitaInsights.balancedRecipes(ready,targets,totals):null;
+      const ranked=balance?.rows||ready.map(item=>({...item,value:VitaInsights.serving(item.recipe)[nutrient]}));
       $("match").textContent="";
-      if(nutrient&&ready.length){
-        const kcal=Math.max(1000,state.calories.goalKcal||2000);
-        const fallback={prot:.25/4,carbs:.45/4,fat:.30/9};
-        const target=state.calories.macroGoals?.[nutrient]||Math.round(kcal*fallback[nutrient]);
-        const gap=Math.max(0,target-getCalorieTotals()[nutrient]);
+      if(balance&&ready.length){
+        $("match").textContent=balance.active?"Según tus kcal y nutrientes pendientes.":"Orden por caducidad.";
+      }else if(nutrient&&ready.length){
+        const gap=Math.max(0,targets[nutrient]-totals[nutrient]);
         if(gap)ranked.sort((a,b)=>Math.abs(a.value-gap)-Math.abs(b.value-gap));
         $("match").textContent=gap?"Faltan "+gap.toFixed(1)+" g · Primero la porción más cercana.":"Objetivo alcanzado · Orden por caducidad.";
       }
-      for(const {recipe,expiry,grams,value} of ranked){
+      for(const {recipe,expiry,grams,value,portion} of ranked){
         const b=document.createElement("button"),caption=document.createElement("small");
         b.type="button"; b.textContent=recipe.name;
         b.dataset.expiry=expiry;
         caption.textContent=expiry?"Aprovecha "+grams+" g · "+expiry.split("-").reverse().join("/"):"Ingredientes disponibles";
-        if(nutrient)caption.textContent=value.toFixed(1)+" g por porción · "+caption.textContent;
+        if(balance)caption.textContent=Math.round(portion.kcal)+" kcal · "+Math.round(portion.prot)+" g proteína"+(expiry?" · "+caption.textContent:"");
+        else if(nutrient)caption.textContent=value.toFixed(1)+" g por porción · "+caption.textContent;
         b.append(caption);Lumina.illustrate(b,recipe.items[0].name);
         b.onclick=()=>{$("pick").value=recipe.id;draw();$("pick").focus()};
         shelf.append(b);
@@ -3196,7 +3230,7 @@
       }
       const supply=entries=>window.VitaInsights.supplies(entries,recipes(),stock,today);
       const ready=Expedition.readyRecipes(recipes(),stock,today);
-      $("tip").textContent=ready.length?"Para hoy tienes ingredientes para una porción de "+ready.map(x=>x.recipe.name).join(", ")+"."+(ready[0].expiry?" La primera aprovecha un lote que vence el "+ready[0].expiry+".":""):!available.length?"Añade alimentos con los valores de su etiqueta en Despensa.":"Combina tus ingredientes y calcula la energía de cada porción.";
+      $("tip").textContent=ready.length?"":!available.length?"Añade alimentos con los valores de su etiqueta en Despensa.":"Combina tus ingredientes y calcula la energía de cada porción.";
       const week=(state.calories.menu||[]).filter(x=>days.includes(x.date)).sort((a,b)=>a.date.localeCompare(b.date));
       planView(days,week,ready);
       $("week").textContent=week.length?"":"Elige una receta y un día para empezar.";

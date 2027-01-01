@@ -294,6 +294,7 @@
         timeline,
         stepIndex,
         current,
+        previousSet:recovery&&current.setNumber>1?entries[current.exerciseIndex+"-"+(current.setNumber-1)]:null,
         lastSet:recovery?entries[current.exerciseIndex+"-"+current.setNumber]:null,
         restEndsAt:recovery && status==="running" && !ready ?
           (anchorAt||Date.now())+(position.remainingSec-phaseSec)*1000:null,

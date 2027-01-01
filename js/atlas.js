@@ -193,7 +193,28 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
   function place([x,y]){
    node.style.left=Math.max(13,Math.min(87,x))+"%";node.style.top=Math.max(15,Math.min(85,y))+"%";
   }
-  function commit(){undoLayout=null;store("spot_"+key(),[parseFloat(node.style.left),parseFloat(node.style.top)])}
+  function commit(){
+   const stage=$("ce-stage").getBoundingClientRect();
+   const x=parseFloat(node.style.left),y=parseFloat(node.style.top);
+   const others=[...stageWrap.querySelectorAll(".atlas-furniture:not([hidden])")]
+    .filter(other=>other!==node).map(other=>other.getBoundingClientRect());
+   const box=node.getBoundingClientRect();
+   const fits=(a,b)=>others.every(r=>
+    Math.abs(stage.left+a*stage.width/100-r.left-r.width/2)>=(box.width+r.width)/2+3||
+    Math.abs(stage.top+b*stage.height/100-r.top-r.height/2)>=(box.height+r.height)/2+3);
+   let spot=[x,y];
+   if(!fits(x,y)){
+    let best=Infinity;
+    spot=pos();
+    for(let a=13;a<=87;a+=2)for(let b=15;b<=85;b+=2){
+     const distance=((a-x)*stage.width)**2+((b-y)*stage.height)**2;
+     if(distance<best&&fits(a,b)){best=distance;spot=[a,b]}
+    }
+    place(spot);
+   }
+   undoLayout=null;
+   store("spot_"+key(),spot);
+  }
   select.onchange=()=>{if(select.selectedOptions[0]?.disabled)return refresh();undoLayout=null;store("decor_"+key(),select.value)};
   let origin,moved=false;
   node.onpointerdown=e=>{
@@ -685,8 +706,8 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
  function drawFood(){
   foodChoices.replaceChildren();
   const s=read(),starred=s.favouriteFoods||{},seen=new Set();
-  const recent=[...s.calories.foodLogs,...(s.dailyHistory||[]).slice(-14).flatMap(d=>d.foodLogs||[])];
-  const all=[...Object.values(starred),...s.calories.foodLogs.slice().reverse(),...recent.reverse()];
+  const usual=VitaInsights.usualFoods(s.dailyHistory||[],s.calories.foodLogs,today());
+  const all=[...Object.values(starred),...usual.items];
   for(const item of all){
    if(seen.size>=8)break;
    if(typeof item.name!=="string"||!allowed(item.name)||seen.has(item.name)||!["kcal","prot","carbs","fat"].every(k=>Number.isFinite(item[k])))continue;
@@ -703,7 +724,7 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
     logFoodEntry({...portions,meal:$("food-meal-select").value});
     amount.value="1";drawFood();
    });
-   el("small",portions.portion+" · "+portions.prot+" g de proteína",add);
+   el("small",(usual.count(item)>=3?"Habitual · ":"")+portions.portion+" · "+portions.prot+" g de proteína",add);
 
   }
   if(!seen.size)foodChoices.textContent="Aquí aparecerán los alimentos que registres.";

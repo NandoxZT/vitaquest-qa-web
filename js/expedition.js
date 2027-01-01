@@ -355,17 +355,29 @@
       }
       home.hidden=!!search.value.trim();
       by("no-place").hidden=!!count;
+      by("directory-count").textContent=query&&count?(count===1?"1 función":count+" funciones"):"";
     }
     const previous=refresh;
     refresh=()=>{previous?.();if(owner!==prefs())reloadPins()};
     reloadPins();
     search.oninput=()=>{filter();paint()};
+    // Follow visual DOM order, excluding folded groups and favourite toggles.
+    const hits=()=>[...nav.querySelectorAll("button:not(.pin):not(:disabled)")].filter(b=>b.getClientRects().length);
     search.onkeydown=e=>{
-      if(e.key!=="Enter"||e.isComposing||!search.value.trim())return;
+      if(e.isComposing||!search.value.trim()||!["Enter","ArrowDown","ArrowUp"].includes(e.key))return;
       e.preventDefault();
-      const hits=sections.flatMap(s=>s.rows).filter(([b])=>!b.hidden);
-      if(hits.length===1)hits[0][0].focus();
+      const list=hits();
+      if(e.key==="ArrowUp")list.at(-1)?.focus();
+      else list[0]?.focus();
     };
+    nav.addEventListener("keydown",e=>{
+      if(!search.value.trim()||e.altKey||e.ctrlKey||e.metaKey||!["ArrowDown","ArrowUp","Home","End"].includes(e.key))return;
+      const list=hits(),i=list.indexOf(e.target);
+      if(i<0)return;
+      e.preventDefault();
+      const next=e.key==="Home"?0:e.key==="End"?list.length-1:i+(e.key==="ArrowUp"?-1:1);
+      (list[next]||search).focus();
+    });
     by("reset-search").onclick=()=>{search.value="";filter();search.focus()};
     modal.addEventListener("close",()=>{search.value="";filter()});
     by("travel").onclick=by("explore").onclick=()=>{
@@ -856,7 +868,7 @@
         light.selectedIndex=deco.selectedIndex=0;
         try{
           const saved=localStorage.getItem(owner);
-          if(/^[012][0123]$/.test(saved)){light.selectedIndex=+saved[0];deco.selectedIndex=+saved[1]}
+          if(/^[0123][0123]$/.test(saved)){light.selectedIndex=+saved[0];deco.selectedIndex=+saved[1]}
         }catch{}
         room();adventureRoom();
       }else{monthly=false;period=0;limit=7;el("filter").selectedIndex=0;journal()}
@@ -1083,7 +1095,10 @@
     panel.addEventListener("close",positionPet);
     new MutationObserver(positionPet).observe(panel,{attributes:true,attributeFilter:["open"]});
     new MutationObserver(positionPet).observe(by("tab-companion"),{attributes:true,attributeFilter:["class"]});
-    petLink.addEventListener("pointerenter",()=>mapPet?.act("joy"));
+    petLink.addEventListener("pointerenter",event=>{
+      const box=petLink.getBoundingClientRect();
+      mapPet?.act("joy",box.width&&Number.isFinite(event.clientX)?2*(event.clientX-box.left)/box.width-1:0);
+    });
     // Recover once on return, never recreate a failed context every frame.
     function resumeValley(){
       if(terrainLost){terrainLost=false;valleyKey=null}
@@ -1328,12 +1343,12 @@
         camera.hidden=house||!navigator.mediaDevices?.getUserMedia;
         const room=visit||(house?global.vqAtlas.home():null);
         if(visit)by("arc-title").textContent="De visita · "+speciesTitle;
-        viewer=global.arcadiaStudio(canvas,{...c,home:room,guest:room?.guest,lanterns:global.vqAtlas.hasReward("lanterns"),festival:global.vqAtlas.hasReward("festival"),charm:global.vqAtlas.charm(),pace:global.vqAtlas.bond().pace},chosenForm(c));
+        viewer=global.arcadiaStudio(canvas,{...c,home:room,roomLight:visit?0:Number(el("stage").dataset.light),guest:room?.guest,lanterns:global.vqAtlas.hasReward("lanterns"),festival:global.vqAtlas.hasReward("festival"),charm:global.vqAtlas.charm(),pace:global.vqAtlas.bond().pace},chosenForm(c));
         canvas.addEventListener("pet-touch",e=>{
           const greeting=e.detail==="wave"?"¡Hola!":"¡Gracias por la caricia!";
           voice.textContent=(greeting+" "+global.vqAtlas.bond(e.detail).response.trim()).trim();
         });
-        canvas.addEventListener("room-touch",e=>voice.textContent=({stool:"¡Un descanso!",telescope:"¡A mirar estrellas!",dim:"El cristal descansa",crystal:"¡El cristal brilla!",lamp:"Luz cambiada",books:"¡Hora del cuento!",bed:"Dulces sueños…",plant:"¡Qué bien huele!"})[e.detail]||"¡Voy!");
+        canvas.addEventListener("room-touch",e=>voice.textContent=({stool:"¡Un descanso!",telescope:"¡A mirar estrellas!",dim:"El cristal descansa",crystal:"¡El cristal brilla!",lamp:"Lámpara encendida",dark:"Lámpara apagada",stars:"¡Encontré una estrella!",story:"Una página más…",books:"¡Hora del cuento!",bed:"Dulces sueños…",plant:"¡Qué bien huele!"})[e.detail]||"¡Voy!");
         by("arc-voice").textContent=house?(room.guest?"Toca un mueble · Arrastra para girar":"Toca el suelo o un mueble · Arrastra para girar"):global.vqAtlas.bond().info;
         canvas.addEventListener("webglcontextlost",()=>{if(studio.open&&canvas.isConnected)studio.close()});
         studio.showModal();
@@ -1665,7 +1680,7 @@
  const greetings=['Cuenta conmigo','Hoy a tu ritmo','Gracias por acompañarme','Disfruta tu descanso'];
  const names=['Sol','Luna'], gifts=['Flor de luna','Estrella','Hoja dorada'];
  // Keep the live WebGL canvas and round only while the same home is shared.
- let activeVisit=null;
+ let activeVisit=null,challenge=null;
  function visitKey(state){
    const extras=state?.pairExtras,home=extras?.homes?.[1-me];
    return state?.accepted&&home?JSON.stringify([state.id,me,home,extras.profiles]):null;
@@ -1703,7 +1718,7 @@
  const request=connected?cmd=>window.vqPairRequest(cmd):window.togetherQA||local;
  let epoch=0,seen='',activeId=null,revision=null,day=null;
  function invalidate(){
-   showModels=false;epoch++;day=null;revision=null;seen='';activeId=null;changed=false;queued=false;
+   challenge=null;showModels=false;epoch++;day=null;revision=null;seen='';activeId=null;changed=false;queued=false;
    cleanup();root.replaceChildren();by('status').textContent='';box.open=false;
  }
  function add(parent,tag,text,cls){
@@ -1762,6 +1777,10 @@
    const retained=activeVisit&&activeVisit.key===visitKey(state)?activeVisit:null;
    cleanup(retained);root.replaceChildren();
    const extras=state?.pairExtras;
+   // Celebrate a confirmed transition in the same room, never the initial read.
+   const complete=!!(state?.marks?.[0]&&state?.marks?.[1]);
+   const celebrateNow=complete&&challenge?.id===state.id&&challenge.day===state.day&&!challenge.complete;
+   challenge=state?.accepted&&state.day?{id:state.id,day:state.day,complete}:null;
    const names=[extras?.profiles[0]?.nickname||'Sol',extras?.profiles[1]?.nickname||'Luna'];
    const other=1-me,name=names[other];
    const call=(op,data)=>run(op,{id:state?.id,...data});
@@ -1871,6 +1890,15 @@
              visiting=window.arcadiaStudio(canvas,{species,xp:0,palette:pet.palette,home:shared,guest:friend},pet.element);
              activeVisit={key:visitKey(state),node:visit,rig:visiting,close:leave};
              visiting.act('wave');
+             if(extras.waves){
+               const greet=button(visit,'Saludar desde la casa',()=>call('wave'),true);
+               activeVisit.syncWave=(received,sent)=>{
+                 const incoming=received>0;
+                 greet.disabled=sent>50000;
+                 greet.textContent=greet.disabled?'Saludo enviado ✦':incoming?'Devolver el saludo':'Saludar desde la casa';
+               };
+               activeVisit.syncWave(Date.parse(extras.waves[other])+60000-Date.now(),Date.parse(extras.waves[me])+60000-Date.now());
+             }
              const result=add(visit,'output','');
              let sequence=[],index=0;
              const moves=[['Salto','joy'],['Saludo','wave'],['Mimo','cuddle']];
@@ -1917,6 +1945,11 @@
          const received=Date.parse(inbound)+60000-now,sent=Date.parse(outbound)+60000-now;
          wave.textContent=received>0?names[other]+' te saluda ✦':sent>0?'Saludo enviado':'';
          wave.hidden=!wave.textContent;
+         activeVisit?.syncWave?.(received,sent);
+         if(activeVisit&&received>0&&activeVisit.lastWave!==inbound){
+           activeVisit.lastWave=inbound;
+           activeVisit.rig.act('wave');
+         }
          if(received>0||sent>0)expire=setTimeout(updateWave,1000);
        }
        updateWave();
@@ -1924,6 +1957,7 @@
      }
      scene.addEventListener('celebrate',()=>{
        rigs.forEach(rig=>rig.act('joy'));
+       activeVisit?.rig.act('joy');
        icons.removeAttribute('data-party');
        void icons.offsetWidth;
        icons.dataset.party='yes';
@@ -1938,6 +1972,17 @@
      const days=state.sharedDays?.length||0;
      const level=days>=5?4:days>=3?3:days>=1?2:1;
      add(scene,'strong',['🌱 Semilla','🌿 Brote','🌳 Árbol','🌸 Floración'][level-1]+' · vínculo semanal '+level);
+     const next=[1,3,5].find(n=>n>days);
+     const progress=add(scene,'progress','','tg-bond-progress');
+     progress.max=5;progress.value=Math.min(days,5);
+     progress.setAttribute('aria-label','Días de reto compartido esta semana');
+     const remaining=next-days;
+     const bond=add(scene,'small',next?(remaining===1?'Un día más':remaining+' días más')+' para '+['','Brote','','Árbol','','Floración'][next]:'✦ Vínculo semanal completo','tg-bond-note');
+     if(celebrateNow){
+       scene.dispatchEvent(new Event('celebrate'));
+       bond.setAttribute('role','status');
+       bond.textContent='¡Lo lograron juntos! · '+bond.textContent;
+     }
      const half={luna:'#30245c',rosa:'#9e4270',bosque:'#126353'};
      scene.style.backgroundImage='linear-gradient(112deg,'+(half[extras.profiles[0]?.style]||half.luna)+'b0,'+(half[extras.profiles[1]?.style]||half.bosque)+'9a),url("icons/valley.webp")';
      const profile=add(root,'details','');
@@ -1993,6 +2038,8 @@
          ['Puente de cristal','Haz una pausa para beber agua.','Descansa la vista mirando a lo lejos.'],
          ['Mirador de las estrellas','Respira despacio tres veces.','Recuerda algo agradable del día.']
        ];
+       const guides=[0,1].map(i=>extras.profiles[i]?.pet||(i?'dragon':'fox'));
+       const invitations={bunny:'Busca algo suave cerca de ti.',fox:'Encuentra un objeto del color del bosque.',dragon:'Busca algo del color del fuego.',sakura:'Encuentra algo del color de una flor.',wolf:'Escucha un sonido a lo lejos.',axolotl:'Encuentra algo azul.',kitten:'Busca un lugar cómodo.',panda:'Busca algo verde.',sprout:'Encuentra algo que te recuerde la naturaleza.'};
        const steps=extras.journey,stage=Math.min(steps[0]||0,steps[1]||0);
        const route=add(root,'details','','tg-route');
        add(route,'summary',stage===3?'✦ Expedición completada':'Expedición en pareja · '+stage+'/3');
@@ -2005,7 +2052,9 @@
        if(stage<3){
          if(steps[me]>stage)add(route,'p','Tu parte está lista. Falta '+names[other]+'.');
          else{
-           add(route,'p',stages[stage][1+((me+stage)%2)]);
+           const guide=guides[me],partner=names[other];
+           const cue=stage===2?(me===0?invitations[guide]+' Dale una pista a '+partner+'.':'Escucha la pista de '+partner+' e intenta adivinar qué encontró.'):stages[stage][1+((me+stage)%2)];
+           add(route,'p',VitaCompanion.CREATURES[guide].name+' · '+cue,'tg-step-cue');
            button(route,'Completar mi etapa',()=>call('journey',{day:state.day,step:stage}));
          }
        }
@@ -2315,7 +2364,7 @@
        by('status').textContent='Sin conexión. Tu borrador sigue aquí. Revisa antes de enviar.';
        return;
      }
-     showModels=false;epoch++;day=null;revision=null;seen='';queued=false;
+     challenge=null;showModels=false;epoch++;day=null;revision=null;seen='';queued=false;
      cleanup();root.replaceChildren();
      by('status').textContent='Sin conexión. Consultaremos el valle al volver.';
    });
