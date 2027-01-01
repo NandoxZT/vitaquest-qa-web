@@ -294,7 +294,7 @@
         timeline,
         stepIndex,
         current,
-        previousSet:recovery&&current.setNumber>1?entries[current.exerciseIndex+"-"+(current.setNumber-1)]:null,
+        previousSet:gym()&&current?.setNumber>1?entries[current.exerciseIndex+"-"+(current.setNumber-1)]:null,
         lastSet:recovery?entries[current.exerciseIndex+"-"+current.setNumber]:null,
         restEndsAt:recovery && status==="running" && !ready ?
           (anchorAt||Date.now())+(position.remainingSec-phaseSec)*1000:null,
@@ -366,6 +366,20 @@
       announceSessionChange();
     }
 
+    function correctSet(id,index,entry) {
+      if(!gym() || status!=="running" || !isLeader() || sessionId!==id ||
+         positionAt(currentElapsed()).stepIndex!==index || timeline[index]?.type!=="rest")return false;
+      const {reps,loadKg,rir}=entry||{};
+      if(!Number.isInteger(reps)||reps<1||reps>9999||
+         (loadKg!==null&&(!Number.isFinite(loadKg)||loadKg<0||loadKg>1000||Math.round(loadKg*100)/100!==loadKg))||
+         (rir!==null&&(!Number.isInteger(rir)||rir<0||rir>10)))return false;
+      const step=timeline[index];
+      entries[step.exerciseIndex+"-"+step.setNumber]={reps,loadKg,rir};
+      emitRender();
+      announceSessionChange();
+      return true;
+    }
+
     function skip(entry) {
       if (!selectedRoutine || status === "done") return;
       const position = positionAt(currentElapsed());
@@ -427,7 +441,7 @@
       selectRoutine,
       start,
       pause,
-      skip, adjustRest, setRest:seconds=>adjustRest(seconds,true),
+      skip, correctSet, adjustRest, setRest:seconds=>adjustRest(seconds,true),
       reset,
       syncSession,
       getTotalDurationSec,

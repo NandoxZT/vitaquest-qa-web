@@ -644,7 +644,7 @@
 <label>Mis platos<select id="plate-presets"><option value="">Seleccionar plato</option></select></label></form></details>
 <div id="food-catalog-panel">
               <div class="search-row">
-                <input type="search" id="food-search-input" placeholder="Buscar alimento (ej. pollo, huevo, avena, manzana)..." />
+                <input type="search" id="food-search-input" placeholder="Buscar alimento o escribir 120 g arroz" />
                 <select id="food-meal-select" aria-label="Momento del día">
                   <option value="Desayuno">Desayuno</option>
                   <option value="Almuerzo">Almuerzo</option>
@@ -657,13 +657,15 @@
 
             <!-- Barcode & Camera Scanner Panel -->
             <section id="food-photo-panel" class="food-photo-panel hidden" aria-labelledby="food-photo-heading">
-  <div class="food-photo-intro"><h3 id="food-photo-heading">Registra tu plato con una foto</h3><p>La foto sirve como guía visual. Busca los alimentos del plato en el catálogo y confirma sus porciones para calcular los nutrientes.</p><p class="small-note">La imagen se muestra solo en este dispositivo: no se sube ni se guarda. La app todavía no reconoce alimentos automáticamente.</p></div>
+  <div class="food-photo-intro"><h3 id="food-photo-heading">Registra tu plato con una foto</h3><p>La foto se queda en tu dispositivo. Revisa los ingredientes y las cantidades antes de registrar.</p></div>
   <label class="btn btn-secondary food-photo-pick">📷 Tomar o elegir foto<input id="food-photo-input" type="file" accept="image/*" capture="environment"></label>
   <div id="food-photo-preview-wrap" class="food-photo-preview-wrap hidden"><img id="food-photo-preview" alt="Foto temporal de tu plato"><button id="food-photo-clear" class="btn btn-ghost btn-sm" type="button">Quitar foto</button></div>
+  <button type="button" class="btn btn-secondary" id="photo-analyze" hidden>Analizar en este dispositivo</button>
+  <small role="status" id="photo-status"></small><div id="photo-suggestions" class="pantry-photo-options"></div>
   <label>Comida<select id="photo-meal-select"><option>Desayuno</option><option selected>Almuerzo</option><option>Cena</option><option>Snack</option></select></label>
-  <label for="photo-food-search">Busca un alimento para añadirlo</label><input id="photo-food-search" type="search" placeholder="Ej. arroz, pollo, ensalada">
+  <label for="photo-food-search">Busca un alimento para añadirlo</label><input id="photo-food-search" type="search" placeholder="Ej. arroz o 120 g de arroz">
   <div id="photo-pantry-options" class="pantry-photo-options"></div><div id="photo-food-results" class="food-catalog-list"></div>
-  <div class="photo-plate-summary"><h4>Alimentos del plato</h4><div id="photo-plate-items"><p class="muted">Todavía no has añadido alimentos.</p></div><p id="photo-plate-totals" aria-live="polite">Estimación: 0 kcal</p><button id="photo-plate-save" class="btn btn-primary" type="button" disabled>Registrar plato</button></div>
+  <div class="photo-plate-summary"><h4>Alimentos del plato</h4><div id="photo-plate-items"><p class="muted">Todavía no has añadido alimentos.</p></div><p id="photo-plate-totals" aria-live="polite">Estimación: 0 kcal</p><small id="plate-focus" hidden></small><button id="photo-plate-save" class="btn btn-primary" type="button" disabled>Registrar plato</button></div>
 </section>
 <div id="food-barcode-panel" class="hidden">
               <div class="scanner-box">
@@ -971,8 +973,13 @@
 <label><span id="live-unit">Reps</span><input type="number" inputmode="numeric" min="1" max="9999" step="1" id="live-reps"></label>
 <label>kg<input type="number" inputmode="decimal" min="0" max="1000" step="0.01" id="live-kg"></label>
 <label>RIR<input type="number" inputmode="numeric" min="0" max="10" step="1" id="live-rir"></label>
-<button type="button" hidden class="chip-btn" id="ely-load"></button><small id="live-reference"></small></fieldset>
-<small id="ce-recovery" hidden></small><div id="rest-tools" hidden><button id="rest-smart" type="button" hidden></button><div id="rest-presets"><small id="rest-last" hidden></small><small id="rest-next"></small><progress id="rest-series" aria-label="Series completadas del ejercicio"></progress><div id="rest-readout"><strong id="rest-left"></strong><small id="rest-end">Ajustar desde ahora</small></div><button type="button" data-seconds="60">1 min</button><button type="button" data-seconds="90">90 s</button><button type="button" data-seconds="120">2 min</button><button type="button" data-seconds="180">3 min</button></div><details id="custom-rest"><summary>Otro descanso</summary><label>Segundos <input type="number" inputmode="numeric" id="rest-seconds" min="1" max="600" required value="75"></label><button type="button" id="apply-rest">Aplicar</button></details><button type="button" id="less-rest">−15 s</button><button type="button" id="more-rest">+15 s</button></div>
+<button type="button" hidden class="chip-btn" id="ely-load"></button><button type="button" hidden class="chip-btn" id="repeat-load"></button><button type="button" hidden class="chip-btn" id="lighter-load"></button><small id="live-reference"></small></fieldset>
+<small id="ce-recovery" hidden></small><div id="rest-tools" hidden><button id="rest-smart" type="button" hidden></button><div id="rest-presets"><div id="rest-record"><small id="rest-last" hidden></small><button type="button" id="rest-edit" aria-controls="fix-set" aria-expanded="false" hidden>Corregir</button></div>
+<fieldset id="fix-set" hidden><legend>Última serie</legend>
+<label><span id="fix-unit">Reps</span><input type="number" inputmode="numeric" min="1" max="9999" step="1" required id="fix-reps"></label>
+<label>kg<input type="number" inputmode="decimal" min="0" max="1000" step="0.01" id="fix-kg"></label>
+<label>RIR<input type="number" inputmode="numeric" min="0" max="10" step="1" id="fix-rir"></label>
+<button type="button" id="fix-cancel">Cancelar</button><button type="button" id="fix-save">Guardar serie</button></fieldset><small id="rest-next"></small><progress id="rest-series" aria-label="Series completadas del ejercicio"></progress><div id="rest-readout"><strong id="rest-left"></strong><small id="rest-end">Ajustar desde ahora</small></div><button type="button" data-seconds="60">1 min</button><button type="button" data-seconds="90">90 s</button><button type="button" data-seconds="120">2 min</button><button type="button" data-seconds="180">3 min</button></div><details id="custom-rest"><summary>Otro descanso</summary><label>Segundos <input type="number" inputmode="numeric" id="rest-seconds" min="1" max="600" required value="75"></label><button type="button" id="apply-rest">Aplicar</button></details><button type="button" id="less-rest">−15 s</button><button type="button" id="more-rest">+15 s</button></div>
             <div class="timer-controls">
                 <button id="workout-start-btn" class="btn btn-primary" type="button" disabled>▶ Iniciar</button>
                 <button id="workout-pause-btn" class="btn btn-secondary" type="button" disabled>Pausar</button>
@@ -1570,7 +1577,7 @@
     <button id="open-updates" type="button" class="profile-row btn btn-secondary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14-3l2 2m0-5v5h-5m5 7a8 8 0 0 1-14 3l-2-2m0 5v-5h5"/></svg>Actualizaciones</button>
     <button id="profile-notify" class="profile-row btn btn-ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11a7 7 0 0 1 14 0v3l2 3H3l2-3zM10 20h4"/></svg>Permitir notificaciones</button>
     <span role="status" id="notification-result"></span>
-    <details class="more" id="versions"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5m0-9v.2"/></svg>Versión y recuperación</summary><small id="client-edition">VitaQuest QA · Aurora · web 164</small>
+    <details class="more" id="versions"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5m0-9v.2"/></svg>Versión y recuperación</summary><small id="client-edition">VitaQuest QA · Aurora · web 174</small>
       <strong id="edition-platform"></strong>
       <p id="edition-help"></p>
       <button type="button" class="chip-btn" id="edition-check" hidden>Buscar versión web</button>
@@ -1762,7 +1769,7 @@
 <path data-growth="5" fill="#ffa9ca" d="M36 58l4 6 7 2-7 2-4 7-3-7-7-2 7-2zm47-30 4 7 7 2-7 3-4 6-3-6-7-3 7-2z"/>
 <g data-growth="6" fill="#ffe396"><circle cx="105" cy="61" r="6"/><circle cx="50" cy="39" r="5"/><circle cx="61" cy="74" r="5"/></g>
 <path data-growth="7" fill="#fff3a1" d="M72 1l5 10 11 2-8 8 2 11-10-5-10 5 2-11-8-8 11-2z"/></g></svg>
-<div><small>ÁRBOL DE LA VIDA</small><strong id="ce-level"></strong><progress id="ce-growth" max="100" aria-label="Progreso de evolución"></progress><span id="ce-goal"></span></div></section>
+<div><small>ÁRBOL DE LA VIDA</small><strong id="ce-level"></strong><progress id="ce-growth" max="100" aria-label="Progreso de evolución"></progress><button id="ce-goal" type="button" class="chip-btn" aria-controls="ce-evo"></button></div></section>
 <details id="ce-evo"><summary>Explorar evoluciones</summary>
 <label>Etapa<select id="ce-phase"></select></label><div id="ce-preview" aria-hidden="true"></div><p id="ce-story"></p></details>
 <h3 class="arc-custom">Ambiente y compañero</h3><label>Forma de Lumi<select id="ce-form"></select></label><label>Cielo del valle<select id="ce-sky"></select></label><small id="ce-reward"></small>

@@ -566,5 +566,41 @@
   function supplies(...args){
     return allocation(...args).missing;
   }
-  global.VitaInsights={dailyTargets,balancedRecipes,usualFoods,restTarget,setAdvice,alternatives,progression,capacity,stockView,completed,timed,loaded,timeline,allocation,supplies,serving,training,advice,compare,draw,inventory,library,prescription};
+  function catalogSearch(text){
+    const clean=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
+    const query=clean(text);
+    const prefix=query.match(/^(\d+(?:[.,]\d+)?)\s*(?:g|gramos?)\s+(?:de\s+)?(.+)$/)
+    const suffix=query.match(/^(.+?)\s+(\d+(?:[.,]\d+)?)\s*(?:g|gramos?)$/);
+    const amount=prefix||(suffix&&[null,suffix[2],suffix[1]]);
+    const grams=amount?Number(amount[1].replace(",",".")):null;
+    const terms=(amount?amount[2]:query).split(/\s+/);
+    return {grams,matches:food=>terms.every(word=>clean(food.name).includes(word))};
+  }
+  function portionWeight(portion){
+    const label=String(portion).trim();
+    const nested=label.match(/^[^()]*\(([^()]+)\)$/);
+    const match=(nested?nested[1].trim():label).match(/^(\d+(?:[.,]\d+)?)\s*g$/i);
+    const weight=match&&Number(match[1].replace(",","."));
+    return weight>0&&Number.isFinite(weight)?weight:null;
+  }
+  function plateFocus(targets,logged,plate){
+    const names={prot:"proteína",carbs:"carbohidratos",fat:"grasas"};
+    const macros=Object.keys(names).map(key=>({
+      key,ratio:(logged[key]+plate[key])/targets[key]
+    }));
+    if(!macros.every(x=>Number.isFinite(x.ratio)&&x.ratio>=0))return "";
+    const {key,ratio}=macros.sort((a,b)=>a.ratio-b.ratio)[0];
+    if(ratio>=1)return "Con este plato alcanzarías tus tres metas de macronutrientes.";
+    const percent=Math.floor(ratio*100);
+    const suggestion=targets.kcal>logged.kcal+plate.kcal&&ratio<0.8?
+      " Si buscas equilibrar el día, prioriza "+names[key]+" en tu próxima comida.":"";
+    return "Con este plato llegarías al "+percent+" % de tu meta de "+names[key]+"."+suggestion;
+  }
+  function lighterLoad(ex,last){
+    if(!ex||timed(ex.reps)||last?.rir!==0||!(last.reps>0)||
+       !Number.isFinite(last.loadKg)||last.loadKg<=0||last.loadKg>1000)return null;
+    const kg=Math.round(last.loadKg*95)/100;
+    return kg>0&&kg<last.loadKg?kg:null;
+  }
+  global.VitaInsights={plateFocus,lighterLoad,catalogSearch,portionWeight,dailyTargets,balancedRecipes,usualFoods,restTarget,setAdvice,alternatives,progression,capacity,stockView,completed,timed,loaded,timeline,allocation,supplies,serving,training,advice,compare,draw,inventory,library,prescription};
 })(window);

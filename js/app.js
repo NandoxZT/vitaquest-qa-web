@@ -576,6 +576,10 @@
   }
   function guideSession(vm,ex){
     const box=$("lumi-set"),reuse=$("ely-load");
+    const repeat=$("repeat-load");
+    const lighter=$("lighter-load");
+    lighter.hidden=true;
+    repeat.hidden=true;
     reuse.hidden=true;
     box.hidden=vm.routine?.format!=="sets"||!ex||vm.status==="done";
     if(box.hidden)return;
@@ -592,7 +596,28 @@
       if(previous&&[previous.reps,previous.loadKg,previous.rir].some(Number.isFinite))break;
       previous=null;
     }
-    if(Number.isFinite(previous?.loadKg)&&previous.loadKg>0&&!$("live-set").hidden){
+    const option=VitaInsights.lighterLoad(ex,vm.previousSet);
+    if(option!==null&&!$("live-set").hidden){
+      lighter.hidden=false;
+      lighter.textContent="RIR 0 · Probar "+option.toLocaleString("es")+" kg (−5 %)";
+      lighter.onclick=()=>{
+        const input=$("live-kg");
+        input.value=option;
+        input.dispatchEvent(new Event("input",{bubbles:true}));
+        input.focus();
+      };
+    }
+    const weight=vm.previousSet?.loadKg;
+    if(Number.isFinite(weight)&&weight>0&&!$("live-set").hidden){
+      repeat.hidden=false;
+      repeat.textContent="Repetir "+weight+" kg";
+      repeat.onclick=()=>{
+        const input=$("live-kg");
+        input.value=weight;
+        input.dispatchEvent(new Event("input",{bubbles:true}));
+      };
+    }
+    if(Number.isFinite(previous?.loadKg)&&previous.loadKg>0&&previous.loadKg!==weight&&!$("live-set").hidden){
       reuse.hidden=false;
       reuse.textContent="Usar "+previous.loadKg+" kg";
       reuse.onclick=()=>{
@@ -650,6 +675,37 @@
     const editor=$("live-set");
     editor.hidden=!(free&&vm.isSessionLeader&&vm.status==="running");
     const key=[VitaStore.localScope(),vm.sessionId,vm.stepIndex].join("/");
+    const edit=$("rest-edit"),fix=$("fix-set");
+    edit.hidden=$("rest-tools").hidden||!vm.isSessionLeader;
+    const closeFix=()=>{
+      fix.hidden=true;
+      edit.setAttribute("aria-expanded","false");
+      $("fix-save").onclick=null;
+    };
+    if(edit.hidden||fix.dataset.key!==key)closeFix();
+    if(!edit.hidden){
+      edit.textContent=vm.lastSet?"Corregir":"Registrar serie";
+      edit.onclick=()=>{
+        if(!fix.hidden)return closeFix();
+        const scope=VitaStore.localScope();
+        fix.dataset.key=key;
+        $("fix-unit").textContent=VitaInsights.timed(ex?.reps)?"Segundos":"Reps";
+        const fields=Array.from(fix.querySelectorAll("input"));
+        const last=vm.lastSet;
+        [last?.reps,last?.loadKg,last?.rir].forEach((v,i)=>fields[i].value=v??"");
+        fix.hidden=false;
+        edit.setAttribute("aria-expanded","true");
+        fields[0].focus();
+        $("fix-cancel").onclick=()=>{closeFix();edit.focus()};
+        $("fix-save").onclick=()=>{
+          for(const field of fields)if(!field.reportValidity())return;
+          const [reps,loadKg,rir]=fields.map(f=>f.value===""?null:f.valueAsNumber);
+          if(scope===VitaStore.localScope()&&workoutCtrl.correctSet(vm.sessionId,vm.stepIndex,{reps,loadKg,rir})){
+            closeFix();edit.focus();
+          }
+        };
+      };
+    }
     if(editor.dataset.key!==key){
       editor.dataset.key=key;
       for(const input of editor.querySelectorAll("input"))input.value="";
@@ -1260,10 +1316,43 @@
     renderPantry();
   }
 
+  let photoRequest=null;
+  function addMeasured(food,grams){
+    photoPlateItems.push({food,grams,qty:grams/VitaInsights.portionWeight(food.portion)});
+    renderPhotoPlateDraft();
+    $("photo-plate-items").lastElementChild.querySelector("input").focus();
+  }
+  async function analyzePhoto(blob){
+    const request=photoRequest=new AbortController();
+    const button=$("photo-analyze"),status=$("photo-status"),box=$("photo-suggestions");
+    button.disabled=true;
+    status.textContent="Analizando en este dispositivo…";
+    const timer=setTimeout(()=>request.abort(),45000);
+    try{
+      const foods=VitaStore.DEFAULT_FOODS.filter(f=>VitaInsights.portionWeight(f.portion)&&window.vqAtlas?.allowed(f.name)!==false);
+      const results=await VitaPhotos.suggest(blob,foods,request.signal);
+      request.signal.throwIfAborted();
+      status.textContent=results.length?"Estimación aproximada. Toca para añadir y corrige los gramos. Revisa también aceites y salsas.":"Sin coincidencias claras. Busca los ingredientes abajo.";
+      for(const {food,low,high} of results){
+        const chip=document.createElement("button");
+        chip.type="button";chip.className="chip-btn";
+        chip.textContent="+ "+food.name+" · "+low+"–"+high+" g";
+        chip.onclick=()=>{chip.remove();addMeasured(food,Math.round((low+high)/2))};
+        box.append(chip);
+      }
+      button.hidden=!!results.length;
+    }catch{
+      if(photoRequest===request)status.textContent="No se pudo analizar. Puedes añadir los alimentos manualmente.";
+    }finally{
+      clearTimeout(timer);
+      if(photoRequest===request){photoRequest=null;button.disabled=false}
+    }
+  }
   function renderPhotoFoodOptions() {
-    const query = ($("photo-food-search").value || "").trim().toLowerCase();
+    const {matches,grams}=VitaInsights.catalogSearch($("photo-food-search").value);
     const list = $("photo-food-results");
-    const foods = getAllFoods(state).filter(food => food.name.toLowerCase().includes(query)).slice(0, 25);
+    const foods = getAllFoods(state).filter(food => matches(food)&&window.vqAtlas?.allowed(food.name)!==false&&
+      (grams===null||grams>=1&&Number.isInteger(grams*10)&&grams<=Math.min(5000,20*VitaInsights.portionWeight(food.portion)))).slice(0,25);
     list.replaceChildren();
     foods.forEach(food => {
       const row = document.createElement("div"); row.className = "food-catalog-item";
@@ -1272,7 +1361,8 @@
       const detail = document.createElement("span"); detail.textContent = food.portion + " · " + food.kcal + " kcal";
       info.append(name, detail);
       const add = document.createElement("button"); add.type = "button"; add.className = "btn btn-secondary btn-sm photo-add-food"; add.textContent = "Añadir";
-      add.addEventListener("click", () => { photoPlateItems.push({food,qty:1}); renderPhotoPlateDraft(); });
+      if(grams!==null)detail.textContent=grams+" g · "+Math.round(food.kcal*grams/VitaInsights.portionWeight(food.portion))+" kcal";
+      add.addEventListener("click", () => { if(grams!==null)return addMeasured(food,grams); photoPlateItems.push({food,qty:1}); renderPhotoPlateDraft(); });
       row.append(info, add); list.append(row);
     });
     if (!foods.length) { const empty=document.createElement("p"); empty.className="muted"; empty.textContent="No encontramos alimentos. Prueba otra búsqueda o usa el catálogo."; list.append(empty); }
@@ -1281,7 +1371,9 @@
   function plateSummary(){
     const totals={kcal:0,prot:0,carbs:0,fat:0},needed=new Map();
     for(const item of photoPlateItems){
-      if(!Number.isFinite(item.qty)||item.qty<.25||item.qty>20||!Number.isInteger(item.qty*4))
+      if("grams" in item){
+        if(!Number.isFinite(item.grams)||item.grams<1||item.grams>5000||item.qty>20)return {error:"Revisa los gramos de "+item.food.name};
+      }else if(!Number.isFinite(item.qty)||item.qty<.25||item.qty>20||!Number.isInteger(item.qty*4))
         return {error:"Usa entre 0,25 y 20 porciones en pasos de 0,25."};
       if(item.pantryId)needed.set(item.pantryId,(needed.get(item.pantryId)||0)+item.qty*100);
       for(const key of Object.keys(totals))totals[key]+=Number(item.food[key]||0)*item.qty;
@@ -1299,6 +1391,10 @@
   function updatePlateTotals(){
     const {error,totals:t,stockUsed}=plateSummary();
     $("photo-plate-save").disabled=!photoPlateItems.length||!!error;
+    const focus=$("plate-focus");
+    focus.textContent=!error&&photoPlateItems.length?
+      VitaInsights.plateFocus(VitaInsights.dailyTargets(state.calories),getCalorieTotals(),t):"";
+    focus.hidden=!focus.textContent;
     const summary=$("photo-plate-totals");
     if(error){summary.textContent=error;return;}
     summary.textContent="Estimación · "+Math.round(t.kcal)+" kcal · Proteína "+t.prot.toFixed(1)+" g · Carbohidratos "+t.carbs.toFixed(1)+" g · Grasas "+t.fat.toFixed(1)+" g";
@@ -1314,9 +1410,16 @@
       label.append(unit);
       const qty=document.createElement("input");
       Object.assign(qty,{type:"number",min:"0.25",max:"20",step:"0.25",required:true,inputMode:"decimal",value:item.qty??""});
-      qty.setAttribute("aria-label","Porciones de "+item.food.name);
+      const measured="grams" in item;
+      const base=VitaInsights.portionWeight(item.food.portion);
+      if(measured){
+        unit.textContent="Gramos · "+item.food.portion;
+        Object.assign(qty,{min:"1",max:String(Math.min(5000,20*base)),step:"0.1",value:item.grams??""});
+      }
+      qty.setAttribute("aria-label",(measured?"Gramos de ":"Porciones de ")+item.food.name);
       qty.addEventListener("input",()=>{
         item.qty=qty.validity.valid?qty.valueAsNumber:null;
+        if(measured){item.grams=item.qty;if(item.qty!==null)item.qty/=base}
         qty.setAttribute("aria-invalid",String(item.qty===null));
         updatePlateTotals();
       });
@@ -1330,6 +1433,12 @@
   }
 
   function clearFoodPhoto() {
+    photoRequest?.abort();photoRequest=null;
+    $("photo-analyze").hidden=true;
+    $("photo-analyze").disabled=false;
+    $("photo-analyze").onclick=null;
+    $("photo-status").textContent="";
+    $("photo-suggestions").replaceChildren();
     if(foodPhotoUrl){URL.revokeObjectURL(foodPhotoUrl);foodPhotoUrl=null;}
     $("food-photo-input").value="";
     $("food-photo-preview").removeAttribute("src");
@@ -1337,10 +1446,13 @@
   }
 
   function renderFoodCatalog() {
-    const query = ($("food-search-input").value || "").trim().toLowerCase();
+    const {grams,matches}=VitaInsights.catalogSearch($("food-search-input").value);
     const list = $("food-catalog-list");
-    const foods = getAllFoods(state).filter((f) => window.vqAtlas?.allowed(f.name)!==false && f.name.toLowerCase().includes(query));
-
+    const foods = getAllFoods(state).filter(f=>window.vqAtlas?.allowed(f.name)!==false && matches(f));
+    if(grams!==null&&!foods.some(f=>VitaInsights.portionWeight(f.portion))&&foods.length){
+      list.textContent="Sin peso en gramos. Busca solo el nombre para usar porciones.";
+      return;
+    }
     list.innerHTML = "";
     if (foods.length === 0) {
       list.innerHTML = '<p class="muted">No se encontraron alimentos. Usa "Alimento personalizado".</p>';
@@ -1348,6 +1460,8 @@
     }
 
     foods.forEach((food) => {
+      const weight=grams===null?null:VitaInsights.portionWeight(food.portion);
+      if(grams!==null&&!weight)return;
       const row = document.createElement("div");
       row.className = "food-catalog-item";
 
@@ -1363,28 +1477,42 @@
 
       const qtyInput = document.createElement("input");
       qtyInput.type = "number";
-      qtyInput.min = "0.25";
-      qtyInput.max = "20";
-      qtyInput.step = "0.25";
-      qtyInput.value = "1";
-      qtyInput.title = "Cantidad de porciones";
+      qtyInput.min = weight?"0.1":"0.25";
+      qtyInput.max = weight?String(Math.min(5000,20*weight)):"20";
+      qtyInput.step = weight?"0.1":"0.25";
+      qtyInput.value = String(grams??1);
+      qtyInput.title = weight?"Gramos":"Cantidad de porciones";
       qtyInput.required=true;
       qtyInput.inputMode="decimal";
-      qtyInput.setAttribute("aria-label","Porciones de "+food.name);
+      qtyInput.setAttribute("aria-label",(weight?"Gramos de ":"Porciones de ")+food.name);
 
       const addBtn = document.createElement("button");
       addBtn.type = "button";
       addBtn.className = "btn btn-primary btn-sm";
       addBtn.textContent = "+";
       addBtn.setAttribute("aria-label","Registrar "+food.name);
+      const preview=()=>{
+        const value=qtyInput.valueAsNumber;
+        const label=info.querySelector("span");
+        if(!qtyInput.validity.valid){
+          label.textContent="Usa de "+qtyInput.min+" a "+qtyInput.max+(weight?" g":" porciones")+" en pasos de "+qtyInput.step;
+          return;
+        }
+        const factor=value/(weight||1);
+        const unit=weight?value+" g":(value===1?"":value+" × ")+food.portion;
+        const macro=n=>Number((n*factor).toFixed(1));
+        label.textContent=unit+" · "+Math.round(food.kcal*factor)+" kcal (P:"+macro(food.prot)+"g C:"+macro(food.carbs)+"g G:"+macro(food.fat)+"g)";
+      };
+      qtyInput.addEventListener("input",preview);
+      preview();
       addBtn.addEventListener("click", () => {
         if(!qtyInput.reportValidity())return;
-        const mult=qtyInput.valueAsNumber;
+        const mult=qtyInput.valueAsNumber/(weight||1);
         const meal = $("food-meal-select").value;
         logFoodEntry({
-          name: mult === 1 ? food.name : `${food.name} (x${mult})`,
+          name: weight||mult === 1 ? food.name : `${food.name} (x${mult})`,
           meal,
-          portion: food.portion,
+          portion: weight?qtyInput.valueAsNumber+" g":food.portion,
           kcal: food.kcal * mult,
           prot: food.prot * mult,
           carbs: food.carbs * mult,
@@ -1751,7 +1879,8 @@
           li.className = "meal-log-item";
 
           const left = document.createElement("span");
-          left.textContent = foodSymbol(item.name)+" "+item.name+" · "+item.kcal+" kcal";
+          const measured=/^\d+(?:\.\d+)? g$/.test(item.portion)&&!/[ (]x\d/.test(item.name);
+          left.textContent = foodSymbol(item.name)+" "+item.name+(measured?" · "+item.portion:"")+" · "+item.kcal+" kcal";
           const star=document.createElement("button"),key="food-"+item.name;
           star.type="button";star.className="icon-btn-sm";
           star.setAttribute("aria-label","Favorito · "+item.name);
@@ -4893,6 +5022,13 @@
         foodPhotoUrl=URL.createObjectURL(preview);
         $("food-photo-preview").src=foodPhotoUrl;
         $("food-photo-preview-wrap").classList.remove("hidden");
+        const url=foodPhotoUrl;
+        const available=await VitaPhotos.supported();
+        if(url!==foodPhotoUrl)return;
+        if(available){
+          $("photo-analyze").hidden=false;
+          $("photo-analyze").onclick=()=>analyzePhoto(preview);
+        }else $("photo-status").textContent="Sin IA local compatible. Usa la foto como guía y escribe el alimento con su peso.";
       } catch { showToast("Elige JPEG, PNG o WebP de hasta 12 MB y 50 MP."); }
       finally { if (input.files?.[0]===file) input.value=""; }
     });
@@ -4902,7 +5038,7 @@
       if(!photoPlateItems.length)return;
       const {error,totals,stockUsed}=plateSummary();
       if(error)return showToast(error);
-      const description=photoPlateItems.map(item=>item.food.name+" ×"+item.qty).join(", ");
+      const description=photoPlateItems.map(item=>item.food.name+("grams" in item?" "+item.grams+" g":" ×"+item.qty)).join(", ");
       for(const {lot,grams} of stockUsed)state.calories.pantryItems.find(x=>x.id===lot).qtyG-=grams;
       logFoodEntry({name:"Plato con foto: "+description,meal:$("photo-meal-select").value,portion:photoPlateItems.length+" alimentos (porciones confirmadas)",...totals},stockUsed);
       photoPlateItems=[];clearFoodPhoto();renderPhotoPlateDraft();
@@ -5056,7 +5192,7 @@
       $("custom-rest").querySelector("summary").focus({preventScroll:true});
     };
     seconds.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();$("apply-rest").click()}};
-    for(const b of $("rest-presets").querySelectorAll("button")){
+    for(const b of $("rest-presets").querySelectorAll("button[data-seconds]")){
       b.onclick=()=>workoutCtrl.setRest(Number(b.dataset.seconds));
     }
     $("less-rest").onclick=()=>workoutCtrl.adjustRest(-15);

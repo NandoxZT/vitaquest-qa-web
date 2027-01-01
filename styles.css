@@ -5102,3 +5102,14 @@ html[data-skin] #atlas.inside #atlas-related button {
  #atlas *,#week *,#atlas-dock *{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
 html[data-motion=reduced] :is(#atlas,#week,#atlas-dock) *{scroll-behavior:auto!important;transition:none!important;animation:none!important}
+
+#rest-record,#fix-set,#repeat-load,#ely-load{grid-column:1/-1}
+#rest-record{display:flex;align-items:center;justify-content:center;gap:8px}
+#fix-set:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;min-width:0;border:0;padding:4px}
+#fix-set label,#fix-set legend{font-size:.85rem;color:var(--muted)}
+#fix-set input{width:100%;min-width:0;min-height:44px;text-align:center;font-size:1rem;padding:4px}
+#fix-save{grid-column:span 2}
+#rest-presets #rest-record button,#fix-set button{min-height:44px;min-width:88px}
+#plate-focus:not([hidden]){display:block;margin:.5rem 0 .8rem;line-height:1.45}
+#lighter-load{grid-column:1/-1;min-height:44px}
+#ce-goal.chip-btn{min-height:44px;white-space:normal;overflow-wrap:anywhere;color:inherit}

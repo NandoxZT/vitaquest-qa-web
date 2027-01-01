@@ -667,7 +667,15 @@
         return spark;
       }));
       el("growth").value=progressPct;
-      el("goal").textContent=next?missingXp+" XP para "+next.name:"Evolución máxima · "+c.xp+" XP";
+      el("goal").textContent=(next?missingXp+" XP para "+next.name:"Evolución máxima · "+c.xp+" XP")+" ›";
+      el("goal").onclick=()=>{
+        if(scope()!==owner)return panel.close();
+        phase.value=String((next||current).level);
+        if(el("evo").open)preview();
+        else el("evo").open=true;
+        el("evo").querySelector("summary").focus();
+        el("evo").scrollIntoView({block:"nearest"});
+      };
       el("trunk").setAttribute("transform","translate(73 130) scale("+(0.43+current.level*.08)+") translate(-73 -130)");
       for(const branch of el("trunk").querySelectorAll("[data-growth]")){
         branch.style.display=current.level>=Number(branch.dataset.growth)?"":"none";
@@ -1374,12 +1382,22 @@
       mapPet?.act(response[0]);
       el("talk").textContent=response[1];
     });
+    let greetingStep=0;
+    panel.addEventListener("close",()=>{greetingStep=0});
     el("stage").onclick=event=>{
       const c=read().companion;
       const rect=el("stage").getBoundingClientRect();
       const x=event.detail?(event.clientX-rect.left)/rect.width:.5;
       const y=event.detail?(event.clientY-rect.top)/rect.height:.6;
       const pose=x<.27||x>.73?"wave":y<.4?"cuddle":"joy";
+      if(pose==="joy"&&++greetingStep%2===0){
+        const {current,next,missingXp}=getStageInfo(c.xp);
+        mapPet?.act("evolve");
+        el("talk").textContent=c.name+" · "+(next?
+          "¡Me faltan "+missingXp+" XP para "+next.name+"!":
+          "¡Llegamos a "+current.name+" juntos!");
+        return;
+      }
       mapPet?.act(pose,2*x-1);
       const greeting={bunny:"¿Saltamos hasta la luna?",panda:"Tengo una merienda para dos.",kitten:"Miau… ¿una caricia?",wolf:"¿Exploramos la montaña?",sakura:"Hoy llueven pétalos.",fox:"Encontré un rincón tranquilo entre los árboles.",dragon:"Hoy guardo el fuego para iluminar tu camino.",axolotl:"Hagamos una pausa junto al agua.",sprout:"Cada brote crece a su ritmo."};
       const reply=pose==="cuddle"?"¡Me encantan esas caricias!":pose==="wave"?"¡Hola! Te veo desde aquí.":greeting[c.species]||greeting.sprout;

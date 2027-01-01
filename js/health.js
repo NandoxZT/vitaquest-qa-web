@@ -8,7 +8,7 @@
   if(!Number.isInteger(count)||count<0||count>99)count=0;
   function show(){
     if(!label||!count)return;
-    label.textContent="Incidencias en esta pestaña · "+count+" · web 164";
+    label.textContent="Incidencias en esta pestaña · "+count+" · web 174";
     label.hidden=false;
   }
   function record(){
