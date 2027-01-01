@@ -142,18 +142,49 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
   const others=Object.keys(VitaCompanion.CREATURES).filter(id=>id!==read().companion.species);
   return others[Math.floor(Date.parse(today()+"T00:00Z")/86400000)%others.length];
  }
- const furniture=choice(garden,"Mueble",{bed:"Cama",books:"Libros",plant:"Maceta",lamp:"Lámpara",none:"Ninguno"});
+ const furnitureNames={none:"Ninguno",bed:"Cama",books:"Libros",plant:"Maceta",lamp:"Lámpara",crystal:"Cristal",stool:"Puf · Nv. 2",telescope:"Telescopio · Nv. 3"};
+ const furniture=choice(garden,"Mueble",furnitureNames);
  furniture.id="preference-piece";
  const deco=el("button",null);deco.type="button";deco.id="atlas-piece";
  const stageWrap=el("div");stageWrap.id="atlas-room";$("ce-stage").before(stageWrap);stageWrap.append($("ce-stage"),deco);
  const shapes={
+ stool:'<ellipse cx="40" cy="36" rx="31" ry="17" fill="#544593"/><ellipse cx="40" cy="27" rx="31" ry="16" fill="#ba9fff"/><path fill="#ffe493" d="M40 16l4 8 12 3-12 3-4 8-4-8-12-3 12-3Z"/>',
+ telescope:'<path stroke="#ffc46c" stroke-width="5" d="M39 26L24 54M39 26L54 54M39 26V54"/><path stroke="#7863bc" stroke-width="14" d="M13 34L65 9"/><path stroke="#98ecff" stroke-width="8" d="M60 2L69 19"/>',
+ crystal:'<path fill="#9967dc" d="M10 48L4 21L32 42L40 3L54 31L72 18L63 48Z"/><path fill="#e6ceff" d="M32 42L40 3L45 48ZM45 48L72 18L53 48Z"/><ellipse cx="38" cy="49" rx="32" ry="4" fill="#ffc679"/>',
  bed:'<ellipse cx="40" cy="38" rx="36" ry="15" fill="#984b74"/><ellipse cx="40" cy="33" rx="36" ry="14" fill="#efa3b8"/><ellipse cx="40" cy="32" rx="25" ry="8" fill="#673d69"/><rect x="14" y="18" width="30" height="15" rx="7" fill="#fff0cb"/>',
  books:'<path fill="#85565d" d="M6 11h68v39H6z"/><path stroke="#fff1ba" stroke-width="5" d="M11 21h46M11 32h57M11 43h43"/><path stroke="#50bcaa" stroke-width="5" d="M16 12h42M20 27h52"/>',
  plant:'<path fill="#67ca92" d="M40 42Q-15 10 20 8Q40 9 40 35Q32-2 51 1Q65 8 45 34Q72 4 77 19Q78 35 40 42"/><path fill="#ffae76" d="M22 32H60L55 53H28Z"/>',
  lamp:'<circle cx="40" cy="23" r="24" fill="#ffc36455"/><path stroke="#fcc979" stroke-width="5" d="M40 20V51M24 51H56"/><path fill="#fff3b2" d="M29 8H51L63 29H17Z"/>'
  };
- const furnitureNames={none:"Ninguno",bed:"Cama",books:"Libros",plant:"Maceta",lamp:"Lámpara"};
+
  const slots=[furniture,choice(garden,"Segundo mueble",furnitureNames),choice(garden,"Tercer mueble",furnitureNames)];
+ const looks=el("div");looks.id="aurora-looks";
+ furniture.parentElement.before(looks);
+ let undoLayout=null;
+ function changeLayout(items){
+  const state=read(),before=state.atlasPrefs,next={...prefs()},previous={};
+  slots.forEach((_,i)=>{
+   const key=room.value+(i?"_"+i:"");
+   for(const prefix of ["decor_","spot_"]){
+    const k=prefix+key;
+    previous[k]=next[k];
+    const value=items?(prefix==="decor_"?items[i]:undefined):undoLayout.values[k];
+    if(value===undefined)delete next[k];else next[k]=value;
+   }
+  });
+  const last=undoLayout;
+  undoLayout=items?{scope:owner(),room:room.value,values:previous}:null;
+  state.atlasPrefs=next;
+  if(!save()){state.atlasPrefs=before;undoLayout=last;refresh()}
+ }
+ for(const [label,...items] of [["Descanso","bed","lamp","plant"],["Lectura","books","plant","lamp"],["Aurora","crystal","bed","crystal"]]){
+  const b=button(looks,label,()=>changeLayout(items));
+  b.setAttribute("aria-label",label+" · "+items.map(k=>furnitureNames[k]).join(", "));
+  b.insertAdjacentHTML("afterbegin",'<svg viewBox="0 0 160 72" aria-hidden="true">'+items.map((k,i)=>'<g transform="translate('+[0,80,44][i]+' '+[18,18,0][i]+') scale(.92)">'+shapes[k]+'</g>').join("")+'</svg>');
+ }
+ const undo=button(looks,"Deshacer decoración",()=>{
+  if(undoLayout?.scope===owner()&&undoLayout.room===room.value)changeLayout(null);
+ });
  const furnishings=slots.map((select,i)=>{
   const node=i?el("button",null,stageWrap):deco;
   node.type="button";node.className="atlas-furniture";
@@ -162,15 +193,25 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
   function place([x,y]){
    node.style.left=Math.max(13,Math.min(87,x))+"%";node.style.top=Math.max(15,Math.min(85,y))+"%";
   }
-  function commit(){store("spot_"+key(),[parseFloat(node.style.left),parseFloat(node.style.top)])}
-  select.onchange=()=>store("decor_"+key(),select.value);
-  node.onpointerdown=e=>node.setPointerCapture(e.pointerId);
+  function commit(){undoLayout=null;store("spot_"+key(),[parseFloat(node.style.left),parseFloat(node.style.top)])}
+  select.onchange=()=>{if(select.selectedOptions[0]?.disabled)return refresh();undoLayout=null;store("decor_"+key(),select.value)};
+  let origin,moved=false;
+  node.onpointerdown=e=>{
+   if(!e.isPrimary)return;
+   origin=[e.clientX,e.clientY];moved=false;node.setPointerCapture(e.pointerId);
+  };
+  node.onclick=e=>{
+   if(e.detail&&moved)return;
+   node.dispatchEvent(new CustomEvent("furniture-touch",{bubbles:true,detail:select.value}));
+  };
   node.onpointermove=e=>{
-   if(!node.hasPointerCapture(e.pointerId))return;
+   if(!origin||!node.hasPointerCapture(e.pointerId))return;
+   if(!moved&&Math.hypot(e.clientX-origin[0],e.clientY-origin[1])<6)return;
+   moved=true;
    const rect=$("ce-stage").getBoundingClientRect();
    place([(e.clientX-rect.left)*100/rect.width,(e.clientY-rect.top)*100/rect.height]);
   };
-  node.onpointerup=commit;
+  node.onpointerup=e=>{if(e.isPrimary&&moved)commit();origin=null};
   node.onpointercancel=()=>place(pos());
   node.onkeydown=e=>{
    const step={ArrowLeft:[-5,0],ArrowRight:[5,0],ArrowUp:[0,-5],ArrowDown:[0,5]}[e.key];
@@ -183,11 +224,12 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
    if(node.hidden)return;
    if(node.dataset.piece!==select.value)node.innerHTML='<svg viewBox="0 0 80 56" aria-hidden="true">'+shapes[select.value]+'</svg>';
    node.dataset.piece=select.value;
-   node.setAttribute("aria-label",select.selectedOptions[0].text+" · Arrastra para mover");
+   node.setAttribute("aria-label",select.selectedOptions[0].text+" · Toca para jugar o arrastra para mover");
    place(pos());
   };
  });
  button(garden,"Reordenar muebles",()=>{
+  undoLayout=null;
   const next={...prefs()};
   for(const suffix of ["","_1","_2"])delete next["spot_"+room.value+suffix];
   read().atlasPrefs=next;save();
@@ -372,6 +414,12 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
   const level=VitaCompanion.getStageInfo(read().companion.xp).current.level;
   [...region.options].forEach((o,i)=>o.disabled=level<[1,2,4,6][i]);
   html.dataset.region=region.selectedOptions[0]?.disabled?"vale":region.value;
+  if(undoLayout?.scope!==owner()||undoLayout.room!==room.value)undoLayout=null;
+  undo.hidden=!undoLayout;
+  for(const slot of slots){
+   slot.querySelector('[value="stool"]').disabled=level<2;
+   slot.querySelector('[value="telescope"]').disabled=level<3;
+  }
   furnishings.forEach(draw=>draw());
   const shift=calendar.value==="south"?6:0;
   const season=["north","south"].includes(calendar.value)?

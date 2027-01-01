@@ -511,6 +511,15 @@
     onExerciseChange: () => { if (state.workoutVibration) navigator.vibrate?.(100); },
     onRender: renderWorkoutPlayer,
     clientInstanceId,
+    claimRestAlert(id,step,deadline){
+      const key=timerKey()+":last-rest";
+      const marker=JSON.stringify([id,step,deadline]);
+      try{
+        if(localStorage.getItem(key)===marker)return false;
+        localStorage.setItem(key,marker);
+      }catch{/* Keep in-memory alerts when device storage is unavailable. */}
+      return true;
+    },
     ownsTimer(id,leader){
       try{
         const proof=JSON.parse(localStorage.getItem(timerKey()));
@@ -3744,8 +3753,8 @@
         ["Primeros pasos",()=>$("walk").click(),null,"recorrido tutorial ayuda empezar"],
         ["Santuario",()=>$("ce-home").click(),null,"árbol de la vida decorar casa evoluciones"],
         ["Diario de aventuras",()=>$("ce-book").click(),null,"historial recuerdos"],
-        ["Visitar otro valle",()=>{pet("evolution")();reveal("post-office")},null,"postal regalo familia círculo privado amigos"],
-        ...($("lumi-pair")?[["Lumi Together",()=>{pet("evolution")();reveal("lumi-pair")},null,"pareja vincular reto despensa común compartida"]]:[]),
+        ["Postales y círculo",()=>{pet("evolution")();reveal("post-office")},null,"visitar otro valle postal regalo familia círculo privado amigos"],
+        ...($("lumi-pair")?[["Lumi Together",()=>{pet("evolution")();reveal("lumi-pair")},null,"pareja vincular reto despensa común compartida visitar casa hogar"]]:[]),
         ["Mi mascota y accesorios",pet("evolution"),null,"refugio evolución"],
         ["Misiones y logros",pet("missions"),"companion","recompensas"],
         ["Minijuegos",pet("games")]

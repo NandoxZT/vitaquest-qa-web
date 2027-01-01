@@ -1123,7 +1123,7 @@
 
             <details id="lumi-pair" class="more">
  <summary>✦ Lumi Together · Valle compartido</summary>
- <small>QA · Sol y Luna representan a las dos cuentas. Solo se comparte lo registrado aquí.</small>
+ <small>Vincula dos cuentas para compartir retos, despensa y visitas a casa.</small>
  <label id="tg-switch">Probar como <select id="tg-user"><option value="0">Sol</option><option value="1">Luna</option></select></label>
  <div id="tg-content"></div>
  <p role="status" id="tg-status"></p>
@@ -1166,12 +1166,14 @@
 .tg-scene .tg-badge{border-radius:16px;background:#251838;color:#ffeac4;padding:5px 12px;margin:6px}
 </style>
 <details class="more" id="post-office">
-<summary>✦ Visita otro valle</summary>
-<p>Intercambia una postal por mensaje. Incluye especie, paisaje, regalo, misión y un identificador aleatorio. No vincula cuentas ni comprueba la identidad del remitente.</p>
+<summary>✦ Postales y círculo</summary>
+<p>Envía una misión y un regalo por mensaje. La postal dura 48 h y no verifica la identidad del remitente.</p>
 <div id="post-view" aria-hidden="true"></div>
-<section id="post-duo" hidden><strong></strong><p></p><button type="button" class="chip-btn" id="post-finish">Marcar en este dispositivo</button><small>Solo durante esta visita. El otro jugador decide cuándo terminar.</small></section>
+<section id="post-duo" hidden><strong></strong><p></p><button type="button" class="chip-btn" id="post-finish">Marcar solo aquí</button><small>Cada persona marca su parte en su dispositivo.</small></section>
 <label>Regalo decorativo<select id="post-gift"><option>Flor de luna</option><option>Estrella dorada</option><option>Hoja de jade</option></select></label>
 <label>Misión compartida<select id="post-quest"><option>Compartir una receta favorita</option><option>Tomar un descanso juntos</option><option>Elegir una actividad para mañana</option></select></label>
+<label><input type="checkbox" id="post-share-room"> Adjuntar habitación y muebles (requiere Aurora)</label>
+<button type="button" id="post-visit" class="chip-btn" hidden>Visitar Casa 3D</button>
 <button type="button" class="btn btn-secondary" id="post-new">Preparar invitación</button>
 <div id="post-out" hidden>
 <label>Postal para compartir<textarea id="post-token" readonly rows="2"></textarea></label>
@@ -1459,7 +1461,7 @@
     <section class="update-hero">
       <img src="icons/icon-192.png" width="64" height="64" alt="Lumi">
       <div><strong id="update-version">VitaQuest</strong>
-      <p id="update-message" role="status">Comprobando la versión instalada…</p></div>
+      <p id="update-message" role="status">Comprobando la versión instalada…</p><small id="update-last" hidden></small></div>
     </section>
     <div id="update-offer" hidden><small id="update-kind"></small>
       <h3 id="update-number"></h3><p id="update-notes"></p></div>
@@ -1469,7 +1471,7 @@
     <fieldset id="update-options" disabled>
       <legend>Preferencias del dispositivo</legend>
       <label>Canal<select id="update-channel"><option value="stable">Estable</option><option value="beta">Beta</option></select></label>
-      <label><input type="checkbox" id="update-auto"> Descargar mejoras web al abrir</label>
+      <label><input type="checkbox" id="update-auto"> Descargar mejoras web automáticamente</label>
       <label><input type="checkbox" id="update-wifi" checked> Solo mediante Wi-Fi</label>
       <small>Los cambios web se prueban al reiniciar. Android pedirá permiso para instalar una APK.</small>
     </fieldset>
@@ -1511,7 +1513,7 @@
       <div><strong id="sync-label" role="status"></strong><small id="save-time"></small></div>
       <button type="button" id="sync-now" class="btn btn-secondary">Sincronizar</button>
       <details class="sync-explain"><summary>Ayuda entre dispositivos</summary>
-      <p>Abre la app con la misma cuenta en ambos dispositivos y comprueba la conexión. Los cambios se envían automáticamente.</p>
+      <p>Tu progreso se guarda automáticamente con la misma cuenta. Las fotos y los accesos de Inicio se quedan en cada dispositivo.</p>
       <div class="probe-tools"><button type="button" id="probe-only" class="chip-btn">Comprobar conexión</button><button id="probe-diff" class="chip-btn" type="button">Comparar datos</button></div>
       <p id="probe-result" role="status"></p>
       <details><summary>Diagnóstico técnico</summary>
@@ -1575,7 +1577,7 @@
     <button id="open-updates" type="button" class="profile-row btn btn-secondary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14-3l2 2m0-5v5h-5m5 7a8 8 0 0 1-14 3l-2-2m0 5v-5h5"/></svg>Actualizaciones</button>
     <button id="profile-notify" class="profile-row btn btn-ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11a7 7 0 0 1 14 0v3l2 3H3l2-3zM10 20h4"/></svg>Permitir notificaciones</button>
     <span role="status" id="notification-result"></span>
-    <details class="more" id="versions"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5m0-9v.2"/></svg>Versión y recuperación</summary><small id="client-edition">VitaQuest QA · Elysia · web 146</small>
+    <details class="more" id="versions"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5m0-9v.2"/></svg>Versión y recuperación</summary><small id="client-edition">VitaQuest QA · Aurora · web 154</small>
       <strong id="edition-platform"></strong>
       <p id="edition-help"></p>
       <button type="button" class="chip-btn" id="edition-check" hidden>Buscar versión web</button>

@@ -59,6 +59,7 @@
     const user=currentUser;
     const {data,error}=await client.rpc("vitaquest_qa_pair",{actor:user.id,cmd});
     if(user!==currentUser||!pairReady())throw Error("session");
+    if(error?.code==="P0001"&&error.message==="Invalid"&&cmd.op==="home")throw Error("home-format");
     if(error)throw Error(error.code==="PGRST202"?"missing":"conflict");
     return data;
   };

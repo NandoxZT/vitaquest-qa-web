@@ -134,6 +134,8 @@
     const shortcuts=by("shortcuts"),hint=by("pin-hint"),actions=new Map();
     const prefs=()=>"vq:shortcuts:1:"+global.VitaStore.localScope();
     let owner,pinned=[];
+    // Previous builds persisted the visible label as shortcut identifier.
+    const currentLabel=x=>x==="Visitar otro valle"?"Postales y círculo":x;
     function paint(){
       const order=by("pin-order");
       order.replaceChildren();
@@ -170,13 +172,13 @@
         star.textContent=on?"★":"☆";
         star.setAttribute("aria-pressed",String(on));
       }
-      hint.textContent=pinned.length?"Favoritos en Inicio · "+pinned.length+" de 3. Toca ★ para quitar.":"Toca ☆ para guardar hasta 3 accesos en Inicio.";
+      hint.textContent=pinned.length?"En este dispositivo · "+pinned.length+" de 3. Toca ★ para quitar.":"☆ Guarda hasta 3 accesos en Inicio en este dispositivo.";
     }
     function reloadPins(){
       owner=prefs();
       let saved;
       try{saved=JSON.parse(localStorage.getItem(owner))}catch{}
-      pinned=Array.isArray(saved)?[...new Set(saved.filter(x=>actions.has(x)))].slice(0,3):[];
+      pinned=Array.isArray(saved)?[...new Set(saved.map(currentLabel).filter(x=>actions.has(x)))].slice(0,3):[];
       paint();
     }
     function addPin(label,run,button){
@@ -200,7 +202,7 @@
     function recall(){
       try{
         const items=JSON.parse(localStorage.getItem(recKey())||"[]");
-        if(Array.isArray(items))return items.filter(x=>destinations.has(x)).slice(0,3);
+        if(Array.isArray(items))return items.map(currentLabel).filter(x=>destinations.has(x)).slice(0,3);
       }catch{}
       return [];
     }
@@ -372,13 +374,27 @@
   }
   const landscapes=["bloom","sun","amber","snow","rain","clear"];
   const landscapeNames=["Floración","Verano","Otoño","Invierno","Lluvia","Claro"];
+  // Stable wire order. Never serialize the profile, guest or habit history.
+  const rooms=["nest","library","terrace"];
+  const decor=["none","bed","books","plant","lamp","crystal","stool","telescope"];
+  function roomStamp({room,pieces}){
+    const pos=n=>String(Math.round(n)).padStart(2,"0");
+    return ":H"+rooms.indexOf(room)+pieces.map(p=>decor.indexOf(p.kind)+pos(p.x)+pos(p.y)).join("");
+  }
   function parsePost(value,now=Date.now()){
     if(typeof value!=="string"||value.length>160)return null;
-    const match=/^VALLE1:(invita|acepta):([a-f0-9]{32}):(\d{13}):(fox|sprout|dragon|axolotl|bunny|kitten|panda|wolf|sakura):([0-5]):([0-2]):([0-2])$/.exec(value.trim());
+    const match=/^VALLE1:(invita|acepta):([a-f0-9]{32}):(\d{13}):(fox|sprout|dragon|axolotl|bunny|kitten|panda|wolf|sakura):([0-5]):([0-2]):([0-2])(?::H([0-2])((?:[0-7]\d{4}){3}))?$/.exec(value.trim());
     if(!match)return null;
-    const [,kind,id,when,species,place,gift,quest]=match;
+    const [,kind,id,when,species,place,gift,quest,room,layout]=match;
+    let home;
+    if(layout){
+      if(kind!=="invita")return null;
+      const pieces=layout.match(/.{5}/g).map(v=>({kind:decor[v[0]],x:+v.slice(1,3),y:+v.slice(3)}));
+      if(pieces.some(p=>p.x<13||p.x>87||p.y<15||p.y>85))return null;
+      home={room:rooms[room],pieces};
+    }
     if(Number(when)>now+300000||now-Number(when)>=172800000)return null;
-    return {kind,id,when,species,place:Number(place),gift:Number(gift),quest:Number(quest)};
+    return {kind,id,when,species,place:Number(place),gift:Number(gift),quest:Number(quest),...(home?{home}:{})};
   }
   function postOffice(read){
     const el=id=>by("post-"+id),pending=()=>"vq.post."+global.VitaStore.localScope();
@@ -389,7 +405,8 @@
     function token(kind,id,when,quest){
       const species=read().companion.species||"sprout";
       const place=Math.max(0,landscapes.indexOf(document.documentElement.dataset.weather));
-      return ["VALLE1",kind,id,when,species,place,el("gift").selectedIndex,quest].join(":");
+      return ["VALLE1",kind,id,when,species,place,el("gift").selectedIndex,quest].join(":")+
+        (kind==="invita"&&el("share-room").checked?roomStamp(global.vqAtlas.home()):"");
     }
     function display(post){
       const view=el("view"),other=global.VitaCompanion;
@@ -403,6 +420,7 @@
       view.append(label,gift);
     }
     function endVisit(){
+      el("visit").hidden=true;
       el("duo").hidden=true;
       el("finish").onclick=null;
       el("view").classList.remove("visiting");
@@ -431,15 +449,15 @@
       el("out").hidden=!text;el("token").value=text;
     }
     function reset(){
-      endVisit();
+      endVisit();el("share-room").checked=false;
       el("accept").hidden=true;el("accept").onclick=null;
       el("in").value="";el("view").replaceChildren();note("");output("");
     }
     const clear=()=>{try{localStorage.removeItem(pending())}catch{}};
     el("new").onclick=()=>{
       if(draft()&&!confirm("¿Sustituir la invitación pendiente? Su respuesta ya no se podrá asociar aquí."))return;
-      reset();
       const text=token("invita",crypto.randomUUID().replaceAll("-",""),Date.now(),el("quest").selectedIndex);
+      reset();
       const post=parsePost(text);
       if(!post)return note("No se pudo preparar la postal.");
       try{localStorage.setItem(pending(),text)}catch{return note("No se pudo guardar la invitación.")}
@@ -461,7 +479,7 @@
         return note("Misión aceptada · "+quest+". Regalo recibido · "+el("gift").options[post.gift].text+".");
       }
       if(own?.id===post.id)return note("Esta es tu propia invitación. Espera la respuesta.");
-      display(post);output("");
+      display(post);output("");el("visit").hidden=!post.home;
       note("Te invitan a "+quest.toLowerCase()+". Recibes "+el("gift").options[post.gift].text+". Elige tu regalo para responder.");
       el("accept").hidden=false;
       el("accept").onclick=()=>{
@@ -997,7 +1015,7 @@
     paintSky();
     new MutationObserver(()=>{if(by("appearance-dialog").open)samples()}).observe(by("appearance-dialog"),{attributes:true,attributeFilter:["open"]});
     new MutationObserver(paintSky).observe(document.documentElement,{attributes:true,attributeFilter:["data-skin"]});
-    let mapPet,mapKey,frame,disposeValley,valleyKey;
+    let mapPet,mapKey,frame,disposeValley,valleyKey,terrainLost=false;
     function landscape(){
       const {quality,season,landscape}=document.documentElement.dataset;
       const key=JSON.stringify([quality,season,landscape]);
@@ -1008,8 +1026,8 @@
       terrain.id="arc-land";terrain.setAttribute("aria-hidden","true");
       document.querySelector(".valley .terrain").after(terrain);
       try{
-        disposeValley=global.arcadiaValley(terrain);
-        terrain.addEventListener("webglcontextlost",()=>{if(terrain.isConnected){disposeValley?.();disposeValley=null}});
+        disposeValley=global.arcadiaValley(terrain);terrainLost=false;
+        terrain.addEventListener("webglcontextlost",()=>{if(terrain.isConnected){terrainLost=true;disposeValley?.();disposeValley=null}});
       }catch{terrain.remove()}
     }
     function clearMap(){
@@ -1030,7 +1048,7 @@
         if(document.hidden||unavailable)return;
         landscape();
         const c=read().companion,form=chosenForm(c);
-        const key=JSON.stringify([scope(),c.species,c.palette,c.accessory,global.vqAtlas?.charm(),global.VitaCompanion.getStageInfo(c.xp).current.level,form,document.documentElement.dataset.skin]);
+        const key=JSON.stringify([scope(),c.species,c.palette,c.accessory,global.vqAtlas?.charm(),global.VitaCompanion.getStageInfo(c.xp).current.level,form,document.documentElement.dataset.skin,document.documentElement.dataset.quality]);
         if(key===mapKey&&by("arc-pet")){positionPet();return}
         const old=mapKey&&JSON.parse(mapKey);
         const current=JSON.parse(key);
@@ -1066,8 +1084,17 @@
     new MutationObserver(positionPet).observe(panel,{attributes:true,attributeFilter:["open"]});
     new MutationObserver(positionPet).observe(by("tab-companion"),{attributes:true,attributeFilter:["class"]});
     petLink.addEventListener("pointerenter",()=>mapPet?.act("joy"));
-    panel.addEventListener("close",updateMap);
-    document.addEventListener("visibilitychange",()=>document.hidden?clearMap():updateMap());
+    // Recover once on return, never recreate a failed context every frame.
+    function resumeValley(){
+      if(terrainLost){terrainLost=false;valleyKey=null}
+      updateMap();
+    }
+    panel.addEventListener("close",resumeValley);
+    document.addEventListener("visibilitychange",()=>{
+      if(document.hidden){clearMap();return}
+      if(unavailable){unavailable=false;by("arc-notice").textContent=""}
+      resumeValley();
+    });
     new MutationObserver(updateMap).observe(document.documentElement,{attributes:true,attributeFilter:["data-skin","data-season","data-landscape","data-quality"]});
     updateMap();
     const games=by("arc-games"),voice=by("arc-voice");
@@ -1274,15 +1301,20 @@
     document.addEventListener("visibilitychange",()=>{if(document.hidden&&studio.open&&!presenting)studio.close()});
     launch.onclick=()=>openViewer(false);
     by("arc-house").onclick=()=>openViewer(true);
-    async function openViewer(house){
+    by("post-visit").onclick=()=>{
+      const post=parsePost(by("post-in").value);
+      if(!post?.home){by("post-note").textContent="Postal no válida o caducada.";return}
+      openViewer(true,post.home);
+    };
+    async function openViewer(house,visit=null){
       if(studio.open)return;
       if(viewer)closeStudio();
-      const startOwner=owner;
+      const startOwner=visit?scope():owner;
       by("arc-house").disabled=launch.disabled=true;
       by("arc-notice").textContent="";
       try{
         await loadStudio();
-        if(startOwner!==scope()||!panel.open)return;
+        if(startOwner!==scope()||(visit?!by("post-office").open:!panel.open))return;
         const c=read().companion,canvas=document.createElement("canvas");
         const speciesTitle=global.VitaCompanion.CREATURES[c.species||"sprout"].name;
         by("arc-title").textContent=c.name&&c.name!==speciesTitle?c.name+" · "+speciesTitle:speciesTitle;
@@ -1294,20 +1326,21 @@
           if(canvas.isConnected)spatial.hidden=!ok;
         }).catch(()=>{});
         camera.hidden=house||!navigator.mediaDevices?.getUserMedia;
-        const room=house?global.vqAtlas.home():null;
+        const room=visit||(house?global.vqAtlas.home():null);
+        if(visit)by("arc-title").textContent="De visita · "+speciesTitle;
         viewer=global.arcadiaStudio(canvas,{...c,home:room,guest:room?.guest,lanterns:global.vqAtlas.hasReward("lanterns"),festival:global.vqAtlas.hasReward("festival"),charm:global.vqAtlas.charm(),pace:global.vqAtlas.bond().pace},chosenForm(c));
         canvas.addEventListener("pet-touch",e=>{
           const greeting=e.detail==="wave"?"¡Hola!":"¡Gracias por la caricia!";
           voice.textContent=(greeting+" "+global.vqAtlas.bond(e.detail).response.trim()).trim();
         });
-        canvas.addEventListener("room-touch",e=>voice.textContent=({lamp:"Luz cambiada",books:"¡Hora del cuento!",bed:"Dulces sueños…",plant:"¡Qué bien huele!"})[e.detail]||"¡Voy!");
+        canvas.addEventListener("room-touch",e=>voice.textContent=({stool:"¡Un descanso!",telescope:"¡A mirar estrellas!",dim:"El cristal descansa",crystal:"¡El cristal brilla!",lamp:"Luz cambiada",books:"¡Hora del cuento!",bed:"Dulces sueños…",plant:"¡Qué bien huele!"})[e.detail]||"¡Voy!");
         by("arc-voice").textContent=house?(room.guest?"Toca un mueble · Arrastra para girar":"Toca el suelo o un mueble · Arrastra para girar"):global.vqAtlas.bond().info;
         canvas.addEventListener("webglcontextlost",()=>{if(studio.open&&canvas.isConnected)studio.close()});
         studio.showModal();
         if(unavailable){unavailable=false;updateMap()}
       }catch{
         closeStudio();
-        by("arc-notice").textContent="Vista 3D no disponible. Puedes seguir jugando en el Santuario.";
+        by(visit?"post-note":"arc-notice").textContent="Vista 3D no disponible. Puedes seguir jugando en el Santuario.";
       }finally{by("arc-house").disabled=launch.disabled=false}
     };
     for(const b of by("arc-actions").children)b.onclick=()=>{
@@ -1320,13 +1353,19 @@
     };
     el("home").onclick=()=>open(true);
     el("book").onclick=()=>open(false);
+    el("room").addEventListener("furniture-touch",e=>{
+      const response={stool:["sleep","¡Un descanso!"],telescope:["wave","¡A mirar estrellas!"],crystal:["evolve","¡El cristal brilla!"],lamp:["joy","¡Qué luz tan cálida!"],bed:["sleep","Dulces sueños…"],books:["wave","¡Hora del cuento!"],plant:["cuddle","¡Qué bien huele!"]}[e.detail];
+      if(!response)return;
+      mapPet?.act(response[0]);
+      el("talk").textContent=response[1];
+    });
     el("stage").onclick=event=>{
       const c=read().companion;
       const rect=el("stage").getBoundingClientRect();
       const x=event.detail?(event.clientX-rect.left)/rect.width:.5;
       const y=event.detail?(event.clientY-rect.top)/rect.height:.6;
       const pose=x<.27||x>.73?"wave":y<.4?"cuddle":"joy";
-      mapPet?.act(pose);
+      mapPet?.act(pose,2*x-1);
       const greeting={bunny:"¿Saltamos hasta la luna?",panda:"Tengo una merienda para dos.",kitten:"Miau… ¿una caricia?",wolf:"¿Exploramos la montaña?",sakura:"Hoy llueven pétalos.",fox:"Encontré un rincón tranquilo entre los árboles.",dragon:"Hoy guardo el fuego para iluminar tu camino.",axolotl:"Hagamos una pausa junto al agua.",sprout:"Cada brote crece a su ritmo."};
       const reply=pose==="cuddle"?"¡Me encantan esas caricias!":pose==="wave"?"¡Hola! Te veo desde aquí.":greeting[c.species]||greeting.sprout;
       el("talk").textContent=c.name+" · "+reply;
@@ -1625,6 +1664,12 @@
  const root=by('content'), box=document.getElementById('lumi-pair');
  const greetings=['Cuenta conmigo','Hoy a tu ritmo','Gracias por acompañarme','Disfruta tu descanso'];
  const names=['Sol','Luna'], gifts=['Flor de luna','Estrella','Hoja dorada'];
+ // Keep the live WebGL canvas and round only while the same home is shared.
+ let activeVisit=null;
+ function visitKey(state){
+   const extras=state?.pairExtras,home=extras?.homes?.[1-me];
+   return state?.accepted&&home?JSON.stringify([state.id,me,home,extras.profiles]):null;
+ }
  let cleanup=()=>{},showModels=false;
  let changed=false,queued=false;
  let me=window.togetherActor??0, link=null, busy=false;
@@ -1681,6 +1726,7 @@
      if(state?.unchanged)return;
      const key=JSON.stringify([state?.id,state?.rev,state?.expired,state?.contact,state?.notes?.length,state?.day]);
      if(silent&&key===seen)return;
+     if(activeVisit&&activeVisit.key!==visitKey(state))activeVisit.close();
      if(silent&&changed&&activeId===state?.id){
        by('status').textContent='Hay cambios en el valle. Revisa antes de guardar.';
        return;
@@ -1695,6 +1741,15 @@
      if(op==='leave')by('status').textContent='Acceso cerrado. Los perfiles privados siguen intactos.';
    }catch(error){
      if(generation!==epoch)return;
+     if(silent&&changed&&error.message!=='session'){
+       activeVisit?.close();
+       by('status').textContent='No se pudo actualizar el valle. Tu borrador sigue aquí.';
+       return;
+     }
+     if(error.message==='home-format'){
+       by('status').textContent='El servidor rechazó esta decoración. Prueba con los muebles clásicos. Tu casa local sigue intacta.';
+       return;
+     }
      revision=null;seen='';
      cleanup();root.replaceChildren();
      by('status').textContent='Cambio sin confirmar. Revisa el vínculo y las cantidades antes de reintentar.';
@@ -1704,7 +1759,8 @@
    }finally{busy=false;root.inert=false;by('user').disabled=false;if(queued){queued=false;refresh()}}
  }
  function render(state){
-   cleanup();root.replaceChildren();
+   const retained=activeVisit&&activeVisit.key===visitKey(state)?activeVisit:null;
+   cleanup(retained);root.replaceChildren();
    const extras=state?.pairExtras;
    const names=[extras?.profiles[0]?.nickname||'Sol',extras?.profiles[1]?.nickname||'Luna'];
    const other=1-me,name=names[other];
@@ -1792,11 +1848,16 @@
        const homes=add(root,'details','','tg-homes');
        add(homes,'summary','Visitas al hogar');
        if(shared){
-         const visit=add(homes,'div','','tg-visit');
-         let visiting,loading=false;
-         const leave=()=>{visiting?.close();visiting=null;visit.replaceChildren()};
+         const visit=retained?.node||add(homes,'div','','tg-visit');
+         if(retained)homes.append(visit);
+         let visiting=retained?.rig,loading=false;
+         const leave=()=>{
+           visiting?.close();visiting=null;visit.replaceChildren();
+           if(activeVisit?.node===visit)activeVisit=null;
+           enter.textContent='Visitar a '+names[other];
+         };
          const previous=cleanup;
-         cleanup=()=>{leave();previous()};
+         cleanup=keep=>{homes.ontoggle=null;if(keep?.node!==visit)leave();previous()};
          const enter=button(homes,'Visitar a '+names[other],async()=>{
            if(loading)return;
            if(visiting){leave();enter.textContent='Visitar a '+names[other];return}
@@ -1808,6 +1869,7 @@
              const canvas=add(visit,'canvas','');
              canvas.setAttribute('aria-label','Visita de las mascotas de '+names.join(' y '));
              visiting=window.arcadiaStudio(canvas,{species,xp:0,palette:pet.palette,home:shared,guest:friend},pet.element);
+             activeVisit={key:visitKey(state),node:visit,rig:visiting,close:leave};
              visiting.act('wave');
              const result=add(visit,'output','');
              let sequence=[],index=0;
@@ -1833,10 +1895,17 @@
            }catch{leave();add(visit,'small','Esta visita necesita WebGL 2.')}
            finally{loading=false}
          });
+         if(retained){
+           activeVisit.close=leave;
+           enter.textContent='Salir de la casa';
+         }
          homes.ontoggle=()=>{if(!homes.open){leave();enter.textContent='Visitar a '+names[other]}};
        }else add(homes,'small',names[other]+' aún no ha compartido una casa.');
        add(homes,'small','Comparte solo la habitación actual y la posición de sus muebles. Los cambios posteriores quedan en tu perfil hasta que actualices la copia.');
-       button(homes,mine?'Actualizar mi casa':'Compartir mi casa',()=>call('home',window.vqAtlas.home()));
+       button(homes,mine?'Actualizar mi casa':'Compartir mi casa',()=>{
+         const {room,pieces}=window.vqAtlas.home();
+         return call('home',{room,pieces:pieces.map(({kind,x,y})=>({kind,x,y}))});
+       });
        if(mine)button(homes,'Retirar mi casa',()=>call('home',{room:'closed'}),true);
      }
      if(extras?.waves){
@@ -1906,7 +1975,7 @@
      note.oninput=()=>changed=true;
      const gift='✦ Jardín de estrellas ✦ ';
      if(window.vqAtlas?.hasReward('letter'))button(letters,'Añadir regalo',()=>{
-       if(!note.value.startsWith(gift)&&note.value.length+gift.length<=200)note.value=gift+note.value;
+       if(!note.value.startsWith(gift)&&note.value.length+gift.length<=200){note.value=gift+note.value;changed=true}
        note.focus();
      },true);
      add(letters,'small','Se conservan las últimas diez cartas de cada persona en el valle.');
@@ -2224,6 +2293,7 @@
  function refresh(){
    if(!box.open)return;
    if(busy){queued=true;return}
+   if(changed&&activeVisit)return run('read',{},true);
    if(changed){
      by('status').textContent='Hay cambios en el valle. Conservamos tu borrador hasta que decidas.';
      return;

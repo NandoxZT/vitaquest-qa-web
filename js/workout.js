@@ -265,7 +265,9 @@
       const remainingSec=recovery?Math.ceil(Math.max(0,position.remainingSec-phaseSec-drift())):position.remainingSec;
       if(recovery && ringSeconds===null)ringSeconds=Math.ceil(Math.max(0,position.remainingSec-phaseSec));
       const ready=recovery && remainingSec===0;
-      if(ready && !notified && status==="running"){
+      // A restored timer can already have announced this exact deadline.
+      if(ready && !notified && status==="running" && isLeader() &&
+         callbacks.claimRestAlert?.(sessionId,stepIndex,Math.round(anchorAt+(position.remainingSec-phaseSec)*1000))!==false){
         VitaAudio.go(callbacks.isSoundEnabled());
         callbacks.onExerciseChange?.();
       }
@@ -401,7 +403,7 @@
       const nextKey = `${remote.sessionId || ""}:${remote.status}:${Math.floor(incomingElapsed + (remote.status === "running" && remote.anchorAt ? (Date.now() - remote.anchorAt) / 1000 : 0))}:${remote.leaderId || ""}`;
       const phase=Number.isFinite(remote.phaseSec)?remote.phaseSec:0;
       if(selectedRoutine?.id===routine.id && (gym()
-        ? sessionId===remote.sessionId && leaderId===remote.leaderId && status===remote.status && anchorAt===remote.anchorAt && elapsedSec===incomingElapsed && phaseSec===phase
+        ? sessionId===remote.sessionId && leaderId===remote.leaderId && status===remote.status && anchorAt===remote.anchorAt && elapsedSec===incomingElapsed && phaseSec===phase && JSON.stringify(entries)===JSON.stringify(remote.entries||{})
         : currentKey===nextKey))return;
       entries={...remote.entries};
       phaseSec=phase;ringSeconds=null;
