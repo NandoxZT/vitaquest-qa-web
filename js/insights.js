@@ -629,6 +629,61 @@
     const weight=match&&Number(match[1].replace(",","."));
     return weight>0&&Number.isFinite(weight)?weight:null;
   }
+  // Pure parser. A proposal is never a diary entry.
+  function mealFromText(text,foods){
+    const clean=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
+    const numbers={un:1,uno:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,medio:.5,media:.5};
+    const defaults={huevo:"f1",arroz:"f6","arroz blanco":"f6","arroz integral":"f7",pollo:"f5","pechuga de pollo":"f5",aguacate:"f8",palta:"f8",banano:"f3",guineo:"f3",manzana:"f4",avena:"f2",leche:"f10",papa:"f19",lentejas:"f66","aceite de oliva":"f23"};
+    const tokens=s=>clean(s).replace(/\b(huevos|bananos|manzanas|aguacates|paltas|papas|guineos|pechugas|tomates|naranjas|peras)\b/g,w=>w.slice(0,-1));
+    let phrase=clean(text).replace(/\.$/,"").replace(/(\d),(?=\d)/g,"$1.").replace(/½/g,"1/2").replace(/¼/g,"1/4").replace(/¾/g,"3/4");
+    if(!phrase||phrase.length>360||/\b(no|sin|excepto|menos|nunca|ni|ayer|manana|quizas|o)\b/.test(phrase))
+      return {error:"Escribe solo lo que comiste hoy, con su cantidad."};
+    const prefix=phrase.match(/^(he comido|comi|desayune|almorce|cene|desayuno|almuerzo|cena|snack)\b[: ]*/);
+    const meal=prefix&&({desayune:"Desayuno",desayuno:"Desayuno",almorce:"Almuerzo",almuerzo:"Almuerzo",cene:"Cena",cena:"Cena",snack:"Snack"})[prefix[1]];
+    if(prefix)phrase=phrase.slice(prefix[0].length);
+    const chunks=phrase.split(/\s*(?:[,;+]|\s+y\s+)\s*/);
+    if(chunks.length>12)return {error:"Revisa hasta 12 ingredientes a la vez."};
+    const rows=[];
+    for(const chunk of chunks){
+      const match=chunk.match(/^(\d+\/\d+|\d+(?:\.\d+)?|[a-z]+)(?:\s*(kg|kilos?|g|gramos?|tazas?|cucharadas?|cucharaditas?|rebanadas?|unidades?|porciones?|porcion))?\s+(?:de\s+)?(.+)$/);
+      if(!match)return {error:"Indica cantidad y alimento en «"+chunk+"»."};
+      const [a,b]=match[1].split("/");
+      const amount=Object.hasOwn(numbers,a)?numbers[a]:Number(a)/Number(b??1);
+      if(!Number.isFinite(amount)||amount<=0)return {error:"Revisa la cantidad de «"+chunk+"»."};
+      const key=tokens(match[3]);
+      const unit=(match[2]||"").replace(/s$/,"").replace(/^unidade$/,"unidad").replace(/^porcione$/,"porcion");
+      const preferred=Object.hasOwn(defaults,key)?defaults[key]:null;
+      const candidates=foods.filter(f=>f.id===preferred||tokens(f.name).split(/\s*\/\s*/).includes(key)||
+        key.split(/\s+/).every(word=>tokens(f.name).split(/[^a-z0-9]+/).includes(word)));
+      const options=[];
+      for(const food of candidates){
+        const base=portionWeight(food.portion);
+        let grams,qty=amount;
+        if(["kg","kilo","g","gramo"].includes(unit))grams=amount*(unit.startsWith("k")?1000:1);
+        else if(unit!=="porcion"){
+          const portion=clean(food.portion||"");
+          const serving=unit||"unidad";
+          if(/^1\/2 unidad/.test(portion)&&serving==="unidad")qty*=2;
+          else if(!portion.startsWith("1 "+serving+" ")&&!(serving==="unidad"&&/^1 (mediano|mediana|grande) /.test(portion))){
+            const mapped=Object.entries(food.measures||{}).find(([label])=>clean(label)===serving);
+            if(!mapped)continue;
+            grams=mapped[1]*amount;
+          }
+        }
+        if(grams!==undefined){
+          if(!base)continue;
+          grams=Number(grams.toFixed(1));qty=grams/base;
+        }else if(base)grams=Number((base*qty).toFixed(1));
+        if(qty>20||qty<=0||(grams!=null?(grams<1||grams>5000):!Number.isInteger(qty*4)))continue;
+        options.push({food,qty,...(grams!=null?{grams}:{})});
+      }
+      if(!options.length)return {error:"Revisa «"+chunk+"». Prueba con gramos o busca el alimento en el catálogo."};
+      const exact=options.filter(p=>tokens(p.food.name)===key);
+      const selected=options.find(p=>p.food.id===preferred)||(exact.length===1?exact[0]:!preferred&&options.length===1?options[0]:null);
+      rows.push({chunk,options,selected});
+    }
+    return {meal,rows};
+  }
   function plateFocus(targets,logged,plate){
     const names={prot:"proteína",carbs:"carbohidratos",fat:"grasas"};
     const macros=Object.keys(names).map(key=>({
@@ -674,5 +729,5 @@
     const kg=Math.round(target)/100;
     return kg>0&&kg<last.loadKg?kg:null;
   }
-  global.VitaInsights={regularForMeal,nutritionWeek,loadEquipment,plateFocus,lighterLoad,catalogSearch,portionWeight,dailyTargets,balancedRecipes,usualFoods,restTarget,setAdvice,alternatives,progression,capacity,stockView,completed,timed,loaded,timeline,allocation,supplies,serving,training,advice,compare,draw,inventory,library,prescription};
+  global.VitaInsights={mealFromText,regularForMeal,nutritionWeek,loadEquipment,plateFocus,lighterLoad,catalogSearch,portionWeight,dailyTargets,balancedRecipes,usualFoods,restTarget,setAdvice,alternatives,progression,capacity,stockView,completed,timed,loaded,timeline,allocation,supplies,serving,training,advice,compare,draw,inventory,library,prescription};
 })(window);

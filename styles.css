@@ -5187,3 +5187,14 @@ html[data-keyboard] #choice-sheet .choice-grid{min-height:85px}
 #food-undo:not([hidden]){position:fixed;z-index:1500;left:50%;transform:translateX(-50%);bottom:max(calc(var(--vq-dock-height,70px) + 14px),calc(84px + env(safe-area-inset-bottom)));background:var(--bg-elev);color:var(--text);border-radius:18px;box-shadow:0 6px 22px #0004;border:var(--edge);display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;width:min(92vw,390px);font-size:.9rem;pointer-events:none}
 #food-undo button{pointer-events:auto;min-height:44px}
 #pantry-idea:not([hidden]){white-space:normal;min-height:44px;margin-block:.6rem}
+#meal-phrase{border:var(--edge);padding:.8rem;border-radius:16px;margin-bottom:.65rem;background:var(--bg-elev)}
+#phrase-form,#phrase-options{display:grid;gap:.6rem;min-width:0}
+#phrase-form{margin-top:.7rem}
+#phrase-form label,#phrase-form select,#phrase-text{min-width:0;width:100%;overflow-wrap:anywhere}
+#phrase-text{display:block;padding:.7rem;background:var(--bg);color:var(--text);font:inherit;border:var(--edge);border-radius:12px}
+#phrase-options>div{font-size:.88rem;line-height:1.5}
+#meal-draft input[type=checkbox]{width:20px;height:20px;vertical-align:middle}
+#meal-draft [hidden],#phrase-use[hidden]{display:none!important}
+#meal-draft,#meal-phrase{scroll-margin-top:90px}
+#phrase-options summary,#phrase-options button{white-space:normal;text-align:left;min-height:44px;overflow-wrap:anywhere;border-radius:12px;padding:.65rem;background:var(--bg);width:100%;margin-top:4px}
+#phrase-options details[open]{max-height:230px;overflow:auto}

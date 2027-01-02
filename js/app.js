@@ -1704,12 +1704,24 @@
     });
   }
   function dishPlan(){
-    const size=$("dish-yield"),count=$("dish-eaten");
+    const weighed=$("dish-weighed").checked;
+    const size=$(weighed?"cooked-weight":"dish-yield"),count=$(weighed?"served-weight":"dish-eaten");
     if(!size.validity.valid||!count.validity.valid||count.valueAsNumber>size.valueAsNumber)
-      return {error:"Indica de 1 a 30 porciones y cuánto vas a comer, sin superar el total."};
+      return {error:weighed?"Indica ambos pesos en gramos. Tu plato no puede superar el total.":"Indica de 1 a 30 porciones y cuánto vas a comer, sin superar el total."};
     const result=plateSummary(draftParts);
     if(result.error)return result;
     const parts=scaleMeal(draftParts,count.valueAsNumber/size.valueAsNumber);
+    if(weighed){
+      const cooked=size.valueAsNumber,served=count.valueAsNumber;
+      const totals={},per100={};
+      for(const [key,value] of Object.entries(result.totals)){
+        totals[key]=value*served/cooked;
+        per100[key+"100"]=value*100/cooked;
+      }
+      if(per100.kcal100>1000||[per100.prot100,per100.fat100,per100.carbs100].some(n=>n>100))
+        return {error:"Revisa el peso cocinado de la receta completa."};
+      return {parts,totals,per100,cooked,served};
+    }
     return {...plateSummary(parts),parts};
   }
   function draftBars(totals){
@@ -1764,9 +1776,14 @@
     picker.value=id;picker.dispatchEvent(new Event("change"));picker.scrollIntoView({block:"center"});
   }
   function reviewDraft(){
-    const {totals,error}=dishPlan();
+    const {totals,error,cooked,served,per100}=dishPlan();
+    $("weight-inputs").hidden=!$("dish-weighed").checked;
+    $("servings-inputs").hidden=$("dish-weighed").checked;
+    $("leftover-label").hidden=!(cooked>served);
+    if(!(cooked>served))$("save-leftovers").checked=false;
     draftBars(draftParts.length&&!error?totals:null);
     $("draft-whole").textContent=draftParts.length&&!error?"Receta completa · "+Math.round(plateSummary(draftParts).totals.kcal)+" kcal":"";
+    if(cooked&&draftParts.length)$("draft-whole").textContent+=" · "+Math.round(per100.kcal100)+" kcal/100 g · Quedan "+(cooked-served)+" g";
     $("draft-parts").querySelectorAll("small").forEach((label,i)=>{
       const part=draftParts[i];
       const unit=part.grams!=null?"Gramos":part.food.portion;
@@ -1792,6 +1809,8 @@
   }
   function resetDish(){
     composing=false;draftParts=[];
+    $("dish-weighed").checked=$("save-leftovers").checked=false;
+    $("cooked-weight").value=$("served-weight").value="";
     $("dish-yield").value=$("dish-eaten").value="1";
     $("draft-title").value="";
     drawDraft();
@@ -5057,6 +5076,56 @@
     let yesterdayMeals = [];
     const source = $("repeat-meal-source");
     const favorites = () => state.calories.favoriteMeals || [];
+    const phrase=$("phrase-text"),use=$("phrase-use"),note=$("phrase-note"),choices=$("phrase-options");
+    function clearPhrase(){
+      choices.replaceChildren();use.hidden=true;use.onclick=null;note.textContent="";
+    }
+    phrase.oninput=clearPhrase;
+    window.addEventListener("vitaquest:profile-selected",()=>{phrase.value="";clearPhrase();$("meal-phrase").open=false});
+    window.addEventListener("vitaquest:food-preferences",clearPhrase);
+    $("phrase-form").onsubmit=e=>{
+      e.preventDefault();clearPhrase();
+      const parsed=VitaInsights.mealFromText(phrase.value,getAllFoods(state).filter(f=>window.vqAtlas?.allowed(f.name)!==false));
+      if(parsed.error){note.textContent=parsed.error;return}
+      const parts=()=>parsed.rows.map(row=>row.selected);
+      function preview(){
+        use.hidden=parts().includes(null);
+        if(use.hidden){note.textContent="Elige las preparaciones que faltan.";return}
+        const result=plateSummary(parts());
+        if(result.error){use.hidden=true;note.textContent=result.error;return}
+        note.textContent="≈ "+Math.round(result.totals.kcal)+" kcal · "+result.totals.prot.toFixed(1)+" g de proteína. Puedes ajustar los gramos en el plato.";
+      }
+      for(const row of parsed.rows){
+        const label=document.createElement("div");
+        const describe=p=>p.food.name+" · "+(p.grams?p.grams+" g":p.qty+" × "+p.food.portion)+" · "+Math.round(p.food.kcal*p.qty)+" kcal";
+        label.textContent=row.chunk;
+        if(row.options.length===1&&row.selected)label.append(document.createElement("br"),describe(row.selected));
+        else{
+          const picker=document.createElement("details"),summary=document.createElement("summary");
+          summary.textContent=row.selected?describe(row.selected):"Elegir alimento";
+          picker.append(summary);
+          for(const option of row.options){
+            const button=document.createElement("button");
+            button.type="button";button.className="btn btn-secondary";button.textContent=describe(option);
+            button.onclick=()=>{
+              row.selected=option;summary.textContent=describe(option);picker.open=false;summary.focus();preview();
+            };
+            picker.append(button);
+          }
+          label.append(picker);
+        }
+        choices.append(label);
+      }
+      preview();
+      use.onclick=()=>{
+        if(use.hidden||!mealAllowed(parts()))return;
+        if(draftParts.length&&!confirm("¿Sustituir el plato que estás armando?"))return;
+        resetDish();composing=true;draftParts=snapshotParts(parts());
+        if(parsed.meal)$("food-meal-select").value=parsed.meal;
+        $("food-search-input").value="";phrase.value="";clearPhrase();$("meal-phrase").open=false;
+        drawDraft();renderFoodCatalog();$("meal-draft").scrollIntoView({block:"start"});
+      };
+    };
     const regional=[
       ["Encebollado",{"f12":120,"f62":150,"f43":60,"f44":35,"usda-167747":15,"usda-169997":3}],
       ["Bolón de verde con queso",{"f61":200,"f17":50,"f95":10}],
@@ -5082,7 +5151,7 @@
       };
       $("ecuador-list").append(button);
     }
-    $("dish-yield").oninput=$("dish-eaten").oninput=reviewDraft;
+    $("dish-weighed").onchange=$("cooked-weight").oninput=$("served-weight").oninput=$("dish-yield").oninput=$("dish-eaten").oninput=reviewDraft;
     const hour=new Date().getHours();
     $("food-meal-select").value=hour<11?"Desayuno":hour<15?"Almuerzo":hour<18?"Snack":"Cena";
     $("compose-meal").onclick=()=>{
@@ -5097,8 +5166,9 @@
       const same=old.find(f=>f.name.toLowerCase()===entry.name.toLowerCase());
       if(!same&&old.length>=20){showToast("Tus 20 platos están guardados. Quita uno en Mis platos para hacer espacio.");return}
       if(same&&!confirm("¿Actualizar «"+same.name+"» con estos ingredientes?"))return;
-      const serves=$("dish-yield").valueAsNumber;
-      const favorite={name:entry.name,meal:entry.meal,serves,foods:[{...entry,...plateSummary(draftParts).totals,plateParts:snapshotParts(draftParts)}]};
+      const {cooked,served}=dishPlan();
+      const serves=cooked?1:$("dish-yield").valueAsNumber;
+      const favorite={name:entry.name,meal:entry.meal,serves,...(cooked?{cooked,served}:{}),foods:[{...entry,...plateSummary(draftParts).totals,plateParts:snapshotParts(draftParts)}]};
       state.calories.favoriteMeals=[favorite,...old.filter(f=>f!==same)];
       if(persistAndRender()===false){
         state.calories.favoriteMeals=old;renderFoodCatalog();
@@ -5110,8 +5180,16 @@
     $("log-dish").onclick=()=>{
       const entry=dishEntry();
       if(!entry)return;
-      const {parts}=dishPlan();
-      entry.portion=$("dish-eaten").value+" de "+$("dish-yield").value+" porciones";
+      const {parts,cooked,served,per100}=dishPlan();
+      if(cooked>served&&$("save-leftovers").checked){
+        const lot={id:"pantry-"+crypto.randomUUID(),name:entry.name.slice(0,60),qtyG:cooked-served,expiry:"",barcode:null,...per100};
+        state.calories.pantryItems.unshift(lot);
+        entry.portion=served+" g";
+        resetDish();
+        logFoodEntry(entry,[{lot:lot.id,grams:served}]);
+        return;
+      }
+      entry.portion=cooked?served+" g de "+cooked+" g":$("dish-eaten").value+" de "+$("dish-yield").value+" porciones";
       resetDish();
       logFoodEntry(entry,[],parts);
     };
@@ -5125,7 +5203,8 @@
     const destination=$("repeat-destination");
     function repeatParts(full=false){
       const serves=source.value==="favorites"?selectedFavorite()?.serves||1:1;
-      const scale=full?1:Number(repeatSize.value)/serves;
+      const fav=source.value==="favorites"&&selectedFavorite();
+      const scale=full?1:Number(repeatSize.value)*(fav?.cooked?fav.served/fav.cooked:1/serves);
       return repeatItems().flatMap(entry=>scaleMeal(entry.plateParts?.length?entry.plateParts:[{food:entry,qty:1}],scale));
     }
     $("copy-dish").onclick=()=>$("adjust-dish").onclick(true);
@@ -5135,6 +5214,12 @@
       const parts=repeatParts(full);
       if(!parts.length||plateSummary(parts).error||!mealAllowed(parts))return;
       if(draftParts.length&&!confirm("¿Sustituir el plato que estás armando?"))return;
+      resetDish();
+      if(saved?.cooked){
+        $("dish-weighed").checked=true;
+        $("cooked-weight").value=saved.cooked;
+        $("served-weight").value=saved.served*Number(repeatSize.value);
+      }
       $("draft-title").value=copy===true?(saved.name.slice(0,50)+" · copia"):saved?.name||"";
       $("dish-yield").value=full?saved.serves:1;
       $("dish-eaten").value=full?Math.min(saved.serves,Number(repeatSize.value)):1;
@@ -5172,7 +5257,8 @@
       $("copy-dish").hidden=source.value!=="favorites"||!parts.length;
       $("copy-dish").disabled=$("adjust-dish").disabled=$("repeat-meal-form").querySelector('button[type="submit"]').disabled=!!warning;
       const portions=source.value==="favorites"?selectedFavorite()?.serves:0;
-      $("repeat-meal-preview").textContent=warning||(portions>1?"Receta de "+portions+" porciones · selección actual\n":"")+parts.map(p=>p.food.name+" · "+(p.grams!=null?p.grams+" g":p.qty+" × "+(p.food.portion||"porción"))).join("\n")+"\n≈ "+Math.round(result.totals.kcal)+" kcal";
+      const weight=source.value==="favorites"&&selectedFavorite()?.served;
+      $("repeat-meal-preview").textContent=warning||(weight?"Porción elegida · "+weight*Number(repeatSize.value)+" g de "+selectedFavorite().cooked+" g\n":portions>1?"Receta de "+portions+" porciones · selección actual\n":"")+parts.map(p=>p.food.name+" · "+(p.grams!=null?p.grams+" g":p.qty+" × "+(p.food.portion||"porción"))).join("\n")+"\n≈ "+Math.round(result.totals.kcal)+" kcal";
     }
     $("today-meal").onclick = () => {
       handleDailyRollover(state);
@@ -5346,7 +5432,7 @@
       });
     });
     $("my-avatar").onclick=()=>$("open-profile").click();
-    $("fast-food").onclick=()=>{ switchTab("calories"); $("food-jump-add").click(); };
+    $("fast-food").onclick=()=>{ quick.close();record("catalog")();$("meal-phrase").open=true;phrase.focus();$("meal-phrase").scrollIntoView({block:"start"}); };
     $("see-energy").onclick=()=>{
       switchTab("calories");
       document.querySelector('[data-food-view="balance"]').click();
