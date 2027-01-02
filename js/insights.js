@@ -239,7 +239,7 @@
       const peak=Math.max(1,...recent.map(x=>x.loadKg));
       const info=$("load-info");
       info.textContent="Carga en kg · toca una barra";
-      $("load-bars").replaceChildren(...recent.slice().reverse().map(x=>{
+      $("coach-load-bars").replaceChildren(...recent.slice().reverse().map(x=>{
         const b=document.createElement("button"),bar=document.createElement("i");
         b.type="button";
         const date=x.date.toLocaleDateString("es",{day:"numeric",month:"short"});
@@ -566,6 +566,47 @@
   function supplies(...args){
     return allocation(...args).missing;
   }
+  const aliases=new Map([
+    ["banana","banano"],["guineo","banano"],["frijol","frijoles"],["frejol","frijoles"],["frejoles","frijoles"],
+    ["porotos","frijoles"],["judias","frijoles"],["palta","aguacate"],["mani","cacahuate"],
+    ["patata","papa"],["millo","maiz"],["jugo","zumo"],["yogurt","yogur"],["quinoa","quinua"],
+    ["chancho","cerdo"],["puerco","cerdo"],["gamba","camaron"],["fideos","pasta"],["ananas","pina"]
+  ]);
+  function nearWord(a,b){
+    if(a.length<4||Math.abs(a.length-b.length)>1)return false;
+    if(a.length>b.length)return nearWord(b,a);
+    let i=0;
+    while(i<a.length&&a[i]===b[i])i++;
+    if(a.length!==b.length)return a.slice(i)===b.slice(i+1);
+    return a.slice(i+1)===b.slice(i+1)||
+      (a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2));
+  }
+  function regularForMeal(history,logs,today,meal,foods){
+    const candidates=new Set(foods.map(f=>f.name));
+    const select=rows=>rows.filter(f=>f.meal===meal&&candidates.has(f.name));
+    const recent=history.slice(-14).map(d=>({date:d.date,foodLogs:select(d.foodLogs||[])}));
+    const freq=usualFoods(recent,select(logs),today);
+    return freq.items.filter(f=>freq.count(f)>1).slice(0,4).map(f=>f.name);
+  }
+  function nutritionWeek(history,logs,today,goal){
+    const days=new Map(history.map(d=>[d.date,d.foodLogs]));
+    days.set(today,logs);
+    function span(start){
+      const totals={kcal:0,prot:0,carbs:0,fat:0};
+      let daysLogged=0,onTarget=0;
+      for(let i=start;i<start+7;i++){
+        const date=new Date(Date.parse(today+"T00:00:00Z")-i*86400000).toISOString().slice(0,10);
+        const items=days.get(date);
+        if(!items?.length)continue;
+        daysLogged++;
+        const kcal=items.reduce((sum,f)=>sum+(Number(f.kcal)||0),0);
+        if(goal>0&&Math.abs(kcal-goal)<=goal*.1)onTarget++;
+        for(const item of items)for(const key of Object.keys(totals))totals[key]+=Number(item[key])||0;
+      }
+      return {daysLogged,onTarget,...Object.fromEntries(Object.entries(totals).map(([k,n])=>[k,daysLogged?Math.round(n/daysLogged):null]))};
+    }
+    return [span(0),span(7)];
+  }
   function catalogSearch(text){
     const clean=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
     const query=clean(text);
@@ -574,7 +615,12 @@
     const amount=prefix||(suffix&&[null,suffix[2],suffix[1]]);
     const grams=amount?Number(amount[1].replace(",",".")):null;
     const terms=(amount?amount[2]:query).split(/\s+/);
-    return {grams,matches:food=>terms.every(word=>clean(food.name).includes(word))};
+    function match(food,fuzzy=false){
+      const name=clean(food.name);
+      return terms.every(term=>name.includes(term)||aliases.has(term)&&name.includes(aliases.get(term))||
+        fuzzy&&name.split(/[^a-z]+/).some(word=>nearWord(term,word)));
+    }
+    return {grams,matches:food=>match(food),similar:food=>match(food,true)};
   }
   function portionWeight(portion){
     const label=String(portion).trim();
@@ -628,5 +674,5 @@
     const kg=Math.round(target)/100;
     return kg>0&&kg<last.loadKg?kg:null;
   }
-  global.VitaInsights={loadEquipment,plateFocus,lighterLoad,catalogSearch,portionWeight,dailyTargets,balancedRecipes,usualFoods,restTarget,setAdvice,alternatives,progression,capacity,stockView,completed,timed,loaded,timeline,allocation,supplies,serving,training,advice,compare,draw,inventory,library,prescription};
+  global.VitaInsights={regularForMeal,nutritionWeek,loadEquipment,plateFocus,lighterLoad,catalogSearch,portionWeight,dailyTargets,balancedRecipes,usualFoods,restTarget,setAdvice,alternatives,progression,capacity,stockView,completed,timed,loaded,timeline,allocation,supplies,serving,training,advice,compare,draw,inventory,library,prescription};
 })(window);

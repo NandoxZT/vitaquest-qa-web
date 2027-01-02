@@ -733,7 +733,7 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
   if(!seen.size)foodChoices.textContent="Aquí aparecerán los alimentos que registres.";
  }
  el("small","Repite la porción registrada sin descontar existencias. El filtro por nombre no verifica alérgenos.",food);
- excluded.onchange=()=>{store("avoid",excluded.value);drawFood()};
+ excluded.onchange=()=>{store("avoid",excluded.value);drawFood();window.dispatchEvent(new Event("vitaquest:food-preferences"))};
  food.parentNode.ontoggle=()=>{if(!food.parentNode.open){amount.value="1";return}excluded.value=prefs().avoid||"";drawFood()};
  const shopping=panel($("food-section-pantry"),"Presupuesto y compras","atlas-budget",true);
  const budget=field(shopping,"Presupuesto del mes","number",{min:0,step:.01});
