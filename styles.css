@@ -5198,3 +5198,8 @@ html[data-keyboard] #choice-sheet .choice-grid{min-height:85px}
 #meal-draft,#meal-phrase{scroll-margin-top:90px}
 #phrase-options summary,#phrase-options button{white-space:normal;text-align:left;min-height:44px;overflow-wrap:anywhere;border-radius:12px;padding:.65rem;background:var(--bg);width:100%;margin-top:4px}
 #phrase-options details[open]{max-height:230px;overflow:auto}
+#meal-dictate[hidden]{display:none!important}
+#meal-habits button,#recipe-suggest,#photo-suggestions button{white-space:normal;text-align:left;min-height:44px}
+#photo-suggestions>div{max-width:100%;min-width:0;font-size:.85rem}
+#photo-suggestions input{display:block;width:100%;accent-color:var(--primary)}
+#recipe-proposal:not(:empty),#stock-check:not(:empty){display:block;background:var(--bg-elev);padding:.8rem;border:var(--edge);border-radius:16px;overflow-wrap:anywhere;margin:.6rem 0}

@@ -633,7 +633,7 @@
   function mealFromText(text,foods){
     const clean=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
     const numbers={un:1,uno:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,medio:.5,media:.5};
-    const defaults={huevo:"f1",arroz:"f6","arroz blanco":"f6","arroz integral":"f7",pollo:"f5","pechuga de pollo":"f5",aguacate:"f8",palta:"f8",banano:"f3",guineo:"f3",manzana:"f4",avena:"f2",leche:"f10",papa:"f19",lentejas:"f66","aceite de oliva":"f23"};
+    const defaults={cafe:"f22",huevo:"f1",arroz:"f6","arroz blanco":"f6","arroz integral":"f7",pollo:"f5","pechuga de pollo":"f5",aguacate:"f8",palta:"f8",banano:"f3",guineo:"f3",manzana:"f4",avena:"f2",leche:"f10",papa:"f19",lentejas:"f66","aceite de oliva":"f23"};
     const tokens=s=>clean(s).replace(/\b(huevos|bananos|manzanas|aguacates|paltas|papas|guineos|pechugas|tomates|naranjas|peras)\b/g,w=>w.slice(0,-1));
     let phrase=clean(text).replace(/\.$/,"").replace(/(\d),(?=\d)/g,"$1.").replace(/½/g,"1/2").replace(/¼/g,"1/4").replace(/¾/g,"3/4");
     if(!phrase||phrase.length>360||/\b(no|sin|excepto|menos|nunca|ni|ayer|manana|quizas|o)\b/.test(phrase))
@@ -663,7 +663,8 @@
         else if(unit!=="porcion"){
           const portion=clean(food.portion||"");
           const serving=unit||"unidad";
-          if(/^1\/2 unidad/.test(portion)&&serving==="unidad")qty*=2;
+          if(key==="cafe"&&food.id==="f22"&&!unit)qty=amount;
+          else if(/^1\/2 unidad/.test(portion)&&serving==="unidad")qty*=2;
           else if(!portion.startsWith("1 "+serving+" ")&&!(serving==="unidad"&&/^1 (mediano|mediana|grande) /.test(portion))){
             const mapped=Object.entries(food.measures||{}).find(([label])=>clean(label)===serving);
             if(!mapped)continue;
@@ -729,5 +730,57 @@
     const kg=Math.round(target)/100;
     return kg>0&&kg<last.loadKg?kg:null;
   }
-  global.VitaInsights={mealFromText,regularForMeal,nutritionWeek,loadEquipment,plateFocus,lighterLoad,catalogSearch,portionWeight,dailyTargets,balancedRecipes,usualFoods,restTarget,setAdvice,alternatives,progression,capacity,stockView,completed,timed,loaded,timeline,allocation,supplies,serving,training,advice,compare,draw,inventory,library,prescription};
+  function recallMeal(text,foods,archive,yesterday,meal){
+    const s=text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().replace(/[.!]+$/,"");
+    const match=s.match(/^(?:(desayune|desayuno|almorce|almuerzo|cene|cena|snack)[: ]+)?(?:lo mismo que ayer|igual que ayer|como ayer)(?:[, ]+(?:(?:pero )?hoy )?(?:anadi|agregue|mas|con|y) (.+))?$/);
+    if(!match)return mealFromText(text,foods);
+    const target=({desayune:"Desayuno",desayuno:"Desayuno",almorce:"Almuerzo",almuerzo:"Almuerzo",cene:"Cena",cena:"Cena",snack:"Snack"})[match[1]]||meal;
+    const logs=archive?.date===yesterday?archive.foods.filter(f=>f.meal===target):[];
+    if(!logs.length)return {error:"No hay registro de "+target.toLowerCase()+" de ayer."};
+    const result=match[2]?mealFromText(match[2],foods):{rows:[]};
+    if(result.error)return result;
+    const previous=logs.flatMap(f=>f.plateParts?.length?f.plateParts:[{food:f,qty:1}]);
+    if(previous.length+result.rows.length>12)return {error:"Usa Mis platos para revisar esta comida por separado."};
+    return {meal:target,rows:[...previous.map(({food,qty,grams})=>{
+      const selected={food,qty,...(grams!=null?{grams}:{})};
+      return {chunk:target+" de ayer",selected,options:[selected]};
+    }),...result.rows]};
+  }
+  function weekIdeas(days,calories,recipes){
+    const targets=dailyTargets({...calories,burnedToday:0}),menu=calories.menu||[];
+    const result=[],uses=new Map();
+    for(const date of days){
+      if(menu.some(x=>x.date===date))continue;
+      const ranked=recipes.map(recipe=>{
+        const v=serving(recipe);
+        const score=Math.abs(v.kcal/targets.kcal-.33)+Math.abs(v.prot/targets.prot-.33)*.5+(uses.get(recipe.id)||0)*.12;
+        return {date,recipeId:recipe.id,qty:1,score,name:recipe.name,kcal:Math.round(v.kcal)};
+      }).filter(r=>r.kcal>0&&r.kcal<=targets.kcal).sort((a,b)=>a.score-b.score);
+      if(!ranked.length)break;
+      const pick=ranked[0];
+      result.push(pick);uses.set(pick.recipeId,(uses.get(pick.recipeId)||0)+1);
+    }
+    return result;
+  }
+  function weekAdvice(week,c,allowed=()=>true){
+    if(week.daysLogged<3)return "Registra al menos tres días para poder comparar tus promedios.";
+    const t=dailyTargets({...c,burnedToday:0});
+    const [k,name,idea]=[["prot","proteína","huevo o legumbres"],["carbs","carbohidratos","avena o arroz"],["fat","grasas","aguacate o frutos secos"]]
+      .sort(([a],[b])=>week[a]/t[a]-week[b]/t[b])[0];
+    const suggestion=idea.split(" o ").filter(allowed).join(" o ");
+    if(week[k]<t[k]*.85)return "Si anotaste todas las comidas, revisa tu aporte de "+name+" ("+week[k]+" de "+t[k]+" g/día)."+(suggestion?" Puedes incluir "+suggestion+" si encaja en tu dieta.":"");
+    return "Tus promedios cubren al menos el 85 % de cada meta de macronutrientes. Revisa las porciones y la variedad de tus platos.";
+  }
+  function starterRecipes(foods){
+    return foods.filter(f=>f.ingredients).map(f=>({
+      id:"starter-"+f.id,name:f.name,serves:1,
+      items:Object.entries(f.ingredients).map(([id,grams])=>{
+        const base=foods.find(x=>x.id===id),weight=portionWeight(base.portion);
+        const item={name:base.name,grams};
+        for(const k of nutrients)item[k+"100"]=base[k]*100/weight;
+        return item;
+      })
+    }));
+  }
+  global.VitaInsights={starterRecipes,recallMeal,weekIdeas,weekAdvice,mealFromText,regularForMeal,nutritionWeek,loadEquipment,plateFocus,lighterLoad,catalogSearch,portionWeight,dailyTargets,balancedRecipes,usualFoods,restTarget,setAdvice,alternatives,progression,capacity,stockView,completed,timed,loaded,timeline,allocation,supplies,serving,training,advice,compare,draw,inventory,library,prescription};
 })(window);

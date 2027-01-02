@@ -592,6 +592,34 @@
     DEFAULT_FOODS.push({id:"usda-"+fdc,fdc,name,portion:"100 g",kcal,prot,carbs,fat,measures});
   });
   // USDA END
+  // Preparaciones de referencia. Sumar pesos ya cocinados, sin extrapolar a marcas.
+  const regionalFoods=[
+    ["Chochos con maní tostado",{"usda-172424":120,f90:15,f43:40,f44:20}],
+    ["Choclo con queso",{f59:150,f17:40}],
+    ["Yuca con queso",{f62:130,f17:35}],
+    ["Tigrillo con huevo y queso",{f61:150,f1:50,f17:30,f95:5}],
+    ["Maduro frito con queso",{"usda-168200":100,f17:25}],
+    ["Arroz con camarón",{f6:140,f80:100,f52:30,f44:20,f95:5}],
+    ["Ensalada de chochos",{"usda-172424":100,f43:50,f44:20,f8:40}],
+    ["Habitas con queso",{f68:125,f17:30}],
+    ["Arroz con huevo",{f6:150,f1:50}],
+    ["Arroz con fréjol",{f6:130,f65:100,f44:15}],
+    ["Verde con maní",{f61:150,f90:25}],
+    ["Ensalada de quinua",{f63:130,f43:50,f45:50,f8:30}]
+  ];
+  for(const [i,[name,ingredients]] of regionalFoods.entries()){
+    const totals={kcal:0,prot:0,carbs:0,fat:0};
+    let grams=0;
+    for(const [id,g] of Object.entries(ingredients)){
+      const food=DEFAULT_FOODS.find(x=>x.id===id);
+      const base=Number(food.portion.match(/([\d.]+)\s*g\b/)[1]);
+      for(const k in totals)totals[k]+=g*food[k]/base;
+      grams+=g;
+    }
+    for(const k in totals)totals[k]=Number(totals[k].toFixed(2));
+    DEFAULT_FOODS.push({id:"ec-"+i,name,portion:"1 porción ("+grams+" g)",ingredients,...totals});
+  }
+
   const DEFAULT_HABITS = [
     { id: "h1", title: "Dormir al menos 7 horas", points: 15, done: false },
     { id: "h2", title: "Caminar o moverse 15 minutos", points: 15, done: false },

@@ -522,7 +522,15 @@
     }
     state.companion.lastMessage = "¡Registrar tus comidas ayuda a mantener un balance saludable!";
     const log=state.calories.foodLogs.at(-1);
-    if(persistAndRender()!==false)offerFoodUndo(log,before);
+    if(persistAndRender()!==false){offerFoodUndo(log,before);return true}
+    state.calories.foodLogs=state.calories.foodLogs.filter(x=>x!==log);
+    state.pointsBank=before.points;state.calories.foodPointsTodayCount=before.count;
+    Object.assign(state.companion,before.pet);
+    for(const item of stockUsed||[]){
+      const lot=state.calories.pantryItems.find(x=>x.id===item.lot);
+      if(lot)lot.qtyG+=item.grams;
+    }
+    renderAll();return false;
   }
 
   function deleteFoodLog(logId) {
@@ -1431,7 +1439,7 @@
     if(reference?.key===memoryKey()){
       for(const id of VitaPhotos.closest(reference.vector,memories())){
         const food=VitaStore.DEFAULT_FOODS.find(f=>f.id===id);
-        if(!food||window.vqAtlas?.allowed(food.name)===false)continue;
+        if(!food||!catalogAllowed(food))continue;
         const chip=document.createElement("button");
         chip.type="button";chip.className="chip-btn";chip.textContent=food.name;
         chip.onclick=()=>{
@@ -1441,6 +1449,26 @@
           $("photo-food-search").focus();
         };
         box.append(chip);
+        const portions=[];
+        const base=VitaInsights.portionWeight(food.portion);
+        for(const day of [...state.dailyHistory.slice(-14),state.calories]){
+          for(const log of day.foodLogs||[]){
+            const grams=(log.plateParts||[]).filter(p=>p.food.name===food.name).reduce((sum,p)=>sum+(p.grams??p.qty*base),0);
+            if(base&&grams>=1&&grams<=Math.min(5000,20*base))portions.push(grams);
+          }
+        }
+        if(portions.length){
+          portions.sort((a,b)=>a-b);
+          const g=portions[Math.floor(portions.length/2)];
+          const add=document.createElement("button");
+          add.className="chip-btn";add.type="button";
+          add.textContent="+ "+food.name+" · "+g+" g según tu diario";
+          add.onclick=()=>{
+            if(reference?.key!==memoryKey()||window.vqAtlas?.allowed(food.name)===false)return;
+            add.remove();addMeasured(food,g);
+          };
+          box.append(add);
+        }
       }
     }
     $("photo-recall").hidden=!box.childElementCount;
@@ -1452,7 +1480,7 @@
     $("photo-plate-items").lastElementChild.querySelector("input").focus();
   }
   const scaleFoods=()=>VitaStore.DEFAULT_FOODS.filter(f=>/^1 taza /.test(f.portion)&&
-    VitaInsights.portionWeight(f.portion)&&window.vqAtlas?.allowed(f.name)!==false);
+    VitaInsights.portionWeight(f.portion)&&catalogAllowed(f));
   function updateScale(){
     const diameter=$("scale-diameter"),height=$("scale-height");
     const food=scaleFoods().find(f=>f.id===$("scale-food").value);
@@ -1475,7 +1503,7 @@
     status.textContent="Analizando en este dispositivo…";
     const timer=setTimeout(()=>request.abort(),45000);
     try{
-      const foods=VitaStore.DEFAULT_FOODS.filter(f=>VitaInsights.portionWeight(f.portion)&&window.vqAtlas?.allowed(f.name)!==false);
+      const foods=VitaStore.DEFAULT_FOODS.filter(f=>VitaInsights.portionWeight(f.portion)&&catalogAllowed(f));
       const results=await VitaPhotos.suggest(blob,foods,request.signal,diameter);
       request.signal.throwIfAborted();
       status.textContent=results.length?(Number.isFinite(diameter)?"Referencia enviada al modelo local · "+diameter+" cm. ":"")+"Estimación aproximada. Toca para añadir y corrige los gramos. Revisa también aceites y salsas.":"Sin coincidencias claras. Busca los ingredientes abajo.";
@@ -1483,8 +1511,17 @@
         const chip=document.createElement("button");
         chip.type="button";chip.className="chip-btn";
         chip.textContent="+ "+food.name+" · "+low+"–"+high+" g";
-        chip.onclick=()=>{chip.remove();addMeasured(food,Math.round((low+high)/2))};
-        box.append(chip);
+        const row=document.createElement("div"),weight=document.createElement("input");
+        const base=VitaInsights.portionWeight(food.portion);
+        Object.assign(weight,{type:"range",min:low,max:high,value:Math.round((low+high)/2)});
+        weight.setAttribute("aria-label","Gramos estimados de "+food.name);
+        weight.oninput=()=>chip.textContent="+ "+food.name+" · "+weight.value+" g · ≈ "+Math.round(food.kcal*weight.valueAsNumber/base)+" kcal";
+        weight.oninput();
+        chip.onclick=()=>{
+          if(window.vqAtlas?.allowed(food.name)===false)return;
+          row.remove();addMeasured(food,weight.valueAsNumber);
+        };
+        row.append(chip,weight,low+"–"+high+" g");box.append(row);
       }
       button.hidden=!!results.length;
     }catch{
@@ -1497,7 +1534,7 @@
   function renderPhotoFoodOptions() {
     const {matches,grams}=VitaInsights.catalogSearch($("photo-food-search").value);
     const list = $("photo-food-results");
-    const foods = getAllFoods(state).filter(food => matches(food)&&window.vqAtlas?.allowed(food.name)!==false&&
+    const foods = getAllFoods(state).filter(food => matches(food)&&catalogAllowed(food)&&
       (grams===null||grams>=1&&Number.isInteger(grams*10)&&grams<=Math.min(5000,20*VitaInsights.portionWeight(food.portion)))).slice(0,25);
     list.replaceChildren();
     foods.forEach(food => {
@@ -1684,7 +1721,12 @@
   }
 
   let draftParts=[], composing=false;
-  const mealAllowed=parts=>parts.every(p=>window.vqAtlas?.allowed(p.food.name)!==false);
+  function catalogAllowed(food){
+    if(window.vqAtlas?.allowed(food.name)===false)return false;
+    const recipe=VitaStore.DEFAULT_FOODS.find(f=>f.ingredients&&f.name===food.name);
+    return !recipe||Object.keys(recipe.ingredients).every(id=>window.vqAtlas?.allowed(VitaStore.DEFAULT_FOODS.find(f=>f.id===id).name)!==false);
+  }
+  const mealAllowed=parts=>parts.every(p=>catalogAllowed(p.food));
   function scaleMeal(parts,factor){
     return snapshotParts(parts).map(p=>{
       delete p.pantryId;
@@ -1750,6 +1792,7 @@
       prior.daysLogged?(delta>0?"+":"")+delta+" kcal/día frente a los 7 días anteriores ("+prior.daysLogged+" registrados).":"Aún sin semana anterior para comparar.",
       "Incluye hoy. Se omiten los días sin registros."
     ].join("\n"):"Registra una comida para ver tu promedio semanal.";
+    if(week.daysLogged)report.textContent+="\n"+VitaInsights.weekAdvice(week,c,name=>window.vqAtlas?.allowed(name)!==false);
     const idea=$("pantry-idea");
     idea.hidden=true;
     const best=pantryChoice(totals);
@@ -1775,8 +1818,21 @@
     const picker=$("recipe-pick");
     picker.value=id;picker.dispatchEvent(new Event("change"));picker.scrollIntoView({block:"center"});
   }
+  function draftStock(plan){
+    if(!$("dish-stock").checked||plan.error||!draftParts.length)return {used:[]};
+    const batch=plan.cooked>plan.served&&$("save-leftovers").checked;
+    const items=(batch?draftParts:plan.parts).map(p=>({name:p.food.name,grams:p.grams??VitaInsights.portionWeight(p.food.portion)*p.qty}));
+    if(items.some(x=>!Number.isFinite(x.grams)||x.grams<=0))return {error:"Para descontar, usa ingredientes con peso en gramos."};
+    const stock=state.calories.pantryItems,date=VitaStore.getTodayKey();
+    const {lots,missing}=VitaInsights.allocation([{date,recipeId:"draft",qty:1}],[{id:"draft",serves:1,items}],stock,date);
+    if(missing.length)return {error:"Falta en la despensa · "+missing.join(", ")+". Revisa los nombres o desmarca el descuento."};
+    const next=new Map(lots.map(l=>[l.id,l.qtyG]));
+    const used=stock.filter(l=>next.get(l.id)<l.qtyG).map(l=>({lot:l.id,grams:l.qtyG-next.get(l.id)}));
+    return {used,info:(batch?"Receta completa · ":"Solo tu porción · ")+items.map(x=>x.name+" "+Number(x.grams.toFixed(2))+" g").join(", ")+(batch?". Deshacer devuelve tu porción al lote cocinado.":"")};
+  }
   function reviewDraft(){
-    const {totals,error,cooked,served,per100}=dishPlan();
+    const plan=dishPlan();
+    const {totals,error,cooked,served,per100}=plan;
     $("weight-inputs").hidden=!$("dish-weighed").checked;
     $("servings-inputs").hidden=$("dish-weighed").checked;
     $("leftover-label").hidden=!(cooked>served);
@@ -1793,6 +1849,9 @@
     $("draft-total").textContent=invalid||(!draftParts.length?"Busca un ingrediente y toca Añadir.":
       Math.round(totals.kcal)+" kcal · "+totals.prot.toFixed(1)+" g de proteína");
     $("save-dish").disabled=$("log-dish").disabled=!draftParts.length||!!invalid;
+    const stock=draftStock(plan);
+    $("stock-check").textContent=stock.error||stock.info||"";
+    if(stock.error)$("log-dish").disabled=true;
     $("log-dish").textContent="Registrar en "+$("food-meal-select").value.toLowerCase();
   }
   function drawDraft(){
@@ -1809,7 +1868,7 @@
   }
   function resetDish(){
     composing=false;draftParts=[];
-    $("dish-weighed").checked=$("save-leftovers").checked=false;
+    $("dish-stock").checked=$("dish-weighed").checked=$("save-leftovers").checked=false;
     $("cooked-weight").value=$("served-weight").value="";
     $("dish-yield").value=$("dish-eaten").value="1";
     $("draft-title").value="";
@@ -1826,7 +1885,7 @@
     $("food-catalog-list").scrollTop=0;
     const {grams,matches,similar}=VitaInsights.catalogSearch($("food-search-input").value);
     const list = $("food-catalog-list");
-    const pool=getAllFoods(state).filter(f=>window.vqAtlas?.allowed(f.name)!==false);
+    const pool=getAllFoods(state).filter(catalogAllowed);
     let foods=pool.filter(matches);
     if(!$("food-search-input").value.trim()){
       const meal=$("food-meal-select").value;
@@ -1877,6 +1936,11 @@
       info.className = "food-catalog-info";
       info.innerHTML = `<strong>${escapeHtml(food.name)}</strong><span>${escapeHtml(food.portion)} · ${food.kcal} kcal (P:${food.prot}g C:${food.carbs}g G:${food.fat}g)</span>`;
 
+      if(food.ingredients){
+        const label=document.createElement("small");
+        label.textContent="Receta estimada · "+Object.entries(food.ingredients).map(([id,g])=>VitaStore.DEFAULT_FOODS.find(x=>x.id===id).name+" "+g+" g").join(", ");
+        info.append(label);
+      }
       if(food.fdc){
         const origin=document.createElement("small");
         origin.textContent="USDA · FDC "+food.fdc;
@@ -3763,6 +3827,7 @@
       });
     }
     function draw(){
+      $("proposal").replaceChildren();
       const stock=state.calories.pantryItems||[],days=dates(),today=days[0];
       const available=stock.filter(x=>x.qtyG>0&&(!x.expiry||x.expiry>=today));
       pick($("stock"),available.map(x=>new Option(x.name+" · "+x.qtyG+" g"+(x.expiry?" · "+x.expiry:""),x.id)));
@@ -3828,6 +3893,37 @@
       }
       $("message").textContent=week.length?(supply(week).length?"Marca lo comprado durante esta sesión. Las cantidades no se suman a tu despensa.":"Hay existencias para todo el plan."):"Se calculará cuando planifiques.";
     }
+    function planningRecipes(){
+      return recipes().length?recipes():VitaInsights.starterRecipes(VitaStore.DEFAULT_FOODS);
+    }
+    function proposal(){
+      const all=planningRecipes().filter(r=>[r,...r.items].every(x=>window.vqAtlas?.allowed(x.name)!==false));
+      return VitaInsights.weekIdeas(dates(),state.calories,all);
+    }
+    $("suggest").onclick=()=>{
+      const proposed=proposal(),box=$("proposal"),scope=VitaStore.localScope();
+      box.replaceChildren();
+      if(!proposed.length){
+        box.textContent=dates().every(date=>state.calories.menu?.some(x=>x.date===date))?"Ya tienes planes todos los días.":"Crea una receta compatible con tus preferencias y tu meta.";return;
+      }
+      const combined=[...(state.calories.menu||[]).filter(x=>dates().includes(x.date)),...proposed];
+      const gaps=VitaInsights.supplies(combined,planningRecipes(),state.calories.pantryItems,dates()[0]);
+      box.textContent="Una comida por día libre, buscando un tercio de tus metas de energía y proteína.";
+      if(!recipes().length)box.textContent+=" Al confirmar se guardarán las recetas de ejemplo de esta semana.";
+      for(const r of proposed)line(box,r.date.slice(5)+" · "+r.name+" · "+r.kcal+" kcal");
+      const info=document.createElement("p"),apply=document.createElement("button");
+      info.textContent=gaps.length?"Faltaría comprar · "+gaps.join(", "):"Hay existencias suficientes.";
+      apply.type="button";apply.className="btn btn-primary";apply.textContent="Añadir al plan";
+      apply.onclick=()=>{
+        if(scope!==VitaStore.localScope()||JSON.stringify(proposed)!==JSON.stringify(proposal()))return $("suggest").click();
+        const old=state.calories.menu||[],prior=recipes();
+        if(!prior.length)state.calories.recipes=planningRecipes().filter(r=>proposed.some(x=>x.recipeId===r.id));
+        state.calories.menu=old.concat(proposed.map(({date,qty,recipeId})=>({date,qty,recipeId,id:crypto.randomUUID()})));
+        if(persistAndRender()===false){state.calories.menu=old;state.calories.recipes=prior;draw();showToast("No se pudo guardar el plan.");return}
+        box.replaceChildren();$("needs").scrollIntoView({block:"center"});
+      };
+      box.append(info,apply);
+    };
     $("shop").onclick=()=>document.querySelector('[data-food-view="pantry"]').click();
     $("add").onclick=()=>{
       const item=state.calories.pantryItems.find(x=>String(x.id)===$("stock").value);
@@ -5080,12 +5176,88 @@
     function clearPhrase(){
       choices.replaceChildren();use.hidden=true;use.onclick=null;note.textContent="";
     }
-    phrase.oninput=clearPhrase;
+    const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+    let listening;
+    const dictation=$("meal-dictate");
+    function stopSpeech(){
+      const old=listening;listening=null;old?.abort();dictation.textContent="Dictar";
+    }
+    dictation.hidden=!Speech;
+    $("voice-help").textContent=Speech?"El dictado del navegador puede enviar audio a su proveedor.":"Usa el micrófono de tu teclado para dictar.";
+    dictation.onclick=()=>{
+      if(listening){stopSpeech();note.textContent="Dictado cancelado.";return}
+      if(phrase.value.trim()&&!confirm("¿Reemplazar el texto con el dictado?"))return;
+      clearPhrase();
+      try{
+        const speech=listening=new Speech();
+        speech.lang="es-EC";speech.continuous=false;speech.interimResults=false;
+        dictation.textContent="Cancelar dictado";note.textContent="Escuchando…";
+        speech.onresult=e=>{
+          if(listening!==speech)return;
+          const result=e.results[0][0].transcript.trim();
+          stopSpeech();
+          if(!result||result.length>360){note.textContent="Prueba con una frase más corta.";return}
+          phrase.value=result;$("phrase-form").requestSubmit();
+        };
+        speech.onend=speech.onerror=()=>{
+          if(listening!==speech)return;
+          stopSpeech();note.textContent="No se pudo dictar. Puedes escribir la comida.";
+        };
+        speech.start();
+      }catch{stopSpeech();note.textContent="Usa el teclado para dictar."}
+    };
+    for(const event of ["vitaquest:profile-selected","vitaquest:remote-state","pagehide"])window.addEventListener(event,()=>{
+      stopSpeech();clearPhrase();phrase.value="";$("meal-habits").replaceChildren();
+    });
+    const voiceObserver=new IntersectionObserver(entries=>{
+      if(listening&&!entries[0].isIntersecting){stopSpeech();clearPhrase()}
+    });
+    voiceObserver.observe(dictation);
+    phrase.oninput=()=>{stopSpeech();clearPhrase()};
+    function showHabits(){
+      const history=state.dailyHistory.slice(-14),seen=new Map(),box=$("meal-habits");
+      box.replaceChildren();
+      for(const day of history){
+        for(const meal of ["Desayuno","Almuerzo","Cena","Snack"]){
+          const foods=(day.foodLogs||[]).filter(x=>x.meal===meal);
+          const names=foods.flatMap(x=>x.plateParts?.length?x.plateParts.map(p=>p.food.name):[x.name]).sort();
+          if(names.length<2||names.length>12||names.some(name=>!catalogAllowed({name})))continue;
+          const key=JSON.stringify([meal,names]),dates=seen.get(key)?.dates||new Set();
+          dates.add(day.date);seen.set(key,{meal,foods,names,dates});
+        }
+      }
+      for(const item of [...seen.values()].filter(x=>x.dates.size>=2).sort((a,b)=>b.dates.size-a.dates.size).slice(0,3)){
+        const button=document.createElement("button");
+        button.type="button";button.className="chip-btn";
+        button.textContent=item.meal+" habitual · "+item.names.slice(0,2).join(" + ")+(item.names.length>2?"…":"");
+        button.onclick=()=>{
+          stopSpeech();phrase.value="";clearPhrase();
+          reviewPhrase(VitaInsights.recallMeal("igual que ayer",[],{date:"habit",foods:item.foods},"habit",item.meal));
+        };
+        box.append(button);
+      }
+    }
+    document.addEventListener("visibilitychange",()=>{
+      if(document.hidden&&listening){stopSpeech();clearPhrase()}
+    });
+    $("meal-phrase").addEventListener("toggle",()=>{
+      if($("meal-phrase").open)showHabits();
+      else{stopSpeech();$("meal-habits").replaceChildren()}
+    });
+
     window.addEventListener("vitaquest:profile-selected",()=>{phrase.value="";clearPhrase();$("meal-phrase").open=false});
-    window.addEventListener("vitaquest:food-preferences",clearPhrase);
+    window.addEventListener("vitaquest:food-preferences",()=>{
+      clearPhrase();$("recipe-proposal").replaceChildren();
+      if($("meal-phrase").open)showHabits();
+    });
     $("phrase-form").onsubmit=e=>{
       e.preventDefault();clearPhrase();
-      const parsed=VitaInsights.mealFromText(phrase.value,getAllFoods(state).filter(f=>window.vqAtlas?.allowed(f.name)!==false));
+      stopSpeech();handleDailyRollover(state);
+      reviewPhrase(VitaInsights.recallMeal(phrase.value,getAllFoods(state).filter(catalogAllowed),state.calories.previousMeals,VitaStore.getYesterdayKey(),$("food-meal-select").value));
+    };
+    function reviewPhrase(parsed){
+      const day=VitaStore.getTodayKey();
+      if(parsed.rows?.some(r=>r.selected&&!mealAllowed([r.selected]))){note.textContent="Revisa tus preferencias de alimentos.";return}
       if(parsed.error){note.textContent=parsed.error;return}
       const parts=()=>parsed.rows.map(row=>row.selected);
       function preview(){
@@ -5118,6 +5290,7 @@
       }
       preview();
       use.onclick=()=>{
+        if(day!==VitaStore.getTodayKey()){clearPhrase();note.textContent="Cambió el día. Vuelve a revisar.";return}
         if(use.hidden||!mealAllowed(parts()))return;
         if(draftParts.length&&!confirm("¿Sustituir el plato que estás armando?"))return;
         resetDish();composing=true;draftParts=snapshotParts(parts());
@@ -5132,7 +5305,8 @@
       ["Hornado con choclo y papa",{"f79":140,"f59":100,"f19":100,"f44":25}],
       ["Ceviche de camarón",{"f80":150,"f43":80,"f44":40,"usda-167747":30,"usda-169997":4}],
       ["Arroz con menestra",{"f6":150,"f66":120,"f44":25,"f95":5}],
-      ["Patacones",{"usda-168199":100}]
+      ["Patacones",{"usda-168199":100}],
+      ...VitaStore.DEFAULT_FOODS.filter(f=>f.ingredients).map(f=>[f.name,f.ingredients])
     ];
     for(const [title,weights] of regional){
       const button=document.createElement("button");
@@ -5151,7 +5325,7 @@
       };
       $("ecuador-list").append(button);
     }
-    $("dish-weighed").onchange=$("cooked-weight").oninput=$("served-weight").oninput=$("dish-yield").oninput=$("dish-eaten").oninput=reviewDraft;
+    $("dish-stock").onchange=$("save-leftovers").onchange=$("dish-weighed").onchange=$("cooked-weight").oninput=$("served-weight").oninput=$("dish-yield").oninput=$("dish-eaten").oninput=reviewDraft;
     const hour=new Date().getHours();
     $("food-meal-select").value=hour<11?"Desayuno":hour<15?"Almuerzo":hour<18?"Snack":"Cena";
     $("compose-meal").onclick=()=>{
@@ -5180,18 +5354,27 @@
     $("log-dish").onclick=()=>{
       const entry=dishEntry();
       if(!entry)return;
-      const {parts,cooked,served,per100}=dishPlan();
+      const plan=dishPlan(),{parts,cooked,served,per100}=plan;
+      const {used,error}=draftStock(plan);
+      if(error)return reviewDraft();
+      const old=state.calories.pantryItems;
+      const amounts=new Map(used.map(x=>[x.lot,x.grams]));
+      state.calories.pantryItems=old.map(x=>amounts.has(x.id)?{...x,qtyG:x.qtyG-amounts.get(x.id)}:x);
+      function commitDish(stock,ingredients){
+        if(logFoodEntry(entry,stock,ingredients)===false){
+          state.calories.pantryItems=old;renderAll();reviewDraft();return;
+        }
+        resetDish();
+      }
       if(cooked>served&&$("save-leftovers").checked){
         const lot={id:"pantry-"+crypto.randomUUID(),name:entry.name.slice(0,60),qtyG:cooked-served,expiry:"",barcode:null,...per100};
         state.calories.pantryItems.unshift(lot);
         entry.portion=served+" g";
-        resetDish();
-        logFoodEntry(entry,[{lot:lot.id,grams:served}]);
+        commitDish([{lot:lot.id,grams:served}]);
         return;
       }
       entry.portion=cooked?served+" g de "+cooked+" g":$("dish-eaten").value+" de "+$("dish-yield").value+" porciones";
-      resetDish();
-      logFoodEntry(entry,[],parts);
+      commitDish(used,used.length?undefined:parts);
     };
     $("my-meals").onclick=()=>{
       if(!favorites().length){
