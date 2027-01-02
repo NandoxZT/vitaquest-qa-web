@@ -69,6 +69,9 @@
   }
   function display(data){
     state=data;
+    if(plugin&&ready)window.dispatchEvent?.(new CustomEvent("vq:active-build",{detail:{
+      version:data.version,web:data.web,queued:!!data.queued
+    }}));
     $("updates-title").textContent=data.web&&data.web!=="Integrada"?"✦ Lumi OTA activa":integratedTitle;
     offer=data.offer&&!data.queued?data:null;
     ui("version").textContent=[data.version,data.web].filter(Boolean).join(" · ");

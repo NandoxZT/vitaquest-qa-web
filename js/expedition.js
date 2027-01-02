@@ -1061,8 +1061,7 @@
       by("arc-notice").textContent="Vista 3D fija · toca Ampliar para reintentar.";
     }
     async function paintMap(){
-      if(document.hidden){clearMap();return}
-      if(unavailable)return;
+      if(document.hidden||unavailable)return;
       try{
         await loadStudio();
         if(document.hidden||unavailable)return;
@@ -1113,8 +1112,14 @@
       updateMap();
     }
     panel.addEventListener("close",resumeValley);
+    // The studio pauses drawing while hidden. Keep its context for short app switches.
+    let releaseTimer;
     document.addEventListener("visibilitychange",()=>{
-      if(document.hidden){clearMap();return}
+      clearTimeout(releaseTimer);
+      if(document.hidden){
+        releaseTimer=setTimeout(()=>{if(document.hidden)clearMap()},30000);
+        return;
+      }
       if(unavailable){unavailable=false;by("arc-notice").textContent=""}
       resumeValley();
     });

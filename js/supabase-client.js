@@ -1019,7 +1019,7 @@
     } else if (!same && incoming && common?.state && global.VitaMerge) {
       let result = global.VitaMerge.reconcile(common.state, local, incoming);
       if(result.ledgerConflict){
-        const reason=result.ledgerConflict==="day"?"Hay cambios en días distintos.":"Hay registros de agua editados o deshechos en paralelo.";
+        const reason=result.ledgerConflict==="plate"?"El mismo plato cambió en ambos dispositivos.":result.ledgerConflict==="day"?"Hay cambios en días distintos.":"Hay registros de agua editados o deshechos en paralelo.";
         return status(reason+" Conservamos ambas copias. Exporta la local antes de revisar la nube.","warning");
       }
       if(result.stockConflict)return status("Revisa la despensa. Los consumos del mismo lote no cuadran. Ambas copias se conservan.","warning");

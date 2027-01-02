@@ -5113,3 +5113,33 @@ html[data-motion=reduced] :is(#atlas,#week,#atlas-dock) *{scroll-behavior:auto!i
 #plate-focus:not([hidden]){display:block;margin:.5rem 0 .8rem;line-height:1.45}
 #lighter-load{grid-column:1/-1;min-height:44px}
 #ce-goal.chip-btn{min-height:44px;white-space:normal;overflow-wrap:anywhere;color:inherit}
+#device-diagnostic{white-space:pre-line}
+#device-manual{width:100%;font:inherit}
+#device-feedback:not(:empty){display:block;margin:.5rem 0}
+#plate-scale label,#scale-result{display:block;margin-block:.6rem}
+#plate-scale :is(input,select){display:block;width:100%;min-width:0;min-height:44px;margin-top:.3rem}
+#scale-result{font-weight:700}
+#load-gear{grid-column:1/-1;max-width:420px;width:100%;margin:6px auto;text-align:left}
+#load-gear .gear-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#load-gear label,#gear-error:not(:empty){display:block;margin:8px 0;font-size:.85rem}
+#load-gear input{width:100%;min-width:0;min-height:44px;font-size:1rem}
+#load-gear summary,#load-gear button{min-height:44px}
+
+/* Espacio disponible al escribir y al ampliar el texto */
+@media(max-width:759px){
+ html[data-skin][data-dock=yes] .app-shell .main-content{padding-bottom:max(calc(98px + max(var(--safe-b),env(safe-area-inset-bottom,0px))),calc(var(--vq-dock-height,0px) + 16px))}
+ html[data-dock=yes]{scroll-padding-bottom:max(calc(88px + env(safe-area-inset-bottom,0px)),calc(var(--vq-dock-height,0px) + 12px))}
+ #atlas-dock button{min-width:0;overflow-wrap:anywhere}
+}
+#choice-sheet .choice-grid{min-height:0;overflow:auto}
+#choice-sheet-title{overflow-wrap:anywhere}
+#choice-sheet button{box-shadow:inset 0 1px #fff3,0 3px 0 #08051a42}
+#choice-sheet button:active{box-shadow:inset 0 2px 4px #08051a42}
+html[data-keyboard] #atlas-dock{display:none!important}
+html[data-keyboard] :is(dialog.modal,#choice-sheet)[open]{
+ position:fixed;top:calc(var(--vq-top) + 8px);bottom:auto;margin:0 auto;
+ box-sizing:border-box;max-height:calc(var(--vq-visible) - 16px);overflow-y:auto
+}
+html[data-keyboard] :is(#choice-sheet,#atlas)[open]{padding:10px;gap:6px}
+html[data-keyboard] #atlas :is(#pin-hint,#walk-invite,.brand){display:none}
+html[data-keyboard] #choice-sheet .choice-grid{min-height:85px}

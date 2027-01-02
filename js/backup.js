@@ -128,7 +128,24 @@
     if(state.haptic!=null&&typeof state.haptic!=="boolean")throw new BackupError("Vibración inválida");
     if (state.companion.badges!=null && !isRecord(state.companion.badges)) throw new BackupError("Insignias inválidas");
     range(goals?.fat,665);
-    for(const {stockUsed} of state.calories?.foodLogs||[]){
+    for(const {stockUsed,plateParts} of state.calories?.foodLogs||[]){
+      if(plateParts!==undefined){
+        const used=new Map();
+        if(!Array.isArray(plateParts)||!plateParts.length)throw new BackupError("Plato sin ingredientes");
+        for(const part of plateParts){
+          if(!isRecord(part)||!isRecord(part.food)||typeof part.food.name!=="string"||
+             !["kcal","prot","carbs","fat"].every(k=>Number.isFinite(part.food[k])&&part.food[k]>=0)||
+             !Number.isFinite(part.qty)||part.qty<=0||part.qty>20||
+             (part.grams!==undefined?(!Number.isFinite(part.grams)||part.grams<1||part.grams>5000||part.pantryId!==undefined):
+              !Number.isInteger(part.qty*4)))throw new BackupError("Ingrediente del plato inválido");
+          if(part.pantryId!==undefined){
+            if(typeof part.pantryId!=="string"||!part.pantryId)throw new BackupError("Lote del plato inválido");
+            used.set(part.pantryId,(used.get(part.pantryId)||0)+100*part.qty);
+          }
+        }
+        if(used.size!==(stockUsed?.length??0)||stockUsed&&(!Array.isArray(stockUsed)||stockUsed.some(x=>used.get(x?.lot)!==x?.grams)))
+          throw new BackupError("El consumo no coincide con el plato");
+      }
       if(stockUsed===undefined)continue;
       if(!Array.isArray(stockUsed) || !stockUsed.length ||
         stockUsed.some(x=>!isRecord(x)||typeof x.lot!=="string"||!x.lot.trim()||!Number.isFinite(x.grams)||x.grams<=0) ||

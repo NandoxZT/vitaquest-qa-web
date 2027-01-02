@@ -596,11 +596,37 @@
       " Si buscas equilibrar el día, prioriza "+names[key]+" en tu próxima comida.":"";
     return "Con este plato llegarías al "+percent+" % de tu meta de "+names[key]+"."+suggestion;
   }
-  function lighterLoad(ex,last){
+  function loadEquipment(minimum,interval,list){
+    const valid=n=>Number.isFinite(n)&&n>0&&n<=1000&&Math.round(n*100)/100===n;
+    if(list.trim()){
+      if(minimum||interval)return false;
+      const weights=list.trim().split(/[;\s]+/).map(x=>/^\d+(?:[.,]\d{1,2})?$/.test(x)?Number(x.replace(",",".")):NaN);
+      return weights.every(valid)?{weights:[...new Set(weights)].sort((a,b)=>a-b)}:false;
+    }
+    if(!minimum&&!interval)return null;
+    return valid(+interval)&&(!minimum||valid(+minimum))?{minimum:+minimum||+interval,interval:+interval}:false;
+  }
+  function lighterLoad(ex,last,gear=null){
     if(!ex||timed(ex.reps)||last?.rir!==0||!(last.reps>0)||
        !Number.isFinite(last.loadKg)||last.loadKg<=0||last.loadKg>1000)return null;
-    const kg=Math.round(last.loadKg*95)/100;
+    const target=last.loadKg*95;
+    if(gear){
+      const max=Math.round(last.loadKg*100)-1;
+      if(gear.weights){
+        let best=null;
+        for(const w of gear.weights){
+          const n=Math.round(w*100);
+          if(n<=max&&(best===null||Math.abs(n-target)<Math.abs(best-target)))best=n;
+        }
+        return best===null?null:best/100;
+      }
+      const first=Math.round(gear.minimum*100),step=Math.round(gear.interval*100);
+      if(first>max)return null;
+      const index=Math.min(Math.floor((max-first)/step),Math.max(0,Math.ceil((target-first)/step-.5)));
+      return (first+index*step)/100;
+    }
+    const kg=Math.round(target)/100;
     return kg>0&&kg<last.loadKg?kg:null;
   }
-  global.VitaInsights={plateFocus,lighterLoad,catalogSearch,portionWeight,dailyTargets,balancedRecipes,usualFoods,restTarget,setAdvice,alternatives,progression,capacity,stockView,completed,timed,loaded,timeline,allocation,supplies,serving,training,advice,compare,draw,inventory,library,prescription};
+  global.VitaInsights={loadEquipment,plateFocus,lighterLoad,catalogSearch,portionWeight,dailyTargets,balancedRecipes,usualFoods,restTarget,setAdvice,alternatives,progression,capacity,stockView,completed,timed,loaded,timeline,allocation,supplies,serving,training,advice,compare,draw,inventory,library,prescription};
 })(window);

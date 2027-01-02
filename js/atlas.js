@@ -97,6 +97,9 @@ window.mountAtlas=({read,save,logFoodEntry,getAllFoods,switchTab,showToast,addBu
   b.dataset.areaLink=id;
   b.insertAdjacentHTML("afterbegin",'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icon+'"/></svg>');
  }
+ if(window.ResizeObserver)new ResizeObserver(()=>{
+  if(dock.offsetHeight)document.documentElement.style.setProperty("--vq-dock-height",dock.offsetHeight+"px");
+ }).observe(dock);
  const last=dock.lastElementChild;
  const icons={companion:last.querySelector("path").getAttribute("d"),habits:"M3 12L9 18L21 5",profile:"M8 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M4 21a8 7 0 0 1 16 0"};
  last.onclick=()=>shortcut.value==="profile"?$("open-profile").click():visit(shortcut.value);

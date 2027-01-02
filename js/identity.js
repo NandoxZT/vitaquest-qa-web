@@ -206,7 +206,7 @@
       for(const item of choices){
         if(item.hidden||getComputedStyle(item).display==="none")continue;
         const title=item.id==="sync-card"?"Sincronización":(item.querySelector("summary")||item).textContent.trim();
-        const tags=({"astralis-history":"álbum recuerdos récords evolución","weight-history":"gráficas cintura sueño pasos energía","sync-card":"nube guardar cuenta","profile-backup":"exportar importar respaldo","edit-personal":"meta","profile-theme":"apariencia oscuro claro","wardrobe":"ropa avatar","journey-record":"progreso historial","versions":"version actualizar recuperar","astralis-focus":"pausa enfoque estudiar","astralis-week":"descanso resumen","astralis-report":"problemas ayuda encuesta"})[item.id]||"";
+        const tags=({"astralis-history":"álbum recuerdos récords evolución","weight-history":"gráficas cintura sueño pasos energía","sync-card":"nube guardar cuenta","profile-backup":"exportar importar respaldo","edit-personal":"meta","profile-theme":"apariencia oscuro claro","wardrobe":"ropa avatar","journey-record":"progreso historial","versions":"version actualizar recuperar diagnóstico ia local fotos","astralis-focus":"pausa enfoque estudiar","astralis-week":"descanso resumen","astralis-report":"problemas ayuda encuesta"})[item.id]||"";
         if(!normalize(title+" "+tags).includes(term))continue;
         const button=document.createElement("button");
         button.type="button";button.textContent=title;
@@ -330,7 +330,68 @@
   const native=window.Capacitor?.isNativePlatform?.();
   const desktop=location.hostname==="127.0.0.1" && location.port==="48672";
   $("edition-copy").onclick=()=>$("profile-backup").click();
+  // Keep only the running build, never the offer, release notes or account data.
+  const build=$("client-edition").textContent.match(/web [0-9]+/)?.[0]||"web";
+  let active="",changed="",pending=false,ai="Comprobando…",report="",generation=0;
+  function observeBuild(value){
+    active=value;
+    changed="";
+    const key="vq-device-build-v1";
+    try{
+      let old;
+      try{old=JSON.parse(localStorage.getItem(key))}catch{}
+      const at=old?.active===value?old.at:old?.active?Date.now():0;
+      if(Number.isSafeInteger(at)&&at>0&&at<=Date.now())changed=new Date(at).toLocaleString("es");
+      localStorage.setItem(key,JSON.stringify({active:value,at:changed?at:0}));
+    }catch{}
+  }
+  function renderDiagnostic(){
+    const platform=native?"Android":desktop?"Linux":navigator.standalone||matchMedia("(display-mode: standalone)").matches?"Web instalada":"Navegador";
+    const status=active||build+" · versión nativa sin confirmar";
+    const lines=[status,changed?"Cambio detectado el "+changed:"Sin fecha de cambio registrada"];
+    if(pending)lines.push("Actualización pendiente de reinicio");
+    lines.push("IA local para fotos · "+ai);
+    report=["VitaQuest · "+platform,...lines].join("\n");
+    $("device-diagnostic").textContent=lines.join("\n");
+    $("device-manual").value=report;
+  }
+  if(!native)window.addEventListener("vitaquest:rendered",()=>observeBuild(build),{once:true});
+  window.addEventListener("vq:active-build",({detail})=>{
+    if(!native)return;
+    const apk=String(detail.version).match(/\((\d{1,7})\)$/)?.[1];
+    const ota=String(detail.web);
+    const valid=/^(?:Integrada|[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}-(?:aurora|elysia|celestia|aetheria)-beta)$/.test(ota);
+    if(apk&&valid)observeBuild("APK "+apk+" · "+ota+" · "+build);
+    pending=!!detail.queued;
+    if($("versions").open)renderDiagnostic();
+  });
+  $("device-copy").onclick=async()=>{
+    const field=$("device-manual"),note=$("device-feedback");
+    field.hidden=true;
+    try{
+      await navigator.clipboard.writeText(report);
+      note.textContent="Diagnóstico copiado";
+    }catch{
+      field.hidden=false;field.focus();field.select();
+      note.textContent="Copia el texto seleccionado.";
+    }
+  };
   $("versions").ontoggle=()=>{
+    const request=++generation;
+    if($("versions").open){
+      $("device-manual").hidden=true;
+      $("device-feedback").textContent="";
+      ai="Comprobando…";
+      renderDiagnostic();
+      const labels=new Map([["available","Disponible"],["downloadable","Modelo sin descargar"],
+        ["downloading","Modelo en descarga"],["unsupported","Sin soporte"],["unavailable","No disponible"]]);
+      Promise.race([window.VitaPhotos.availability(),new Promise(resolve=>setTimeout(resolve,4000))])
+        .catch(()=>null).then(result=>{
+          if(request!==generation)return;
+          ai=labels.get(result)||"Sin confirmar";
+          renderDiagnostic();
+        });
+    }
     if(!$("versions").open)return;
     const cloud=window.VitaCloud;
     $("edition-platform").textContent=native?"Android · OTA":desktop?"Pop!_OS · VitaQuest QA":navigator.standalone||matchMedia("(display-mode: standalone)").matches?"Web instalada":"Navegador";

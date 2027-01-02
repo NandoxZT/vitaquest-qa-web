@@ -660,12 +660,29 @@
   <div class="food-photo-intro"><h3 id="food-photo-heading">Registra tu plato con una foto</h3><p>La foto se queda en tu dispositivo. Revisa los ingredientes y las cantidades antes de registrar.</p></div>
   <label class="btn btn-secondary food-photo-pick">📷 Tomar o elegir foto<input id="food-photo-input" type="file" accept="image/*" capture="environment"></label>
   <div id="food-photo-preview-wrap" class="food-photo-preview-wrap hidden"><img id="food-photo-preview" alt="Foto temporal de tu plato"><button id="food-photo-clear" class="btn btn-ghost btn-sm" type="button">Quitar foto</button></div>
+  <details class="more" id="plate-scale" hidden>
+    <summary>Usar el tamaño del plato</summary>
+    <small>Para platos redondos vistos desde arriba. Mide de borde a borde o deja el campo vacío.</small>
+    <label>Diámetro en cm<input id="scale-diameter" type="number" inputmode="decimal" min="10" max="50" step="0.1" placeholder="Ej. 24"></label>
+    <div id="scale-manual" hidden>
+      <label>Estimar a mano<select id="scale-food"><option value="">Elige un alimento</option></select></label>
+      <div id="scale-portion" hidden>
+        <label>Parte del plato que ocupa<select id="scale-area"><option value="">Elige la superficie</option><option value="0.125">⅛ del plato</option><option value="0.25">¼ del plato</option><option value="0.3333333333333333">⅓ del plato</option><option value="0.5">½ del plato</option><option value="0.75">¾ del plato</option><option value="1">Todo el plato</option></select></label>
+        <label>Altura media en cm<input id="scale-height" type="number" inputmode="decimal" min="0.1" max="10" step="0.1" placeholder="Ej. 2"></label>
+        <small>Se usa la equivalencia del catálogo por taza de 240 ml. La altura y la compactación pueden cambiar el peso.</small>
+        <output id="scale-result" aria-live="polite"></output>
+        <button type="button" id="scale-use" class="chip-btn" hidden>Añadir y revisar gramos</button>
+      </div>
+    </div>
+  </details>
   <button type="button" class="btn btn-secondary" id="photo-analyze" hidden>Analizar en este dispositivo</button>
   <small role="status" id="photo-status"></small><div id="photo-suggestions" class="pantry-photo-options"></div>
+  <div id="photo-recall" hidden><small>Se parece a un plato anterior. Toca para buscar y ajustar la cantidad.</small><div class="pantry-photo-options" id="recall-options"></div></div>
   <label>Comida<select id="photo-meal-select"><option>Desayuno</option><option selected>Almuerzo</option><option>Cena</option><option>Snack</option></select></label>
   <label for="photo-food-search">Busca un alimento para añadirlo</label><input id="photo-food-search" type="search" placeholder="Ej. arroz o 120 g de arroz">
   <div id="photo-pantry-options" class="pantry-photo-options"></div><div id="photo-food-results" class="food-catalog-list"></div>
-  <div class="photo-plate-summary"><h4>Alimentos del plato</h4><div id="photo-plate-items"><p class="muted">Todavía no has añadido alimentos.</p></div><p id="photo-plate-totals" aria-live="polite">Estimación: 0 kcal</p><small id="plate-focus" hidden></small><button id="photo-plate-save" class="btn btn-primary" type="button" disabled>Registrar plato</button></div>
+  <div class="photo-plate-summary"><h4>Alimentos del plato</h4><div id="photo-plate-items"><p class="muted">Todavía no has añadido alimentos.</p></div><p id="photo-plate-totals" aria-live="polite">Estimación: 0 kcal</p><small id="plate-focus" hidden></small><div id="remember-wrap" hidden><label class="checkbox-inline"><input type="checkbox" id="remember-plate">Recordar este plato</label><small>Al registrar, se guardan colores, textura e ingredientes del catálogo en este perfil local. Sin guardar la foto.</small></div><button id="photo-plate-save" class="btn btn-primary" type="button" disabled>Registrar plato</button></div>
+  <button type="button" hidden id="forget-plates" class="chip-btn">Borrar referencias de platos</button>
 </section>
 <div id="food-barcode-panel" class="hidden">
               <div class="scanner-box">
@@ -974,6 +991,18 @@
 <label>kg<input type="number" inputmode="decimal" min="0" max="1000" step="0.01" id="live-kg"></label>
 <label>RIR<input type="number" inputmode="numeric" min="0" max="10" step="1" id="live-rir"></label>
 <button type="button" hidden class="chip-btn" id="ely-load"></button><button type="button" hidden class="chip-btn" id="repeat-load"></button><button type="button" hidden class="chip-btn" id="lighter-load"></button><small id="live-reference"></small></fieldset>
+<details id="load-gear" class="more" hidden>
+<summary>Pesos disponibles</summary>
+<small>Solo para este ejercicio en este dispositivo. En barra, incluye su peso y los discos de ambos lados.</small>
+<div class="gear-grid">
+<label>Mínimo (kg)<input id="gear-min" type="number" inputmode="decimal" min="0.01" max="1000" step="0.01" placeholder="20"></label>
+<label>Salto total (kg)<input id="gear-step" type="number" inputmode="decimal" min="0.01" max="1000" step="0.01" placeholder="2,5"></label>
+</div>
+<label>O pesos sueltos (kg)<input id="gear-list" type="text" maxlength="300" placeholder="5  7,5  10  12,5"></label>
+<small id="gear-error" role="status"></small>
+<div class="arena-controls"><button type="button" class="chip-btn" id="gear-clear">Restablecer</button><button type="button" class="chip-btn" id="gear-save">Guardar</button></div>
+</details>
+<small id="gear-note" hidden></small>
 <small id="ce-recovery" hidden></small><div id="rest-tools" hidden><button id="rest-smart" type="button" hidden></button><div id="rest-presets"><div id="rest-record"><small id="rest-last" hidden></small><button type="button" id="rest-edit" aria-controls="fix-set" aria-expanded="false" hidden>Corregir</button></div>
 <fieldset id="fix-set" hidden><legend>Última serie</legend>
 <label><span id="fix-unit">Reps</span><input type="number" inputmode="numeric" min="1" max="9999" step="1" required id="fix-reps"></label>
@@ -1391,6 +1420,11 @@
     <button type="button" id="fast-habit">Gestionar hábitos →</button>
   </details>
 </dialog>
+<dialog id="edit-plate" class="modal" aria-labelledby="edit-plate-title"><form class="welcome-sheet">
+<h2 id="edit-plate-title">Editar ingredientes</h2>
+<div id="edit-plate-rows"></div><p role="status" id="edit-plate-total"></p>
+<div class="arena-controls"><button type="submit" class="btn btn-primary" id="edit-plate-save">Guardar cambios</button><button type="button" class="btn btn-secondary" id="edit-plate-cancel">Cancelar</button></div>
+</form></dialog>
 <dialog id="repeat-meal" class="modal" aria-labelledby="repeat-meal-title"><form id="repeat-meal-form" class="welcome-sheet">
 <h2 id="repeat-meal-title">Repetir comida</h2>
 <label>Origen<select id="repeat-meal-source"><option value="yesterday">Desde ayer</option><option value="favorites">Mis favoritas</option></select></label><label>Comida<select id="repeat-meal-type"></select></label>
@@ -1577,11 +1611,15 @@
     <button id="open-updates" type="button" class="profile-row btn btn-secondary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14-3l2 2m0-5v5h-5m5 7a8 8 0 0 1-14 3l-2-2m0 5v-5h5"/></svg>Actualizaciones</button>
     <button id="profile-notify" class="profile-row btn btn-ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11a7 7 0 0 1 14 0v3l2 3H3l2-3zM10 20h4"/></svg>Permitir notificaciones</button>
     <span role="status" id="notification-result"></span>
-    <details class="more" id="versions"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5m0-9v.2"/></svg>Versión y recuperación</summary><small id="client-edition">VitaQuest QA · Aurora · web 174</small>
+    <details class="more" id="versions"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5m0-9v.2"/></svg>Versión y recuperación</summary><small id="client-edition">VitaQuest QA · Aurora · web 182</small>
       <strong id="edition-platform"></strong>
       <p id="edition-help"></p>
       <button type="button" class="chip-btn" id="edition-check" hidden>Buscar versión web</button>
       <output id="edition-result" role="status"></output>
+      <p id="device-diagnostic"></p>
+      <button type="button" class="chip-btn" id="device-copy">Copiar diagnóstico</button>
+      <small role="status" id="device-feedback"></small>
+      <textarea id="device-manual" aria-label="Diagnóstico para copiar" readonly hidden rows="5"></textarea>
       <p id="edition-session"></p>
       <button type="button" class="chip-btn" id="edition-copy">Abrir respaldos</button>
     </details>

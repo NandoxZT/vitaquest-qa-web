@@ -75,36 +75,50 @@
   }
 
   // Equal balances can represent two different meals. Only combine quantities
-  // when each debit is accounted for by an immutable, uniquely identified log.
+  // when each change is explained by a unique log relative to the common base.
   function reconcileStock(base,local,remote) {
     const states=[base,local,remote];
     const lots=states.map(s=>s?.calories?.pantryItems);
     if(!lots.every(Array.isArray))return;
     const [original,left,right]=lots.map(rows=>new Map(rows.map(x=>[x.id,x])));
     const moved=(a,b)=>b && (b.qtyG!==a.qtyG || !equal(a.restocks,b.restocks));
-    const shared=[...original.values()].filter(x=>moved(x,left.get(x.id)) && moved(x,right.get(x.id)));
-    if(!shared.length)return;
     const logs=states.map(s=>s.calories.foodLogs);
-    if(!base.lastActiveDate || !states.every(s=>s.lastActiveDate===base.lastActiveDate) ||
-       !logs.every(Array.isArray))return false;
-    const previous=new Map(logs[0].map(x=>[x.id,x]));
+    const touched=[null,new Set(),new Set()];
+    const previous=new Map((logs[0]||[]).map(x=>[x.id,x]));
     const seen=new Map(), totals=[new Map(),new Map(),new Map()];
-    function add(map,lot,g){map.set(lot,(map.get(lot)||0)+g)}
-    for(const i of [1,2]){
+    let valid=logs.every(Array.isArray)&&previous.size===logs[0].length;
+    if(valid)for(const i of [1,2]){
       const rows=new Map(logs[i].map(x=>[x.id,x]));
-      if(rows.size!==logs[i].length || !logs[0].every(x=>equal(rows.get(x.id),x)))return false;
+      if(rows.size!==logs[i].length||logs[0].some(x=>!rows.has(x.id)))valid=false;
       for(const [id,row] of rows){
-        if(previous.has(id))continue;
-        if(!id || (seen.has(id)&&!equal(seen.get(id),row)))return false;
-        if(row.stockUsed!==undefined && !Array.isArray(row.stockUsed))return false;
-        for(const use of row.stockUsed||[]){
-          if(!Number.isFinite(use?.grams)||use.grams<=0)return false;
-          add(totals[i],use.lot,use.grams);
-          if(!seen.has(id))add(totals[0],use.lot,use.grams);
+        const old=previous.get(id);
+        if(equal(old,row))continue;
+        if(!id||(seen.has(id)&&!equal(seen.get(id),row)))valid=false;
+        // Legacy edits have no ingredient breakdown to justify a refund.
+        if(old&&(!Array.isArray(old.plateParts)||!Array.isArray(row.plateParts)))valid=false;
+        for(const [entry,sign] of [[old,-1],[row,1]]){
+          if(entry?.stockUsed===undefined)continue;
+          if(!Array.isArray(entry.stockUsed)){valid=false;continue}
+          const used=new Set();
+          for(const use of entry.stockUsed){
+            if(!use?.lot||used.has(use.lot)||!Number.isFinite(use.grams)||use.grams<=0){valid=false;continue}
+            used.add(use.lot);
+            touched[i].add(use.lot);
+            for(const n of seen.has(id)?[i]:[i,0]){
+              const map=totals[n];
+              map.set(use.lot,(map.get(use.lot)||0)+sign*use.grams);
+            }
+          }
         }
         seen.set(id,row);
       }
     }
+    // A refund and a debit can cancel on one device even though both logs changed.
+    const shared=[...original.values()].filter(x=>
+      (moved(x,left.get(x.id))||touched[1].has(x.id))&&
+      (moved(x,right.get(x.id))||touched[2].has(x.id)));
+    if(!shared.length)return;
+    if(!valid||!base.lastActiveDate||!states.every(s=>s.lastActiveDate===base.lastActiveDate))return false;
     const balances=new Map();
     for(const {id,qtyG,restocks=[]} of shared){
       // Relative to the last agreed snapshot, require evidence for every gram.
@@ -112,7 +126,9 @@
       const credits=new Map();
       let added=0;
       for(const [i,map] of [[1,left],[2,right]]){
-        const item=map.get(id),rows=item.restocks||[];
+        const item=map.get(id);
+        if(!Number.isFinite(item?.qtyG)||item.qtyG<0)return false;
+        const rows=item.restocks||[];
         const ledger=new Map(rows.map(x=>[x.id,x]));
         if(rows.length!==ledger.size || restocks.some(x=>!equal(ledger.get(x.id),x)))return false;
         let bought=0;
@@ -128,7 +144,7 @@
           bought+=row.grams;
         }
         const used=totals[i].get(id)||0;
-        if((!used&&!bought) || Math.abs(qtyG+bought-used-item.qtyG)>1e-7)return false;
+        if((!used&&!bought&&!touched[i].has(id)) || Math.abs(qtyG+bought-used-item.qtyG)>1e-7)return false;
       }
       const rest=qtyG+added-(totals[0].get(id)||0);
       if(!Number.isFinite(rest)||rest < -1e-7 || rest>100000+1e-7 || prior.size+credits.size>128)return false;
@@ -154,6 +170,18 @@
       if(history.every(Array.isArray) && !derived.has("state.water.currentMl") &&
          !equal(history[0],history[1]) && !equal(history[0],history[2]) && !equal(history[1],history[2]))
         return pause("water");
+    }
+    // Never combine ingredient quantities from one correction with the other
+    // device's nutrition or stock totals, including edit versus delete.
+    const foodRows=[base,local,remote].map(s=>s?.calories?.foodLogs);
+    if(foodRows.every(Array.isArray)){
+      const [before,left,right]=foodRows.map(rows=>new Map(rows.map(x=>[x.id,x])));
+      for(const [id,old] of before){
+        if(!old.plateParts)continue;
+        const a=left.get(id),b=right.get(id);
+        if(!equal(old,a)&&!equal(old,b)&&!equal(a,b))
+          return {state:local,conflicts:["state.calories.foodLogs"],ledgerConflict:"plate",needsWrite:false};
+      }
     }
     function merge(a,b,c,path) {
       // Older snapshots have no Atlas collections. Merge first independent writes by id or day.
